@@ -66,7 +66,7 @@
 - **Тёмная и светлая темы** на Tailwind CSS и CSS custom properties.
 - **Адаптивный интерфейс** с боковой панелью разделов и оглавлением статьи.
 - **Автоматические проверки качества** через Lighthouse CI в каждом pull request.
-- **Автоматический деплой** на GitHub Pages и preview-окружения для PR.
+- **Автоматический деплой** на Railway и preview-окружения для PR.
 
 ---
 
@@ -128,8 +128,8 @@
 | Контент | [MDX / Markdown](https://docs.astro.build/en/guides/markdown-content/) | Статьи с frontmatter |
 | Анимации | [GSAP](https://gsap.com/) | Плавные UI-анимации |
 | Иконки | [Phosphor Icons](https://phosphoricons.com/) | Единообразная иконография |
-| Хостинг | [GitHub Pages](https://pages.github.com/) | Бесплатный статический хостинг с CDN |
-| CI/CD | [GitHub Actions](https://github.com/features/actions) | Сборка, деплой, preview и Lighthouse-проверки |
+| Хостинг | [Railway](https://railway.com/) | Docker-сборка и раздача статики через nginx |
+| CI/CD | [GitHub Actions](https://github.com/features/actions) | Стили, тесты, сборка и Lighthouse-проверки |
 
 ---
 
