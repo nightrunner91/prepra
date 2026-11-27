@@ -5,3 +5,7 @@
 ## Начни с базы
 
 1. **[Основы PostgreSQL](./fundamentals.md)** — таблицы и связи, ключи и ограничения, базовые SQL-запросы, индексы и транзакции.
+
+## SQL и схема
+
+- **[JOIN и подзапросы в PostgreSQL](./sql-joins-subqueries.md)** — `LEFT JOIN` и фильтр в `WHERE`, умножение строк, anti-join, `NOT IN` и `NULL`, `LATERAL`, объединения и рекурсивный CTE.
