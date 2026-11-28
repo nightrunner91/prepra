@@ -1,177 +1,194 @@
 ---
 name: article-prose
-description: Переписывает прозу статьи docs/ так, чтобы она читалась живо, а не как справочник. Добавляет сценарии и мини-истории, объясняет «зачем» перед кодом, разбавляет блоки кода теорией, показывает, что спрашивают на собеседованиях, и убирает сухие определения. Для новичков — мини-словарь, объяснение терминов и одна аналогия на раздел. Факты, код и канон структуры сохраняет. Работает с одной статьёй за раз.
+description: Rewrites the prose of a docs/ article so it reads like a story rather than a reference. Adds scenarios and mini-stories, explains "why" before code, breaks up code blocks with theory, shows what interviewers actually ask, and removes dry definitions. For beginners — a mini-glossary, term explanations and one analogy per section. Preserves facts, code and the structural canon. Works on one article at a time.
 ---
 
-# Протокол: Article Prose
+# Protocol: Article Prose
 
-## 1. Назначение
+## 1. Purpose
 
-Сухая статья — это список определений, в котором код идёт без объяснения, а
-читатель не понимает, зачем это ему. Этот протокол превращает такую статью в
-рассказ, который ведёт от проблемы к решению. Эталоны стиля: `js-functional.md`,
-`js-event-loop.md`, `js-memory.md`, `js-big-o.md`, `js-modules.md`, `js-this.md`.
+A dry article is a list of definitions where code appears without explanation
+and the reader cannot see why it matters. This protocol turns such an article
+into a story that leads from a problem to a solution. Style references:
+`js-functional.md`, `js-event-loop.md`, `js-memory.md`, `js-big-o.md`,
+`js-modules.md`, `js-this.md`.
 
-Скилл меняет **прозу**: вступление, связки между секциями, пояснения к коду,
-сценарии, ловушки. Он не трогает тезисы, вопросы и ответы — за них отвечает
-`article-editor` в режиме `focus`.
+The skill changes **prose**: the intro, transitions between sections, code
+explanations, scenarios, pitfalls. It does not touch the takeaways, questions or
+answers — those are `article-editor`'s job in `focus` mode.
 
-Если статья предназначена новичку, дополнительно применяй профиль
-`article-editor` §6.1 и приёмы §3.9: мини-словарь, объяснение терминов и одну
-аналогию на раздел.
+If the article targets a newcomer, also apply the `article-editor` §6.1 profile
+and the techniques from §3.9: a mini-glossary, term explanations and one analogy
+per section.
 
-## 2. Что нельзя трогать
+## 2. What must not be touched
 
-- **Факты.** Если утверждение не проверено, не переписывай его «красивее»: сначала
-  проверьте по спецификации или документации, а если не уверены, пометьте в отчёте.
-- **Код.** Примеры сохраняются. Можно добавить комментарий, поправить опечатку в
-  коде или дописать короткий пример, если он нужен для сценария. Логику не меняем.
-- **Frontmatter.** `title`, `section`, `order`, `tags` не трогаем. `description`
-  переписываем только если он обрезан или содержит markdown (≤ 160 символов, без
-  разметки). `questions` и `answers` не трогаем: это зона `article-editor`; в
-  beginner-профиле он упрощает и их.
-- **Канон структуры.** Один H1 с тем же текстом, что и `title`; `## Содержание`
-  с якорями на каждый `##`; `## Ключевые тезисы для интервью` (5–7 пунктов);
-  `## Заключение`; `## Полезные ссылки`, если они были. Якоря в содержании после
-  переименования заголовков обновляются.
-- **Смысл.** Не добавляй фактов, которых не было в статье, кроме
-  примеров-сценариев, которые иллюстрируют уже описанное, мини-словаря и пояснений
-  терминов. Не меняй язык статьи.
+- **Facts.** If a statement is unverified, do not rewrite it "more beautifully":
+  check it against the specification or documentation first, and if you are not
+  sure, flag it in the report.
+- **Code.** Examples are preserved. You may add a comment, fix a typo in the code
+  or add a short example if it is needed for a scenario. Do not change the logic.
+- **Frontmatter.** Do not touch `title`, `section`, `order`, `tags`. Rewrite
+  `description` only if it is truncated or contains markdown (≤ 160 characters, no
+  markup). Do not touch `questions` and `answers`: that is `article-editor`'s
+  territory; in the beginner profile it simplifies them too.
+- **Structural canon.** One H1 with the same text as `title`; the
+  `## Содержание` (Table of contents) with anchors for every `##`;
+  `## Ключевые тезисы для интервью` (Key interview takeaways, 5–7 items);
+  `## Заключение` (Conclusion); `## Полезные ссылки` (Useful links) if there
+  were any. Update the table-of-contents anchors after renaming headings.
+- **Meaning.** Do not add facts that were not in the article, except
+  scenario-examples that illustrate what is already described, the mini-glossary
+  and term explanations. Do not change the article's language.
 
-## 3. Приёмы
+## 3. Techniques
 
-Используй приёмы там, где они помогают. Не нужно втискивать все в каждую статью.
+Use a technique where it helps. There is no need to squeeze all of them into
+every article.
 
-### 3.1. Вступление с ситуации
+### 3.1. An intro built on a situation
 
-Начинай с симптома или сцены, которую читатель узнает: тормозит страница, кнопка
-не реагирует, `undefined` вместо данных, код работает на тестах и падает на
-продакшене. Вступление — 2–4 предложения. Не начинай с «X — это…» и не
-ставьте определение первой строкой.
+Start with a symptom or scene the reader will recognise: the page is slow, the
+button does not respond, `undefined` appears instead of data, the code passes
+tests and fails in production. The intro is 2–4 sentences. Do not start with "X
+is…" and do not put a definition on the first line.
 
-Плохо: «`this` — это контекст выполнения функции.»
-Хорошо: «Вы передали метод в `setTimeout`, и через секунду в консоли появилось
-`Hello, ` вместо имени. Код выглядит правильно, но `this` определяется не тем, где
-написана функция, а тем, как её вызвали.»
+Bad: «`this` — это контекст выполнения функции.» ("`this` is the function's
+execution context.")
 
-### 3.2. «Зачем» перед «как»
+Good: «Вы передали метод в `setTimeout`, и через секунду в консоли появилось
+`Hello, ` вместо имени. Код выглядит правильно, но `this` определяется не тем,
+где написана функция, а тем, как её вызвали.» ("You passed a method to
+`setTimeout`, and a second later the console printed `Hello, ` instead of the
+name. The code looks right, but `this` is determined not by where the function is
+written but by how it is called.")
 
-Перед каждым блоком кода скажите одним-двумя предложениями, какую проблему он
-решает. После кода — что из него следует. Читатель должен понимать, зачем смотрит
-на пример, а не просто переписывать его.
+### 3.2. "Why" before "how"
 
-### 3.3. Мини-история или аналогия
+Before every code block, say in one or two sentences which problem it solves.
+After the code, say what follows from it. The reader must understand why they are
+looking at the example, not just copy it.
 
-Для абстрактной темы подойдёт аналогия из жизни или короткая история: библиотека
-и номер полки для Big O, очередь в кассу для Event Loop, блокнот для замыканий.
-Аналогия должна работать на всей секции и не подменять точное объяснение. Одна на
-раздел, не больше.
+### 3.3. Mini-story or analogy
 
-### 3.4. Теория между кодом
+For an abstract topic, an everyday analogy or a short story works well: a library
+and a shelf number for Big O, a checkout queue for the Event Loop, a notebook for
+closures. The analogy must work across the whole section and must not replace the
+precise explanation. One per section, no more.
 
-Не ставьте два больших блока кода подряд. Между ними — абзац, который объясняет,
-что изменилось и почему это важно. Если блок длинный, разбей его на шаги с
-пояснением к каждому. Комментарии в коде короткие и только там, где поведение не
-очевидно.
+### 3.4. Theory between code
 
-### 3.5. Сценарий вместо определения
+Do not put two large code blocks in a row. Between them, add a paragraph
+explaining what changed and why it matters. If a block is long, split it into
+steps with an explanation for each. Code comments are short and only where the
+behaviour is not obvious.
 
-Определение можно оставить, но сразу за ним показать ситуацию, где оно важно:
-форма, которая не отправляется, список, который тормозит на тысяче элементов,
-приложение, которое течёт по памяти. Сценарий должен быть правдоподобным и
-проверяемым: читатель может сам его воспроизвести.
+### 3.5. A scenario instead of a definition
 
-### 3.6. Что спрашивают на собеседовании
+A definition can stay, but immediately show a situation where it matters: a form
+that will not submit, a list that lags with a thousand items, an app that leaks
+memory. The scenario must be plausible and verifiable: the reader can reproduce
+it themselves.
 
-Там, где тема часто встречается на интервью, добавьте короткую секцию или
-подраздел «Что спросят» / «Ловушки на собеседовании». В нём:
-- типичный вопрос в формулировке интервьюера;
-- неверный ответ, который даёт большинство;
-- верный ответ с объяснением механизма.
+### 3.6. What interviewers ask
 
-Не больше двух–трёх таких разборов на статью. Они не заменяют основной текст.
+Where the topic often comes up in interviews, add a short section or subsection
+«Что спросят» ("What they will ask") / «Ловушки на собеседовании» ("Interview
+traps"). In it:
+- a typical question in the interviewer's wording;
+- the wrong answer most candidates give;
+- the correct answer with an explanation of the mechanism.
 
-### 3.7. Переход вместо списка
+No more than two or three such breakdowns per article. They do not replace the
+main text.
 
-Списки оставляй для перечней, которые действительно перечисляются: методы,
-ловушки, варианты. Если список пересказывает раздел, превратите его в абзац с
-переходами: «сначала», «поэтому», «а вот», «зато». Таблицы — только для сравнений.
+### 3.7. A transition instead of a list
 
-### 3.8. Живой тон
+Keep lists for things that really are enumerations: methods, pitfalls, options.
+If a list retells a section, turn it into a paragraph with transitions: "first",
+"therefore", "and here", "but". Tables are only for comparisons.
 
-- Выбери одну форму обращения: «вы» для beginner-статей, «ты» для остальных.
-  Не смешивай «ты» и «вы» в одной статье.
-- Короткие предложения перемежай длинными, но без канцелярита.
-- Без штампов: «стоит отметить», «важно понимать», «в данной статье», «таким
-  образом», «является».
-- Без пафоса и обещаний: «навсегда изменит», «магия». Магии нет, есть правило,
-  которое можно проверить.
+### 3.8. A lively tone
 
-### 3.9. Beginner-подача
+- Choose one address form: «вы» (formal "you") for beginner articles, «ты»
+  (informal "you") for the rest. Do not mix «ты» and «вы» in one article.
+- Alternate short and long sentences, but avoid bureaucratese.
+- No stock phrases: «стоит отметить», «важно понимать», «в данной статье», «таким
+  образом», «является» ("it is worth noting", "it is important to understand",
+  "in this article", "thus", "constitutes").
+- No pathos or promises: "will change forever", "magic". There is no magic, there
+  is a rule you can verify.
 
-Если статью читает человек без опыта в теме (например, раздел `postgres`),
-используй профиль `article-editor` §6.1. В прозе это значит:
+### 3.9. Beginner-friendly delivery
 
-- после содержания — короткий `## Мини-словарь` на 7–9 терминов, которые реально
-  встречаются дальше; каждый — одно предложение простыми словами;
-- термин объясняется при первом появлении, а не остаётся «висеть»: «транзакция —
-  набор команд, которые выполняются целиком или не выполняются вообще»;
-- одна бытовая аналогия на содержательный раздел: чек после записи, два человека
-  на последнем месте, лист Excel; после аналогии — точное правило;
-- абзацы 2–4 предложения, одна мысль; если в абзаце три новых термина — разбей;
-- advanced-детали (`NOT DEFERRABLE`, коды ошибок, редкие функции) не в основном
-  потоке: одно предложение, сноска или короткий подраздел в конце;
-- ориентир: 3–4 тыс. слов и 8–12 содержательных секций.
+If the article is read by someone with no experience in the topic (for example,
+the `postgres` section), use the `article-editor` §6.1 profile. In prose this
+means:
 
-Эталон — `docs/postgres/writes-upsert.md`.
+- after the table of contents, a short `## Мини-словарь` (Mini-glossary) with 7–9
+  terms that actually appear later; each is one sentence in plain words;
+- a term is explained at its first appearance instead of being left "dangling":
+  «транзакция — набор команд, которые выполняются целиком или не выполняются
+  вообще» ("a transaction is a set of commands that either run as a whole or do
+  not run at all");
+- one everyday analogy per substantive section: a receipt after a purchase, two
+  people booking the last seat, an Excel sheet; after the analogy, the precise
+  rule;
+- paragraphs of 2–4 sentences, one idea; if a paragraph has three new terms,
+  split it;
+- advanced details (`NOT DEFERRABLE`, error codes, rare functions) stay out of the
+  main flow: one sentence, a footnote or a short subsection at the end;
+- target: 3–4 thousand words and 8–12 substantive sections.
 
-## 4. Порядок работы
+Reference: `docs/postgres/writes-upsert.md`.
 
-1. **Прочитай статью целиком.** Отметьте сухие места: голые определения, код без
-   пояснения, списки-пересказы, вступление-определение.
-2. **Проверьте факты.** Если утверждение спорное или неточное, найдите источник
-   (спецификация, MDN, документация). Исправьте или пометьте в отчёте. Не
-   переписывай неверное утверждение красивее.
-3. **Составьте план правок** по секциям: что добавить (сценарий, «зачем», история,
-   собеседование), что сократить, что переставить.
-4. **Перепишите вступление** по 3.1.
-5. **Пройдите по секциям**: перед каждым кодом — «зачем», после — вывод, между
-   блоками — теория. Списки-пересказы переведите в абзацы. Если статья для
-   новичков, добавьте мини-словарь и объясните термины по §3.9.
-6. **Добавьте разборы для собеседований** по 3.6, если тема на них спрашивается.
-7. **Сверьте канон**: H1, содержание с работающими якорями, тезисы 5–7, заключение,
-   ссылки.
-8. **Проверьте, что не сломано**: код сохранён, frontmatter не тронут (кроме
-   `description`, если он был обрезан), относительные ссылки ведут на существующие файлы.
+## 4. Workflow
 
-Работай с одной статьёй за запуск. Не используй браузер и не запускай
-серверы, если пользователь не попросил визуальную проверку.
+1. **Read the article in full.** Mark the dry spots: bare definitions, code
+   without explanation, lists that retell, an intro that is a definition.
+2. **Verify the facts.** If a statement is debatable or imprecise, find a source
+   (specification, MDN, documentation). Fix it or flag it in the report. Do not
+   make an incorrect statement sound better.
+3. **Draft an edit plan** by section: what to add (a scenario, "why", a story,
+   interview material), what to cut, what to move.
+4. **Rewrite the intro** per 3.1.
+5. **Go through the sections**: before every code block — "why", after it — the
+   takeaway, between blocks — theory. Turn retelling lists into paragraphs. If the
+   article is for newcomers, add the mini-glossary and explain terms per §3.9.
+6. **Add interview breakdowns** per 3.6 if the topic is asked about.
+7. **Check the canon**: H1, table of contents with working anchors, 5–7
+   takeaways, conclusion, links.
+8. **Check that nothing is broken**: code preserved, frontmatter untouched (except
+   `description` if it was truncated), relative links point to existing files.
 
-## 5. Чек-лист
+Work on one article per run. Do not use a browser or start servers unless the user
+asked for a visual check.
 
-- [ ] вступление начинается с ситуации или симптома, не с определения
-- [ ] перед каждым крупным блоком кода есть «зачем»
-- [ ] между большими блоками кода есть объяснение, а не два блока подряд
-- [ ] есть хотя бы один правдоподобный сценарий там, где тема абстрактна
-- [ ] аналогия (если есть) не подменяет точное объяснение и не повторяется
-- [ ] если статья beginner, есть мини-словарь и термины объяснены при первом появлении
-- [ ] advanced-детали не перегружают основной поток
-- [ ] обращение единое: «вы» в beginner-статье, «ты» в остальных
-- [ ] там, где тема спрашивается на собеседовании, есть разбор «Ловушки» или «Что спросят»
-- [ ] списки-пересказы заменены абзацами, таблицы только для сравнений
-- [ ] нет штампов и пафоса
-- [ ] факты не изменены без проверки; спорные места помечены в отчёте
-- [ ] код сохранён, логика примеров не изменена
-- [ ] H1 совпадает с `title`, содержание работает, тезисы 5–7, заключение на месте
-- [ ] `title`, `section`, `order`, `tags`, `questions`, `answers` не тронуты
+## 5. Checklist
 
-## 6. Отчёт
+- [ ] the intro starts with a situation or symptom, not a definition
+- [ ] every major code block has a "why" before it
+- [ ] large code blocks are separated by an explanation, not stacked back to back
+- [ ] there is at least one plausible scenario where the topic is abstract
+- [ ] the analogy (if any) does not replace the precise explanation and is not repeated
+- [ ] if the article is beginner-level, there is a mini-glossary and terms are explained at first appearance
+- [ ] advanced details do not overload the main flow
+- [ ] the address form is consistent: «вы» in a beginner article, «ты» elsewhere
+- [ ] where the topic is asked in interviews, there is a «Ловушки» or «Что спросят» breakdown
+- [ ] retelling lists are replaced by paragraphs, tables only for comparisons
+- [ ] no stock phrases or pathos
+- [ ] facts are not changed without verification; debatable points are flagged in the report
+- [ ] code is preserved, the logic of the examples is unchanged
+- [ ] H1 matches `title`, the table of contents works, takeaways 5–7, the conclusion is in place
+- [ ] `title`, `section`, `order`, `tags`, `questions`, `answers` untouched
 
-После правки кратко сообщите:
-- что добавлено (сценарии, «зачем», собеседование, аналогии);
-- что переписано (вступление, заключение, списки в абзацы);
-- какие факты проверены и что исправлено;
-- что осталось спорным и требует решения автора.
+## 6. Report
 
-Если статья уже в хорошей прозе, так и скажите: переписывать ради переписывания
-не нужно.
+After editing, briefly state:
+- what was added (scenarios, "why", interview material, analogies);
+- what was rewritten (intro, conclusion, lists turned into paragraphs);
+- which facts were verified and what was fixed;
+- what remains debatable and needs the author's decision.
+
+If the article's prose is already good, say so: there is no need to rewrite for
+the sake of rewriting.

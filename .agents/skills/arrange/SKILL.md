@@ -45,8 +45,9 @@ If the folder does not exist, report the error and list the available sections.
 - Change nothing except the frontmatter `order` and the item order in `README.md`.
 - `order` values are integers 1..N, with no gaps and no duplicates.
 - Do not rename files or touch article content.
-- Keep README group headings («Начни с базы», «Углубись в детали»), updating
-  only the order of their items.
+- Keep README group headings (for example «Начни с базы» — "Start with the
+  basics", «Углубись в детали» — "Go deeper"), updating only the order of their
+  items.
 
 ## 5. Constraints
 

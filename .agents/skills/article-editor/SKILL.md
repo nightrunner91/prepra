@@ -1,50 +1,56 @@
 ---
 name: article-editor
-description: Доводит одну статью docs/ до стандарта PrePra за один проход: структурная нормализация (frontmatter, содержание, введение, заключение, ссылки), фокусировка (ключевые тезисы, вопросы и ответы) и beginner-подача (мини-словарь, объяснение терминов, аналогии). Работает с одной статьёй за раз; в режиме focus читает только нужные блоки.
+description: Brings a single docs/ article up to the PrePra standard in one pass: structural normalization (frontmatter, table of contents, intro, conclusion, links), focus (key takeaways, questions and answers) and beginner-friendly delivery (mini-glossary, term explanations, analogies). Works on one article at a time; in focus mode it reads only the blocks it needs.
 ---
 
-# Протокол: Article Editor
+# Protocol: Article Editor
 
-## 1. Назначение
+## 1. Purpose
 
-Один проход по одной статье в `docs/`: довести её до стандарта PrePra и
-сфокусировать на главном. Этот скилл заменяет прежние протоколы `article-format` и
-`article-focus` и работает в трёх режимах.
+One pass over one article in `docs/`: bring it up to the PrePra standard and
+focus it on what matters. This skill replaces the former `article-format` and
+`article-focus` protocols and runs in three modes.
 
-**Цель:** читатель быстро находит нужное, а после чтения помнит 5–7 ключевых
-идей и может ответить на 5–8 концептуальных вопросов.
+**Goal:** the reader finds what they need quickly, and after reading remembers
+5–7 key ideas and can answer 5–8 conceptual questions.
 
-Если статья предназначена читателю без опыта в теме, включай beginner-профиль
-(§6.1): он меняет подачу, но не отменяет канон, тезисы и вопросы.
+If the article targets a reader with no experience in the topic, enable the
+beginner profile (§6.1): it changes delivery but does not override the canon,
+takeaways or questions.
 
-## 2. Режимы
+## 2. Modes
 
-| Режим | Когда | Что меняется | Что читать |
+| Mode | When | What changes | What to read |
 |---|---|---|---|
-| `structure` | новая статья или структура развалилась | всё: frontmatter, введение, содержание, секции, тезисы, заключение, ссылки | статью целиком |
-| `focus` | структура в порядке, тезисы/вопросы слабые | только `## Ключевые тезисы для интервью`, `questions`, `answers` | 4 блока (§3) |
-| `check` | перед сдачей, без правок | ничего; отчёт по чек-листу §10 | по необходимости |
+| `structure` | a new article, or the structure has fallen apart | everything: frontmatter, intro, table of contents, sections, takeaways, conclusion, links | the whole article |
+| `focus` | structure is fine, takeaways/questions are weak | only `## Ключевые тезисы для интервью` (Key interview takeaways), `questions`, `answers` | 4 blocks (§3) |
+| `check` | before shipping, no edits | nothing; a report against the §10 checklist | as needed |
 
-Если режим не указан, сначала проверяем структуру (`structure`), затем фокус (`focus`).
-Не смешивать: в `focus` не трогать `title`, `section`, `order`, `tags`,
-`description` и тело статьи.
+If no mode is given, check the structure first (`structure`), then the focus
+(`focus`). Do not mix them: in `focus`, leave `title`, `section`, `order`, `tags`,
+`description` and the article body untouched.
 
-`beginner` — не отдельный режим, а профиль подачи для прохода `structure`
-(§6.1): он меняет тело статьи, поэтому в `focus` его не применяют.
+`beginner` is not a separate mode but a delivery profile for the `structure` pass
+(§6.1): it changes the article body, so it is not applied in `focus`.
 
-## 3. Экономия контекста (режим `focus`)
+## 3. Saving context (`focus` mode)
 
-**Не загружай статью целиком.** Достаточно четырёх блоков:
+**Do not load the whole article.** Four blocks are enough:
 
-1. **Frontmatter** — первые ~20 строк: `title`, `section`, `questions`.
-2. **`## Содержание`** — список секций, чтобы увидеть структуру.
-3. **`## Ключевые тезисы для интервью`** — найдите заголовок через grep и читай до следующего `##`.
-4. **`## Заключение`** — то, что автор считает главным.
+1. **Frontmatter** — the first ~20 lines: `title`, `section`, `questions`.
+2. **`## Содержание`** (Table of contents) — the list of sections, to see the
+   structure.
+3. **`## Ключевые тезисы для интервью`** (Key interview takeaways) — find the
+   heading with grep and read up to the next `##`.
+4. **`## Заключение`** (Conclusion) — what the author considers most important.
 
-Только если по этим четырём блокам ключевые концепции непонятны, читай отдельные
-секции выборочно.
+Only if the key concepts are still unclear from these four blocks, read
+individual sections selectively.
 
-## 4. Канонический вид статьи
+## 4. Canonical article shape
+
+The literals in the block are Russian because the articles are written in
+Russian; English glosses are in HTML comments.
 
 ```markdown
 ---
@@ -59,9 +65,9 @@ answers:
   - "Ответ на вопрос 1"
 ---
 
-# Заголовок (совпадает с title)
+# Заголовок (совпадает с title)   <!-- H1 matches title -->
 
-Вводная: 2–4 предложения.
+Вводная: 2–4 предложения.          <!-- intro: 2–4 sentences -->
 
 ## Содержание
 
@@ -74,7 +80,7 @@ answers:
 
 ...
 
-## Практика            <!-- опционально, для разделов с spine-проектом -->
+## Практика            <!-- optional, for sections with a spine project -->
 
 ...
 
@@ -86,117 +92,128 @@ answers:
 
 3–7 предложений или нумерованный список выводов.
 
-## Полезные ссылки     <!-- опционально -->
+## Полезные ссылки     <!-- optional -->
 
 - [Название](https://...)
 ```
 
-`## Практика` — единственное допустимое расширение канона. Он относится к новым
-разделам (`backend`, `databases`, `practices`, кейсы System Design) и обязательно
-должен быть в содержании. В старых статьях его нет; не добавляй его искусственно.
+`## Практика` (Practice) is the only permitted extension of the canon. It belongs
+to the new sections (`backend`, `databases`, `practices`, System Design cases)
+and must be listed in the table of contents. Older articles do not have it; do
+not add it artificially.
 
 ## 5. Frontmatter
 
-**`title`** — обязательно, ≤ 6 слов, передаёт суть. Запрещено: «Глубокое
-погружение», «Глубокое понимание», «Руководство для…», заголовки из одного-двух
-слов и всё длиннее 8 слов.
+**`title`** — required, ≤ 6 words, conveys the essence. Forbidden: «Глубокое
+погружение» ("Deep dive"), «Глубокое понимание» ("Deep understanding"),
+«Руководство для…» ("A guide for…"), one- or two-word titles, and anything longer
+than 8 words.
 
-Хорошо: «XSS: анатомия атаки и методы защиты», «useTransition and
-useDeferredValue». Плохо: «Fiber», «Гидратация — Глубокое погружение», «Next.js как
-монолит: прямое обращение к базе данных без отдельного API».
+Good: «XSS: анатомия атаки и методы защиты» ("XSS: anatomy of an attack and
+defences"), «useTransition and useDeferredValue». Bad: «Fiber», «Гидратация —
+Глубокое погружение» ("Hydration — Deep dive"), «Next.js как монолит: прямое
+обращение к базе данных без отдельного API» ("Next.js as a monolith: talking to
+the database directly without a separate API").
 
-**`description`** — 1–3 предложения, ≤ 160 символов, для meta-тегов и карточек. Не
-содержание, не список ссылок, никогда не пустое. Если описание мусорное, перепишите
-его по содержанию статьи.
+**`description`** — 1–3 sentences, ≤ 160 characters, for meta tags and cards. Not
+a table of contents, not a list of links, never empty. If the description is
+garbage, rewrite it from the article's content.
 
-**`tags`** — 3–6 терминов, первый — основная тема. Только существительные и
-устоявшиеся термины; дефисы допустимы. Запрещено: разбивать заголовок на слова
-(`"передача"`, `"данных"`, `"через"`), общие слова (`"глубокое"`, `"погружение"`,
-`"основы"`), предлоги и глаголы, повторять `section` в каждой статье.
+**`tags`** — 3–6 terms, the first one is the main topic. Nouns and established
+terms only; hyphens are allowed. Forbidden: splitting the title into words
+(`"передача"`, `"данных"`, `"через"`), generic words (`"глубокое"`,
+`"погружение"`, `"основы"`), prepositions and verbs, repeating `section` in every
+article.
 
-Хорошо: `["usecontext", "createcontext", "context", "prop-drilling", "provider"]`.
-Плохо: `["usecontext", "передача", "данных", "через", "дерево"]`.
+Good: `["usecontext", "createcontext", "context", "prop-drilling", "provider"]`.
+Bad: `["usecontext", "передача", "данных", "через", "дерево"]`.
 
-**Поля плана** — `level`, `requires`, `project`, `market`: сохраняй и проверяй,
-если они есть. `level` — от 1 до 5; `requires` не должен указывать на статью того же
-или более высокого уровня. Не добавляй их в старые статьи без отдельной задачи.
+**Plan fields** — `level`, `requires`, `project`, `market`: keep and validate them
+if present. `level` is 1 to 5; `requires` must not point to an article of the same
+or a higher level. Do not add them to old articles without a separate task.
 
-**`questions`** — 5–8; **`answers`** — ровно столько же. Ни один из списков не может быть пустым.
+**`questions`** — 5–8; **`answers`** — exactly the same number. Neither list may be
+empty.
 
-## 6. Тело статьи
+## 6. Article body
 
-**H1** — один, идентичный `title`.
+**H1** — one, identical to `title`.
 
-**Введение** — 2–4 предложения: что за тема, почему она важна, чему научится читатель.
-Не начинай с «X — это…»; начните с контекста или проблемы.
+**Intro** — 2–4 sentences: what the topic is, why it matters, what the reader will
+learn. Do not start with "X is…"; start with context or a problem.
 
-**Содержание** — `## Содержание`, нумерованный список якорей для каждого `##`.
-`###` не включаем. После списка ставим `---`.
+**Table of contents** — `## Содержание`, a numbered list of anchors for every
+`##`. Do not include `###`. Put `---` after the list.
 
-**Секции** — `##` для основных, `###` внутри них. Каждая должна читаться отдельно.
-`---` между крупными секциями — по желанию.
+**Sections** — `##` for the main ones, `###` inside them. Each must read on its
+own. `---` between large sections is optional.
 
-**Тезисы** — см. §7. **Заключение** — 3–7 предложений, без новой информации.
-**Полезные ссылки** — внешние страницы MDN и спецификации; если их нет, раздел не пишем.
+**Takeaways** — see §7. **Conclusion** — 3–7 sentences, no new information.
+**Useful links** — external MDN pages and specifications; if there are none, do
+not write the section.
 
-### 6.1. Beginner-подача
+### 6.1. Beginner-friendly delivery
 
-Для разделов, где читатель может не знать тему (например, `postgres`), включай
-beginner-профиль в проход `structure`. Он не заменяет `structure` и `focus`: структура,
-тезисы и вопросы остаются, меняется способ объяснения. Эталон —
-`docs/postgres/writes-upsert.md`.
+For sections where the reader may not know the topic (for example `postgres`),
+enable the beginner profile in the `structure` pass. It does not replace
+`structure` or `focus`: the structure, takeaways and questions stay, only the way
+things are explained changes. Reference: `docs/postgres/writes-upsert.md`.
 
-1. **Мини-словарь.** После `## Содержание` и перед первой содержательной секцией
-   добавь `## Мини-словарь` на 7–9 терминов, которые реально встречаются дальше.
-   Каждый — одно предложение простыми словами, без новых терминов внутри
-   определения. Если раздел узкий и база уже известна, мини-словарь можно не
-   добавлять, но термины всё равно объясняй на месте.
-2. **Термин — с объяснением.** При первом появлении термина (индекс, транзакция,
-   CTE, upsert, sequence, RLS) дай объяснение в 3–10 словах или в скобках.
-   SQL-термин оставляй в коде, но рядом должно быть человеческое значение. Не
-   объясняй один и тот же термин дважды: дальше ссылайся на уже сказанное.
-3. **Вступление — ситуация.** 2–4 предложения о знакомом симптоме: потерялся
-   ответ после «Сохранить», форма отправилась дважды, в списке появился дубль.
-   Не начинай с «X — это…».
-4. **Одна аналогия на содержательный раздел.** Чек после записи, два человека на
-   последнем месте, лист Excel. Аналогия объясняет механизм, но не заменяет точное
-   правило: после неё всё равно должно быть «как это работает в базе».
-5. **Короткие абзацы.** 2–4 предложения, одна мысль. Если в абзаце три новых
-   термина или два вложенных условия — разбей его.
-6. **«Зачем» перед кодом.** Перед каждым блоком кода — 1–2 предложения о проблеме,
-   после — что из него следует. Не ставь два больших блока кода подряд.
-7. **Глубина — по необходимости.** Продвинутые исключения (`NOT DEFERRABLE`,
-   `40001`, `clock_timestamp`, `ctid`, `unnest`, internals) не тащи в основной
-   поток. Сократи до одного предложения, вынеси в короткий `### Если хотите глубже`
-   в конце или убери, если без них статья остаётся верной. В основной части — то,
-   что встретится в CRUD-приложении.
-8. **Не учебник.** Ориентир для beginner-статьи — 3–4 тыс. слов и 8–12
-   содержательных секций. Если выходит больше, сокращай advanced-детали, повторы и
-   лишние примеры, а не факты и runnable-код.
-9. **Вопросы и ответы — про понимание.** Формулируй вопрос так, как его задал бы
-   новичок, а ответ держи в 1–2 предложениях. Не добавляй в ответ новые термины без
-   объяснения.
-10. **Обращение.** В beginner-статье используй «вы»; в остальных можно «ты». Не
-    смешивай формы в одной статье.
+1. **Mini-glossary.** After `## Содержание` and before the first substantive
+   section, add `## Мини-словарь` (Mini-glossary) with 7–9 terms that actually
+   appear later. Each is one sentence in plain words, with no new terms inside the
+   definition. If the section is narrow and the basics are known, the
+   mini-glossary may be skipped, but still explain the terms in place.
+2. **A term comes with an explanation.** At a term's first appearance (index,
+   transaction, CTE, upsert, sequence, RLS) explain it in 3–10 words or in
+   parentheses. Keep the SQL term in code, but put a human meaning next to it. Do
+   not explain the same term twice: refer back to what was already said.
+3. **Intro — a situation.** 2–4 sentences about a familiar symptom: the answer got
+   lost after "Save", the form was submitted twice, a duplicate appeared in the
+   list. Do not start with "X is…".
+4. **One analogy per substantive section.** A receipt after a purchase, two people
+   booking the last seat, an Excel sheet. An analogy explains the mechanism but
+   does not replace the precise rule: it must still be followed by "how this works
+   in the database".
+5. **Short paragraphs.** 2–4 sentences, one idea. If a paragraph has three new
+   terms or two nested conditions, split it.
+6. **"Why" before code.** Before every code block, give 1–2 sentences about the
+   problem; after it, say what follows. Do not put two large code blocks in a row.
+7. **Depth only when needed.** Do not drag advanced exceptions (`NOT DEFERRABLE`,
+   `40001`, `clock_timestamp`, `ctid`, `unnest`, internals) into the main flow.
+   Cut them to one sentence, move them into a short `### Если хотите глубже` (If
+   you want to go deeper) at the end, or remove them if the article stays correct
+   without them. The main part covers what appears in a CRUD application.
+8. **Not a textbook.** A beginner article targets 3–4 thousand words and 8–12
+   substantive sections. If it grows beyond that, cut advanced details,
+   repetitions and extra examples, not facts and runnable code.
+9. **Questions and answers are about understanding.** Phrase a question the way a
+   newcomer would ask it, and keep the answer to 1–2 sentences. Do not introduce
+   new terms in the answer without explaining them.
+10. **Address form.** In a beginner article use «вы» (formal "you"); elsewhere
+    «ты» (informal "you") is allowed. Do not mix the forms in one article.
 
-**Что не делать:** не превращай статью в конспект из одних определений, не прячь
-главную мысль за списком исключений и не заменяй runnable-пример псевдокодом.
+**What not to do:** do not turn the article into a summary of definitions, do not
+hide the main idea behind a list of exceptions, and do not replace a runnable
+example with pseudocode.
 
-## 7. Ключевые тезисы для интервью
+## 7. Key interview takeaways
 
-**Количество: 5–7, никогда больше.** Восемь и более означают дублирование или слишком мелкие пункты.
+**Count: 5–7, never more.** Eight or more means duplication or points that are too
+small.
 
-Каждый тезис отвечает на вопрос: «Если спросят про X на собеседовании, что я скажу
-одним предложением?» Тезис — это законченная мысль, ключевая концепция, объединение
-2–3 связанных фактов. Это **не** пересказ секции, не описание одного метода и не
-факт, который можно нагуглить за десять секунд.
+Each takeaway answers the question: "If X comes up in an interview, what do I say
+in one sentence?" A takeaway is a complete thought, a key concept, a combination
+of 2–3 related facts. It is **not** a retelling of a section, not a description of
+a single method, and not a fact you can google in ten seconds.
 
-Формат: список с `-`, 1–2 строки на пункт, допустим inline `code`. Никогда не начинай
-с «Эта статья…» или «В статье рассматривается…».
+Format: a `-` list, 1–2 lines per item, inline `code` allowed. Never start with
+"Эта статья…" ("This article…") or "В статье рассматривается…" ("The article
+discusses…").
 
-**Пример: 12 пунктов → 6**
+**Example: 12 items → 6**
 
-Плохо (фрагмент):
+Bad (fragment):
 
 ```markdown
 - `useEffect` выполняется после commit phase.
@@ -206,7 +223,7 @@ beginner-профиль в проход `structure`. Он не заменяет 
 - Cleanup-функция чистит таймеры.
 ```
 
-Хорошо:
+Good:
 
 ```markdown
 - `useEffect` выполняется после commit phase; массив зависимостей через `Object.is` определяет перезапуск. Честные зависимости обязательны — иначе stale closure.
@@ -214,109 +231,114 @@ beginner-профиль в проход `structure`. Он не заменяет 
 - Один эффект — одна ответственность; производные данные вычисляй в рендере, а не в `useEffect`.
 ```
 
-## 8. Вопросы и ответы
+## 8. Questions and answers
 
-**Количество: 5–8 вопросов, никогда больше.** Они проверяют понимание, а не запоминание:
+**Count: 5–8 questions, never more.** They test understanding, not recall:
 
-| Плохо (факт) | Хорошо (понимание) |
+| Bad (a fact) | Good (understanding) |
 |---|---|
-| «Что такое useEffect» | «Как useEffect связан с жизненным циклом и commit phase» |
-| «Сколько осей у Flexbox» | «Как алгоритм распределения пространства объясняет поведение flex-grow и flex-shrink» |
-| «Что делает Partial<T>» | «Как mapped types позволяют строить utility-типы вроде Partial и Required» |
+| «Что такое useEffect» ("What is useEffect") | «Как useEffect связан с жизненным циклом и commit phase» ("How useEffect relates to the lifecycle and the commit phase") |
+| «Сколько осей у Flexbox» ("How many axes does Flexbox have") | «Как алгоритм распределения пространства объясняет поведение flex-grow и flex-shrink» ("How the space-distribution algorithm explains flex-grow and flex-shrink") |
+| «Что делает Partial<T>» ("What does Partial<T> do") | «Как mapped types позволяют строить utility-типы вроде Partial и Required» ("How mapped types let you build utility types like Partial and Required") |
 
-Шаблоны: «Как X связан с Y и почему это важно», «Почему X работает именно так»,
-«Чем X отличается от Y в контексте Z», «Что произойдёт, если сделать X».
+Patterns: «Как X связан с Y и почему это важно» ("How X relates to Y and why it
+matters"), «Почему X работает именно так» ("Why X works this way"), «Чем X
+отличается от Y в контексте Z» ("How X differs from Y in the context of Z"),
+«Что произойдёт, если сделать X» ("What happens if you do X").
 
-**Покрытие без повторов**
-- Вопросы охватывают **все основные секции**, а не одну.
-- Если два вопроса опираются на один и тот же абзац ответа, объедините их.
-- Вопросы **дополняют** тезисы, а не дублируют их: тезис даёт ответ, вопрос проверяет,
-  понял ли читатель.
+**Coverage without repetition**
+- Questions cover **all main sections**, not just one.
+- If two questions rest on the same answer paragraph, merge them.
+- Questions **complement** the takeaways rather than duplicate them: a takeaway
+  gives the answer, a question checks whether the reader understood it.
 
-Плохо: тезис «Cleanup чистит подписки и таймеры» и вопрос «Зачем нужна
-cleanup-функция». Хорошо: «Что произойдёт, если не вызвать cleanup при
+Bad: the takeaway «Cleanup чистит подписки и таймеры» and the question «Зачем
+нужна cleanup-функция». Good: «Что произойдёт, если не вызвать cleanup при
 размонтировании компонента с подпиской».
 
-**Ответы**
-- Ровно столько, сколько `questions`; пустых строк быть не должно.
-- 1–2 предложения: механизм плюс практическая деталь.
-- Только из статьи, без пересказа вопроса и штампов.
-- Язык совпадает с языком статьи; полные правила — в скилле `generate-answers`.
+**Answers**
+- Exactly as many as `questions`; no empty strings.
+- 1–2 sentences: the mechanism plus a practical detail.
+- Only from the article, without restating the question or stock phrases.
+- Language matches the article; the full rules are in the `generate-answers`
+  skill.
 
-Блок выводится из frontmatter. Никогда не добавляй в тело статьи заголовки
-`## Вопросы для самопроверки` или `## Ответы`.
+The block is derived from the frontmatter. Never add `## Вопросы для самопроверки`
+(Self-check questions) or `## Ответы` (Answers) headings to the article body.
 
-## 9. Алгоритм
+## 9. Algorithm
 
-### Проход 1 — структура (`structure`)
+### Pass 1 — structure (`structure`)
 
-1. Прочитай статью целиком.
-2. Проверьте, чего не хватает: введение, содержание, тезисы, вопросы с ответами,
-   заключение, ссылки, корректный `description`, правильные `tags`.
-3. Переставьте секции в правильном порядке, **сохранив всё содержимое**.
-4. Добавьте недостающее, выведя его из существующего текста.
-5. Сверьте якоря содержания с реальными заголовками.
-6. Если включён beginner-профиль, добавь мини-словарь, объясни термины и сократи
-   advanced-детали по §6.1.
+1. Read the article in full.
+2. Check what is missing: intro, table of contents, takeaways, questions with
+   answers, conclusion, links, a correct `description`, correct `tags`.
+3. Reorder the sections into the right sequence, **preserving all content**.
+4. Add what is missing, deriving it from the existing text.
+5. Verify the table-of-contents anchors against the real headings.
+6. If the beginner profile is enabled, add the mini-glossary, explain the terms
+   and cut advanced details per §6.1.
 
-### Проход 2 — фокус (`focus`)
+### Pass 2 — focus (`focus`)
 
-1. Возьмите 4 блока (§3).
-2. Тезисы: посчитай их (больше 7 — сокращаем), найдите дубликаты, мелкие пункты и
-   пересказы секций; сгруппируй по темам; сведите к 5–7.
-3. Вопросы: посчитай (больше 8 — сокращаем), найдите повторы, перефразируй
-   фактологические, проверьте покрытие и пересечение с тезисами; сведите к 5–8.
-4. Перепишите `questions` и синхронизируй `answers`.
+1. Take the 4 blocks (§3).
+2. Takeaways: count them (more than 7 — cut), find duplicates, small points and
+   section retellings; group them by topic; reduce to 5–7.
+3. Questions: count them (more than 8 — cut), find repetitions, rephrase factual
+   ones, check coverage and overlap with the takeaways; reduce to 5–8.
+4. Rewrite `questions` and sync `answers`.
 
-### Проход 3 — проверка (`check`)
+### Pass 3 — check (`check`)
 
-Пройдите чек-лист §10 и составьте отчёт: что исправлено, что остаётся спорным.
-Если править нечего, так и скажите.
+Go through the §10 checklist and produce a report: what was fixed, what remains
+debatable. If there is nothing to fix, say so.
 
-## 10. Чек-лист
+## 10. Checklist
 
-- [ ] если включён beginner-профиль, есть `## Мини-словарь` или термины объяснены на месте
-- [ ] термины объяснены при первом появлении, нет «висящих» терминов
-- [ ] абзацы короткие, advanced-детали не перегружают основной поток
-- [ ] обращение единое: «вы» в beginner-статье, «ты» в остальных
-- [ ] объём beginner-статьи в ориентире: 3–4 тыс. слов, 8–12 содержательных секций
-- [ ] один H1, идентичный `title`
-- [ ] `title` ≤ 6 слов, без штампов
-- [ ] `description` содержательное, ≤ 160 символов, не содержание
-- [ ] `tags` — 3–6 терминов, первый — основная тема
-- [ ] введение 2–4 предложения, не начинается с «X — это…»
-- [ ] `## Содержание` покрывает каждый `##`, якоря работают
-- [ ] нет дублирующихся секций, код и примеры сохранены
-- [ ] `## Ключевые тезисы для интервью` содержит 5–7 законченных мыслей
-- [ ] `questions` — 5–8, концептуальные, покрывают всю статью
-- [ ] `answers` — ровно столько же, 1–2 предложения, ни один не пустой
-- [ ] `## Заключение` — 3–7 предложений, без новой информации
-- [ ] в теле нет заголовков «Вопросы для самопроверки» / «Ответы»
-- [ ] если есть `## Практика`, он в содержании
-- [ ] `level` / `requires` (если есть) корректны
-- [ ] относительные ссылки ведут на существующие файлы
+- [ ] if the beginner profile is enabled, there is a `## Мини-словарь` or the terms are explained in place
+- [ ] terms are explained at first appearance, no "dangling" terms
+- [ ] paragraphs are short, advanced details do not overload the main flow
+- [ ] the address form is consistent: «вы» in a beginner article, «ты» elsewhere
+- [ ] a beginner article is within the target: 3–4 thousand words, 8–12 substantive sections
+- [ ] one H1, identical to `title`
+- [ ] `title` ≤ 6 words, no stock phrases
+- [ ] `description` is substantive, ≤ 160 characters, not a table of contents
+- [ ] `tags` — 3–6 terms, the first one is the main topic
+- [ ] intro is 2–4 sentences and does not start with "X is…"
+- [ ] `## Содержание` covers every `##`, the anchors work
+- [ ] no duplicate sections, code and examples preserved
+- [ ] `## Ключевые тезисы для интервью` contains 5–7 complete thoughts
+- [ ] `questions` — 5–8, conceptual, covering the whole article
+- [ ] `answers` — exactly the same number, 1–2 sentences, none empty
+- [ ] `## Заключение` — 3–7 sentences, no new information
+- [ ] the body has no "Вопросы для самопроверки" / "Ответы" headings
+- [ ] if `## Практика` exists, it is in the table of contents
+- [ ] `level` / `requires` (if present) are correct
+- [ ] relative links point to existing files
 
-## 11. Ограничения
+## 11. Constraints
 
-- **Одна статья за запуск.**
-- **Никогда не удаляй содержимое** — только переносите, объединяй и дополняй.
-- **Исключение для beginner:** продвинутые детали можно сокращать или убирать,
-  если они не нужны для основной практики; факты, на которых держится статья, и
-  runnable-примеры сохраняются.
-- **Никогда не меняй смысл** при переписывании введения, заключения и тезисов.
-- **Никогда не добавляй информацию**, которой не было в статье, кроме введения,
-  заключения, мини-словаря и пояснений терминов, выведенных из существующего
-  текста, и вопросов/ответов.
-- **Код, примеры, таблицы и диаграммы** не трогаем; в beginner-профиле можно
-  убрать лишний пример, если он дублирует уже показанное, но runnable-примеры
-  основной механики сохраняются.
-- **В режиме `focus`** оставляем `title`, `section`, `order`, `tags`, `description` и
-  тело статьи без изменений.
-- **Никогда не меняй язык статьи.**
+- **One article per run.**
+- **Never delete content** — only move, merge and augment it.
+- **Beginner exception:** advanced details may be cut or removed if they are not
+  needed for the main practice; the facts the article rests on and the runnable
+  examples are preserved.
+- **Never change the meaning** when rewriting the intro, conclusion and
+  takeaways.
+- **Never add information** that was not in the article, except the intro,
+  conclusion, mini-glossary and term explanations derived from the existing text,
+  and questions/answers.
+- **Code, examples, tables and diagrams** are left alone; in the beginner profile
+  a redundant example may be removed if it duplicates what was already shown, but
+  runnable examples of the core mechanics are preserved.
+- **In `focus` mode** leave `title`, `section`, `order`, `tags`, `description` and
+  the article body unchanged.
+- **Never change the article's language.**
 
-## 12. Пример полного прохода
+## 12. Full pass example
 
-До: нет содержания, тезисов, вопросов и заключения; `description` мусорное.
+Before: no table of contents, takeaways, questions or conclusion; the
+`description` is garbage.
 
 ```markdown
 ---
@@ -332,7 +354,7 @@ CSS Flexbox — это модуль CSS для одномерной раскла
 ...
 ```
 
-После:
+After:
 
 ```markdown
 ---
@@ -392,3 +414,4 @@ Flexbox закрывает одномерные задачи; для двуме�
 
 - [A Complete Guide to Flexbox](https://css-tricks.com/snippets/css/a-guide-to-flexbox/)
 - [Flexbox](https://developer.mozilla.org/en-US/docs/Learn/CSS/CSS_layout/Flexbox)
+```

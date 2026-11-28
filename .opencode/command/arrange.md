@@ -1,5 +1,5 @@
 ---
-description: Проанализировать и предложить логичный порядок статей в разделе docs/
+description: Analyse and propose a logical order for the articles in a docs/ section
 ---
 
-Загрузи скилл `arrange` и выполни его протокол для раздела `$ARGUMENTS`. Если раздел не указан — выведи список доступных разделов из `docs/` и попроси выбрать.
+Load the `arrange` skill and run its protocol for the `$ARGUMENTS` section. If no section is given, list the available sections from `docs/` and ask the user to pick one.

@@ -59,12 +59,14 @@ For a `<section>/<slug>` argument, process only `docs/<section>/<slug>.md`.
 
 **Avoid**
 - Restating the question in other words.
-- Stock phrases: «важный концепт», «ключевой принцип», «на практике это помогает».
+- Stock phrases: «важный концепт» ("important concept"), «ключевой принцип» ("key
+  principle"), «на практике это помогает» ("this helps in practice").
 - Naming the effect instead of explaining the mechanism.
 - Abstraction with no specifics.
 - More than two sentences.
 
-**Examples** (answers below are Russian, matching the articles)
+**Examples** (the sample answers below stay in Russian, matching the articles:
+the answer language follows the article)
 
 Question: `Что такое замыкание и как оно работает под капотом`
 

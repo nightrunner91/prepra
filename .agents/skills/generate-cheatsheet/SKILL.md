@@ -44,7 +44,8 @@ If `docs/<section>/CHEATSHEET.md` exists and `--force` is not passed, print
    `CHEATSHEET.md`):
    - frontmatter: `title`, `tags`, `questions` — what is actually asked;
    - `##` / `###` headings — the structure of the topic;
-   - the "Ключевые тезисы для интервью" section — the main anchors;
+   - the `## Ключевые тезисы для интервью` (Key interview takeaways) section —
+     the main anchors;
    - the body, only where a term needs pinning down.
 
 Base everything on the section's own articles. Do not add topics the section does
@@ -82,9 +83,9 @@ Each line is one item: `- **Term:** anchor, anchor, anchor`.
 ## 4. File format
 
 ```markdown
-# Шпаргалка: <Название раздела>
+# Шпаргалка: <Название раздела>        <!-- Cheat sheet: <section name> -->
 
-## <Группа>
+## <Группа>                            <!-- group -->
 
 - **<Термин>:** <якорь>, <якорь> (<микросноска>), <якорь>
 - **<Термин>:** <якорь> / <якорь> → <якорь>
@@ -106,10 +107,10 @@ Anything else (nested lists, tables, links, paragraphs, `###`) will not render.
 
 ### Hard bans
 
-- No sentences and no finite verbs. Not «Promise имеет три состояния» but
-  `pending → fulfilled / rejected`.
+- No sentences and no finite verbs. Not «Promise имеет три состояния» ("Promise
+  has three states") but `pending → fulfilled / rejected`.
 - No evaluation or filler: «важно», «ключевой», «основной», «позволяет»,
-  «используется для».
+  «используется для» ("important", "key", "main", "allows", "is used for").
 - No explanatory definitions after the colon. After `**Term:**` come anchors, not
   a gloss of the term.
 - No code examples longer than a single expression.
@@ -120,9 +121,9 @@ Anything else (nested lists, tables, links, paragraphs, `###`) will not render.
 |---|---|---|
 | `,` | list of anchors | `map, filter, reduce` |
 | `/` | alternatives, pairs | `call / apply / bind` |
-| `→` | order, transition, result | `sync → микрозадачи → render` |
+| `→` | order, transition, result | `sync → микрозадачи → render` (microtasks) |
 | `vs` | contrast | `ESM vs CJS` |
-| `·` | subtopic shift within a line | `7 примитивов · всё остальное — object` |
+| `·` | subtopic shift within a line | `7 примитивов · всё остальное — object` (7 primitives · everything else is object) |
 | `( )` | micro-note | `var (func, ⬆ undefined)` |
 | `⬆` | hoisting | `let и const ({}, ⬆ TDZ)` |
 
@@ -130,8 +131,8 @@ Anything else (nested lists, tables, links, paragraphs, `###`) will not render.
 
 A bracket note is 1–4 words that disambiguate the anchor; omit it when the term is
 clear on its own:
-- ✅ `all (fail-fast), any (первый успешный, AggregateError)`
-- ✅ `debounce (после паузы), throttle (раз в N мс)`
+- ✅ `all (fail-fast), any (первый успешный, AggregateError)` (first successful)
+- ✅ `debounce (после паузы), throttle (раз в N мс)` (after a pause; once per N ms)
 - ❌ `all (возвращает промис, который резолвится когда все промисы выполнены)` —
   that is a sentence.
 
@@ -147,7 +148,8 @@ hydration) stay plain text.
 
 Terms as they are spoken in an interview: English for APIs and established
 concepts (stale closure, tree shaking, hydration), Russian for general words
-(утечки, приватные данные, порядок). Do not translate settled anglicisms.
+(утечки — leaks, приватные данные — private data, порядок — order). Do not
+translate settled anglicisms.
 
 ## 6. Size
 
