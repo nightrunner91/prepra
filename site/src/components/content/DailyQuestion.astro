@@ -33,7 +33,7 @@ function renderInline(text: string): string {
   <div class="panel-wash border-[3px] border-border">
     <div class="grid lg:grid-cols-[300px_minmax(0,1fr)]">
       <div
-        class="border-b-[3px] border-border bg-canvas p-6 lg:border-b-0 lg:border-r-[3px]"
+        class="bg-surface border-b-[3px] border-border bg-canvas p-6 lg:border-b-0 lg:border-r-[3px]"
       >
         <QuestionMark
           size={28}
@@ -64,8 +64,7 @@ function renderInline(text: string): string {
           id="daily-question-text"
           class="text-lg font-bold leading-relaxed text-text sm:text-xl"
           set:html={renderInline(question.text)}
-        >
-        </p>
+        />
         {
           question.answer && (
             <details class="group mt-6">
@@ -76,8 +75,7 @@ function renderInline(text: string): string {
               <p
                 class="mt-4 text-base leading-relaxed text-text-secondary"
                 set:html={renderInline(question.answer)}
-              >
-              </p>
+              ></p>
             </details>
           )
         }

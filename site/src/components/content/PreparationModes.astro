@@ -22,12 +22,11 @@ const cardClass =
   "card-hover group flex flex-col border-[3px] border-border p-6 transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text lg:p-8";
 const linkClass =
   "mt-auto inline-flex w-fit items-center gap-2 border-b-2 border-current pt-6 eyebrow transition-colors";
-const badgeClass =
-  "inline-flex w-fit items-center gap-2 border-2 border-border bg-surface px-3 py-1.5 font-mono text-xs font-bold uppercase tracking-[0.16em] text-text";
+const badgeClass = "mode-badge";
 /* Счётчик и бейдж — одна строка: метрика слева, бейдж справа. */
 const headClass = "flex flex-wrap items-center justify-between gap-x-4 gap-y-2";
 const titleClass =
-  "mt-5 font-mono text-2xl font-extrabold uppercase tracking-tight";
+  "mt-5 font-mono text-2xl font-extrabold uppercase tracking-tight mode-heading";
 ---
 
 <section id="product" class="mt-16 scroll-mt-24 lg:mt-20">
@@ -51,7 +50,7 @@ const titleClass =
       class={`${cardClass} fill-theory lg:col-span-6`}
     >
       <div class={headClass}>
-        <div class="flex items-baseline gap-2">
+        <div class="flex items-baseline gap-2 mode-heading">
           <span
             class="font-mono text-5xl font-extrabold leading-none tabular-nums xl:text-6xl"
             >{articleCount}</span
@@ -67,10 +66,10 @@ const titleClass =
       </div>
 
       <h3 class={titleClass}>Теория</h3>
-      <p class="mt-2 font-mono text-xs font-bold uppercase tracking-[0.12em]">
+      <p class="mt-8 font-mono text-xs font-bold uppercase tracking-[0.12em]">
         Что внутри
       </p>
-      <ul class="mt-3 grid max-w-[52ch] gap-2 text-sm font-medium sm:text-base">
+      <ul class="mt-3 grid max-w-[56ch] gap-2 text-sm font-medium sm:text-base">
         <li class="flex gap-2">
           <Check
             size={16}
@@ -106,8 +105,8 @@ const titleClass =
             aria-hidden="true"
           />
           {sectionCount}
-          {plural(sectionCount, "раздел", "раздела", "разделов")}: от
-          JavaScript до System Design
+          {plural(sectionCount, "раздел", "раздела", "разделов")}: от JavaScript
+          до System Design
         </li>
         <li class="flex gap-2">
           <Check
@@ -135,7 +134,7 @@ const titleClass =
     >
       <a href={withBase("/practice")} class={`${cardClass} fill-practice`}>
         <div class={headClass}>
-          <div class="flex items-baseline gap-2">
+          <div class="flex items-baseline gap-2 mode-heading">
             <span
               class="font-mono text-4xl font-extrabold leading-none tabular-nums"
               >{taskCount}</span
@@ -152,8 +151,7 @@ const titleClass =
 
         <h3 class={titleClass}>Практика</h3>
         <p class="mt-2 text-sm font-medium leading-relaxed sm:text-base">
-          Три уровня — Junior, Middle и Senior. Выбор ответа, «что выведет код»
-          и автотесты в браузере.
+          Выбор ответа, «что выведет код» и автотесты в браузере.
         </p>
 
         <span class={linkClass}>
@@ -168,7 +166,7 @@ const titleClass =
 
       <a href={withBase("/interview")} class={`${cardClass} fill-interview`}>
         <div class={headClass}>
-          <div class="flex items-baseline gap-2">
+          <div class="flex items-baseline gap-2 mode-heading">
             <span
               class="font-mono text-4xl font-extrabold leading-none tabular-nums"
               >{presetCount}</span
@@ -185,8 +183,7 @@ const titleClass =
 
         <h3 class={titleClass}>Интервью</h3>
         <p class="mt-2 text-sm font-medium leading-relaxed sm:text-base">
-          React, Next.js, System Design, AI и другие. Отвечаешь вслух, сам
-          оцениваешь ответ и получаешь карту слабых тем.
+          Отвечаешь вслух, сам оцениваешь ответ и получаешь карту слабых тем.
         </p>
 
         <span class={linkClass}>

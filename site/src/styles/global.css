@@ -137,7 +137,7 @@
 
 .dark {
   --color-canvas: #0A0A0A;
-  --color-surface: #232323;
+  --color-surface: #121212;
   --color-surface-alt: #1A1A1A;
   --color-border: #FFFFFF;
   --color-border-strong: #FFFFFF;
@@ -473,22 +473,50 @@
     background-color: var(--color-wash);
   }
 
-  /* Заливка карточки-перехода + нейтральные чернила. Фон и цвет текста
-     неразделимы, поэтому это компонентный класс, а не набор утилит:
-     заливки светлые в обеих темах, текст всегда чёрный. */
+  /* Карточка-переход формата подготовки. На светлой теме — сплошная
+     заливка раздела с чёрным текстом. На тёмной заливка снимается:
+     карточка остаётся на поверхности, а цвет раздела уходит только
+     в счётчик, название и бейдж (см. .mode-heading, .mode-badge).
+     Фон и цвет текста неразделимы, поэтому это компонентный класс,
+     а не набор утилит. */
   .fill-theory {
+    --card-accent: var(--color-theory);
     background-color: var(--color-theory);
     color: var(--color-theory-ink);
   }
 
   .fill-practice {
+    --card-accent: var(--color-practice);
     background-color: var(--color-practice);
     color: var(--color-practice-ink);
   }
 
   .fill-interview {
+    --card-accent: var(--color-interview);
     background-color: var(--color-interview);
     color: var(--color-interview-ink);
+  }
+
+  .dark .fill-theory,
+  .dark .fill-practice,
+  .dark .fill-interview {
+    background-color: var(--color-surface);
+    color: var(--color-text);
+  }
+
+  /* Шапка карточки формата: счётчик, название и бейдж. В светлой теме
+     они наследуют чернила заливки, в тёмной получают цвет раздела. */
+  .dark .mode-heading {
+    color: var(--card-accent);
+  }
+
+  .mode-badge {
+    @apply inline-flex w-fit items-center gap-2 border-2 border-border bg-surface px-3 py-1.5 font-mono text-xs font-bold uppercase tracking-[0.16em] text-text;
+  }
+
+  .dark .mode-badge {
+    border-color: var(--card-accent);
+    color: var(--card-accent);
   }
 
   /* Чернильная полоса статистики: разделители ячеек. */
@@ -760,6 +788,7 @@
     opacity: 0;
     transform: translate(4px, 4px);
   }
+
   to {
     opacity: 1;
     transform: none;
@@ -773,6 +802,7 @@
     opacity: 0;
     transform: translateY(-4px);
   }
+
   to {
     opacity: 1;
     transform: none;
@@ -784,6 +814,7 @@
     opacity: 0;
     transform: translateY(4px);
   }
+
   to {
     opacity: 1;
     transform: none;
@@ -864,6 +895,7 @@
 /* При reduced motion оставляем переход, но без движения и затухания:
    страница меняется сразу, без промежуточных кадров. */
 @media (prefers-reduced-motion: reduce) {
+
   ::view-transition-group(root),
   ::view-transition-old(root),
   ::view-transition-new(root) {
