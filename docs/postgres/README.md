@@ -17,3 +17,20 @@
 ## Индексы и запросы
 
 - **[Индексы: B-tree и не только](./indexes.md)** — зачем нужен индекс, порядок колонок, `INCLUDE`, индексы для части таблицы и по выражению, GIN и BRIN, цена записи и `CONCURRENTLY`.
+- **[EXPLAIN ANALYZE: чтение планов](./explain-analyze.md)** — `EXPLAIN` против `ANALYZE`, сканы и соединения, `loops`, оценка строк против факта, `BUFFERS` и доказательство ускорения.
+- **[Пагинация: OFFSET, keyset и курсоры](./pagination.md)** — почему глубокая страница тормозит, tie-breaker и стабильный порядок, keyset по `(created_at, id)`, непрозрачный курсор, цена `count(*)`.
+- **[Поиск по тексту: FTS и триграммы](./full-text-search.md)** — `tsvector` и `tsquery`, generated column и GIN, ранжирование и подсветка, триграммы для опечаток и граница с внешним поиском.
+- **[Медленные запросы: диагностика](./query-performance.md)** — p95 и p99, `pg_stat_statements` и логи, условия, которые отключают индекс, `SELECT *` и N+1, кеш, materialized view и таймауты.
+
+## Транзакции и конкурентность
+
+- **[Транзакции и уровни изоляции](./transactions-isolation.md)** — ACID на практике, `BEGIN` и autocommit, aborted-транзакция и savepoints, аномалии, Read Committed и Repeatable Read, Serializable и повтор по `40001`, границы транзакции в приложении.
+- **[MVCC, VACUUM и раздувание таблиц](./mvcc-vacuum.md)** — версии строк и снимок, мёртвые строки после `UPDATE` и `DELETE`, autovacuum и его пороги, долгие транзакции и слоты, `VACUUM FULL`, `pg_repack`, `fillfactor` и HOT, мониторинг раздувания и wraparound.
+- **[Блокировки и дедлоки](./locks-deadlocks.md)** — какие блокировки база берёт сама, четыре режима строковых и восемь табличных, `NOWAIT` и `SKIP LOCKED`, `ALTER TABLE` и `lock_timeout`, дедлоки и `pg_blocking_pids`, advisory locks и очередь задач.
+- **[Гонки данных и идемпотентность](./races-idempotency.md)** — потерянное обновление и read-modify-write, атомарный `UPDATE`, версия строки и `409`, `FOR UPDATE` для многшаговых решений, ключ идемпотентности и лайки без дублей.
+- **[Роли, RLS и мультитенантность](./roles-rls.md)** — `GRANT` и наименьшие привилегии, отдельные роли для приложения и миграций, политики `USING` и `WITH CHECK`, контекст через `SET LOCAL`, изоляция тенантов и подводные камни Supabase.
+
+## Приложение и данные
+
+- **[ORM, query builder и чистый SQL](./orm-and-sql.md)** — что ORM генерирует и что скрывает, маппинг типов и `BigInt` в JSON, eager loading без N+1, лог и `EXPLAIN`, raw SQL с параметрами, транзакции через `tx`, singleton и edge runtime в Next.js.
+- **[Миграции без простоя](./migrations.md)** — история и checksum, блокировки DDL, expand/contract, backfill пачками, `CONCURRENTLY` и запуск миграций отдельным шагом деплоя.
