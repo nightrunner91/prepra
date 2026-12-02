@@ -2,7 +2,7 @@
 title: "Агрегация и оконные функции"
 section: postgres
 description: "Как считать задачи простыми словами: GROUP BY, HAVING, FILTER, окна, top-N, DISTINCT ON и проценты."
-order: 3
+order: 6
 tags: ["aggregation", "window-functions", "sql", "group-by", "distinct-on"]
 questions:
   - "Почему фильтр по результату оконной функции нельзя написать в WHERE и что делать вместо этого"

@@ -2,7 +2,7 @@
 title: "Data fetching в Nuxt: useFetch, useAsyncData и $fetch"
 section: nuxt
 description: "Пошаговый разбор data fetching в Nuxt: от проблемы двойного запроса до useFetch, useAsyncData, $fetch, ключей, ошибок, отмены запросов, cookies и кэширования."
-order: 25
+order: 4
 tags: ["data-fetching", "useFetch", "useAsyncData", "$fetch", "ssr", "caching"]
 questions:
   - "Чем useFetch отличается от useAsyncData + $fetch и когда что выбирать"

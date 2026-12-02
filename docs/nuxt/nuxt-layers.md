@@ -2,7 +2,7 @@
 title: "Nuxt Layers: переиспользование конфигурации и кода между проектами"
 section: nuxt
 description: "Как работают Nuxt Layers: переиспользование компонентов, composables, middleware, конфигурации и серверных роутов между проектами. Приоритеты, алиасы, монорепозитории и паттерны."
-order: 31
+order: 11
 tags: ["nuxt", "nuxt3", "layers", "monorepo", "reusability", "config"]
 questions:
   - "Что такое Nuxt Layers и зачем они нужны"

@@ -2,7 +2,7 @@
 title: "Состояние и SEO в Nuxt 3: useState, Pinia, useHead и Open Graph"
 section: nuxt
 description: "Управление состоянием и SEO в Nuxt 3: useState, Pinia, useHead, useSeoMeta, meta-теги, Open Graph, SSR-сериализация и лучшие практики."
-order: 26
+order: 5
 tags: ["nuxt", "nuxt3", "vue", "useState", "pinia", "useHead", "useSeoMeta", "seo", "open-graph"]
 questions:
   - "Чем `useState` отличается от `ref` и когда его использовать"

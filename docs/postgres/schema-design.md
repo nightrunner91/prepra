@@ -2,7 +2,7 @@
 title: "Проектирование схемы: связи и ключи"
 section: postgres
 description: "Как связать таблицы, выбрать ключи и ограничения, сделать мягкое удаление и не сломать схему лишним дублированием."
-order: 5
+order: 4
 tags: ["schema-design", "foreign-keys", "normalization", "soft-delete", "constraints"]
 questions:
   - "Как связать две таблицы и чем один-ко-многим отличается от многие-ко-многим"

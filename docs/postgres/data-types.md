@@ -2,7 +2,7 @@
 title: "Типы данных PostgreSQL"
 section: postgres
 description: "Как выбрать типы колонок в PostgreSQL и почему id, деньги и даты ломаются по дороге в JavaScript — на примерах TaskFlow."
-order: 4
+order: 3
 tags: ["data-types", "numeric", "timestamptz", "uuid", "identity"]
 questions:
   - "Зачем колонке тип, если приложение и так проверяет данные"

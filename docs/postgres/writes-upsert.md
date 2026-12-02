@@ -2,7 +2,7 @@
 title: "Запись данных: INSERT, UPSERT и RETURNING"
 section: postgres
 description: "Как создавать, обновлять и не дублировать данные в PostgreSQL: RETURNING, ON CONFLICT, пачки строк, COPY и повторная отправка формы."
-order: 6
+order: 5
 tags: ["upsert", "insert", "returning", "on-conflict", "copy"]
 questions:
   - "Зачем нужен `RETURNING`, если после `INSERT` можно сделать обычный `SELECT`"
