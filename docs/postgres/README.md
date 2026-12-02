@@ -34,3 +34,12 @@
 
 - **[ORM, query builder и чистый SQL](./orm-and-sql.md)** — что ORM генерирует и что скрывает, маппинг типов и `BigInt` в JSON, eager loading без N+1, лог и `EXPLAIN`, raw SQL с параметрами, транзакции через `tx`, singleton и edge runtime в Next.js.
 - **[Миграции без простоя](./migrations.md)** — история и checksum, блокировки DDL, expand/contract, backfill пачками, `CONCURRENTLY` и запуск миграций отдельным шагом деплоя.
+- **[Функции, триггеры и представления](./functions-triggers-views.md)** — SQL- и plpgsql-функции, `RETURNS TABLE`, `SECURITY DEFINER` и `search_path`, RPC в Supabase, триггеры `updated_at` и аудита, view и materialized view.
+- **[JSONB: документы внутри таблицы](./jsonb.md)** — `json` против `jsonb`, `->` и `->>`, два вида `NULL`, containment и JSONPath, обновление вложенных ключей, GIN и индексы по выражению, гибридная схема и границы JSONB.
+- **[Пул соединений и serverless](./connection-pooling.md)** — почему соединение дорого, пул в приложении и внешний пулер, режимы PgBouncer, шторм соединений в Vercel и Lambda, расчёт размера пула и диагностика «too many clients».
+
+## Прод и эксплуатация
+
+- **[Бэкапы и восстановление PostgreSQL](./backups-recovery.md)** — RPO и RTO, `pg_dump` и логические копии, WAL и PITR, восстановление одной таблицы, хранение копий и учения.
+- **[Реплики, партиции и масштабирование](./replication-scaling.md)** — primary и standby, синхронная и асинхронная репликация, лаг и read-your-writes, failover и split-brain, RANGE/LIST/HASH-партиции, pruning и границы партиционирования, почему шардирование идёт последним.
+- **[Мониторинг и эксплуатация PostgreSQL](./monitoring-operations.md)** — метрики, которые смотрят первыми, карта `pg_stat_*`, cache hit ratio и временные файлы, логи и `auto_explain`, алерты и SLO, runbook инцидента и планирование ёмкости.
