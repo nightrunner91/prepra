@@ -657,6 +657,36 @@ function Counter() {
 - `dispatch` принимает только `Action` — другие объекты не пройдут
 - TypeScript проверяет `action.type` и сужает тип внутри `switch`
 
+### Кастомный хук с дженериком
+
+Дженерик связывает тип аргумента с типом результата. Без него хук пришлось бы писать отдельно под каждый тип элемента:
+
+```tsx
+interface HasId {
+  id: string;
+}
+
+function useItemsById<T extends HasId>(items: T[]): Map<string, T> {
+  return useMemo(() => {
+    const map = new Map<string, T>();
+    for (const item of items) {
+      map.set(item.id, item);
+    }
+    return map;
+  }, [items]);
+}
+
+const users = useItemsById(userList); // Map<string, User>
+const posts = useItemsById(postList); // Map<string, Post>
+```
+
+**Что происходит:**
+- `T` выводится из массива: для `User[]` получается `Map<string, User>`
+- `T extends HasId` гарантирует, что у элемента есть `id`; без ограничения строка `item.id` не скомпилируется
+- Вызывающий код получает типизированное значение без `as` и без `any`
+
+Тот же приём работает для любого переиспользуемого хука: `useLocalStorage<T>` возвращает `[T, (value: T) => void]`, поэтому сеттер принимает только тот же тип, что хранится. Пример такого хука для Vue — в разделе [«Дженерики во Vue»](#composable-с-дженериком) ниже.
+
 ### Generic-компоненты
 
 Generic-компоненты позволяют создавать переиспользуемые UI-элементы с сохранением типов.

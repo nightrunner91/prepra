@@ -339,6 +339,47 @@ if (isSuccessResponse(result)) {
 }
 ```
 
+Важная деталь: `response.json()` возвращает `Promise<any>`, поэтому предыдущий пример компилируется, даже если API пришлёт совсем другую структуру. `any` отключает проверку — аннотация `ApiResponse` здесь обещание, а не факт. Надёжнее объявить данные как `unknown` и сузить их guard'ом:
+
+```ts
+async function fetchUser(id: string): Promise<User> {
+  const response = await fetch(`/api/users/${id}`);
+  const data: unknown = await response.json();
+
+  if (!isUser(data)) {
+    throw new Error("Invalid user data");
+  }
+
+  return data; // data: User
+}
+```
+
+Если таких запросов много, проверку можно сделать параметром обёртки — тогда generic-тип нельзя получить в обход guard'а:
+
+```ts
+async function apiFetch<T>(
+  url: string,
+  isValid: (data: unknown) => data is T,
+  options: RequestInit = {}
+): Promise<T> {
+  const response = await fetch(url, options);
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+
+  const data: unknown = await response.json();
+  if (!isValid(data)) {
+    throw new Error("Invalid response shape");
+  }
+
+  return data;
+}
+
+const user = await apiFetch(`/api/users/${id}`, isUser);
+```
+
+Обёртка без проверки (`return response.json()` под видом `T`) — это то же самое `any`, только с более убедительным названием.
+
 ### Type guard как callback для массивов
 
 Type guard — это обычная функция `(value: T) => boolean`. Это значит, её можно передавать в `.filter()`, `.find()`, `.some()` — и TypeScript корректно сузит тип элементов:
@@ -378,6 +419,32 @@ function area(shape: Shape): number {
 ```
 
 Переменная `_exhaustive` имеет тип `never` — тип, которому не может принадлежать никакое значение. Если добавить новый вариант в `Shape` и не обработать его в `switch`, TypeScript выдаст ошибку на строке `const _exhaustive: never = shape`, потому что `shape` уже не будет `never`.
+
+### Сужение ошибок в catch
+
+В `catch` переменная тоже имеет тип `unknown` (при `strict`, начиная с TypeScript 4.4). Аннотация `catch (err: Error)` не компилируется: бросить можно что угодно, включая строку или объект. Поэтому ошибку сужают так же, как любые внешние данные:
+
+```ts
+class ApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+try {
+  await saveUser();
+} catch (err) {
+  if (err instanceof ApiError) {
+    showToast(`API error ${err.status}`); // err: ApiError
+  } else if (err instanceof Error) {
+    showToast(err.message); // err: Error
+  } else {
+    showToast("Unknown error"); // err: unknown
+  }
+}
+```
+
+`instanceof` проверяет цепочку прототипов, поэтому `ApiError` нужно ловить раньше `Error`: иначе ветка `instanceof Error` перехватит и его. Для отменённого запроса `fetch` бросает `DOMException` с `name === "AbortError"` — его обычно возвращают из обработчика, а не показывают как ошибку.
 
 ## Когда type guard недостаточен
 

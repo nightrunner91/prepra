@@ -372,6 +372,73 @@ function DataFetcher() {
 
 Discriminated union по полю `type` — один из самых мощных паттернов TypeScript в React. Компилятор гарантирует, что вы обработали все возможные действия, и сужает тип `action` внутри каждой ветки `switch`.
 
+### Возвращаемое значение: кортеж или объект
+
+Кастомный хук возвращает либо кортеж, либо объект. Форма влияет не только на стиль вызова, но и на то, что выведет TypeScript.
+
+Кортеж фиксирует позиции и порядок, поэтому имена при деструктуризации задаёт вызывающий:
+
+```tsx
+function useToggle(initial = false): [boolean, () => void] {
+  const [value, setValue] = useState(initial);
+  const toggle = useCallback(() => setValue(v => !v), []);
+  return [value, toggle];
+}
+
+const [isOpen, toggleOpen] = useToggle();
+```
+
+Аннотация `[boolean, () => void]` здесь обязательна. Без неё TypeScript выведет `(boolean | (() => void))[]` — массив, где любой элемент может быть и тем, и другим. Вызов `toggleOpen()` перестанет компилироваться, и ошибка будет далеко от места создания хука.
+
+Объект удобнее, когда полей три и больше или когда хук будет расти:
+
+```tsx
+interface UseCounterReturn {
+  count: number;
+  increment: () => void;
+  decrement: () => void;
+  reset: () => void;
+}
+
+function useCounter(initial = 0): UseCounterReturn {
+  const [count, setCount] = useState(initial);
+  const increment = useCallback(() => setCount(c => c + 1), []);
+  const decrement = useCallback(() => setCount(c => c - 1), []);
+  const reset = useCallback(() => setCount(initial), [initial]);
+  return { count, increment, decrement, reset };
+}
+
+const { count, increment } = useCounter(10);
+```
+
+Главное правило: кортеж — для одного-двух значений с очевидным порядком (как у `useState`), объект — для остальных случаев. Объект не ломает вызывающий код, когда вы добавляете новое поле; кортеж ломает, если вставить элемент в середину.
+
+### Перегрузки хуков
+
+Перегрузки нужны, когда тип возвращаемого значения зависит от аргумента. Типичный пример — хук, который по флагу отдаёт либо объект, либо кортеж:
+
+```tsx
+function useCounter(initial: number): { count: number; set: (value: number) => void };
+function useCounter(initial: number, asTuple: true): [number, (value: number) => void];
+function useCounter(initial: number, asTuple?: boolean) {
+  const [count, setCount] = useState(initial);
+  const set = useCallback((value: number) => setCount(value), []);
+
+  return asTuple
+    ? ([count, set] as [number, (value: number) => void])
+    : { count, set };
+}
+
+const obj = useCounter(0);        // { count: number; set: (value: number) => void }
+const tuple = useCounter(0, true); // [number, (value: number) => void]
+```
+
+Видны только сигнатуры перегрузок; реализация с необязательным `asTuple` вызывающему коду недоступна. Без перегрузок пришлось бы возвращать union `{ ... } | [number, ...]`, и каждое использование требовало бы проверки формы.
+
+Перегрузки уместны, когда вариант поведения — часть публичного API хука. Если флаг нужен только внутри, проще сделать два хука с понятными именами: `useCounter` и `useCounterTuple`.
+
+> **Vue-аналог:** composable возвращает объект `{ count, increment }` — кортежи там не в ходу, а перегрузки типов возможны, но на практике вместо них пишут отдельные composables.
+
 ---
 
 ## Дженерики в компонентах
