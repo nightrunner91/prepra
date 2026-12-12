@@ -1,0 +1,41 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { LoginForm } from "../components/account/LoginForm";
+import { isGoogleAuthEnabled } from "../lib/auth";
+import { safeNextPath } from "../lib/auth-redirect";
+
+export const prerender = false;
+
+const next = safeNextPath(Astro.url.searchParams.get("next"));
+const error = Astro.url.searchParams.get("error");
+
+if (Astro.locals.user) return Astro.redirect(next);
+---
+
+<BaseLayout
+  title="Вход"
+  description="Вход в аккаунт Prepra: синхронизация прогресса между устройствами."
+  noindex
+>
+  <div class="page-shell">
+    <div class="mx-auto w-full max-w-lg">
+      <header class="page-head">
+        <p class="eyebrow text-text-tertiary">Аккаунт</p>
+        <h1 class="mt-2 font-mono text-3xl font-extrabold uppercase tracking-tight text-text">
+          Вход
+        </h1>
+        <p class="mt-3 text-sm text-text-secondary">
+          Войдите, чтобы прогресс сохранялся и открывался на любом устройстве.
+          Без аккаунта сайт работает как раньше.
+        </p>
+      </header>
+
+      <LoginForm
+        client:load
+        next={next}
+        googleEnabled={isGoogleAuthEnabled()}
+        initialError={error}
+      />
+    </div>
+  </div>
+</BaseLayout>

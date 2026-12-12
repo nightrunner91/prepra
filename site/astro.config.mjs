@@ -1,4 +1,5 @@
 import mdx from '@astrojs/mdx';
+import node from '@astrojs/node';
 import react from '@astrojs/react';
 import sitemap from '@astrojs/sitemap';
 import tailwind from '@astrojs/tailwind';
@@ -14,6 +15,7 @@ const SITE = 'https://prepra.up.railway.app';
 
 export default defineConfig({
   output: 'static',
+  adapter: node({ mode: 'standalone' }),
   site: SITE,
   base: BASE,
   server: {

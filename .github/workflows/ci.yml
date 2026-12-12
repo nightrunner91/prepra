@@ -19,6 +19,20 @@ jobs:
     defaults:
       run:
         working-directory: ./site
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: prepra
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d prepra"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -39,5 +53,11 @@ jobs:
       - name: Run tests
         run: npm run test
 
+      - name: Apply database migrations
+        run: npm run db:migrate
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/prepra
+
+      # Сборка должна работать без DATABASE_URL: БД инициализируется лениво.
       - name: Build with Astro
         run: npm run build

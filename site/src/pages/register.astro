@@ -1,0 +1,39 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { RegisterForm } from "../components/account/RegisterForm";
+import { isGoogleAuthEnabled } from "../lib/auth";
+import { safeNextPath } from "../lib/auth-redirect";
+
+export const prerender = false;
+
+const next = safeNextPath(Astro.url.searchParams.get("next"));
+
+if (Astro.locals.user) return Astro.redirect(next);
+---
+
+<BaseLayout
+  title="Регистрация"
+  description="Создайте аккаунт Prepra: прогресс по статьям, квизам, практике и интервью синхронизируется между устройствами."
+  noindex
+>
+  <div class="page-shell">
+    <div class="mx-auto w-full max-w-lg">
+      <header class="page-head">
+        <p class="eyebrow text-text-tertiary">Аккаунт</p>
+        <h1 class="mt-2 font-mono text-3xl font-extrabold uppercase tracking-tight text-text">
+          Регистрация
+        </h1>
+        <p class="mt-3 text-sm text-text-secondary">
+          Аккаунт нужен только для синхронизации. Весь контент и практика
+          доступны без регистрации.
+        </p>
+      </header>
+
+      <RegisterForm
+        client:load
+        next={next}
+        googleEnabled={isGoogleAuthEnabled()}
+      />
+    </div>
+  </div>
+</BaseLayout>

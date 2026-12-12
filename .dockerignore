@@ -8,6 +8,9 @@
 **/node_modules
 site/dist
 site/.astro
+site/.env
+site/.env.*
+!site/.env.example
 
 **/*.log
 UX_UI_AUDIT_TASKS.md

@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-# Сборка статики. Контекст — корень репозитория: Astro читает статьи из ../docs.
+# Сборка. Контекст — корень репозитория: Astro читает статьи из ../docs.
 FROM node:24-alpine AS build
 
 WORKDIR /app/site
@@ -15,12 +15,21 @@ COPY docs/ /app/docs/
 
 RUN npm run build
 
-# Раздача статики: nginx, конфиг из шаблона (envsubst подставляет $PORT).
-FROM nginx:1.27-alpine AS runtime
+# Node-рантайм: статика и on-demand страницы отдаёт standalone-сервер Astro.
+FROM node:24-alpine AS runtime
 
+WORKDIR /app
+
+ENV NODE_ENV=production
+ENV HOST=0.0.0.0
 ENV PORT=8080
 
-COPY deploy/nginx.conf /etc/nginx/templates/default.conf.template
-COPY --from=build /app/site/dist /usr/share/nginx/html
+COPY --from=build /app/site/dist ./dist
+COPY --from=build /app/site/node_modules ./node_modules
+COPY --from=build /app/site/package.json ./package.json
+COPY --from=build /app/site/drizzle ./drizzle
+COPY --from=build /app/site/scripts/db-migrate.mjs ./scripts/db-migrate.mjs
 
 EXPOSE 8080
+
+CMD ["node", "./dist/server/entry.mjs"]

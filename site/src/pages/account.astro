@@ -1,0 +1,87 @@
+---
+import { and, eq, isNotNull } from "drizzle-orm";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { AccountPanel } from "../components/account/AccountPanel";
+import { isGoogleAuthEnabled } from "../lib/auth";
+import { db, hasDatabaseUrl, schema } from "../lib/db/client";
+
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect("/login?next=/account");
+
+let hasPassword = false;
+let googleLinked = false;
+let googleAccountId: string | null = null;
+
+if (hasDatabaseUrl()) {
+  try {
+    const [passwordRows, googleRows] = await Promise.all([
+      db
+        .select({ id: schema.account.id })
+        .from(schema.account)
+        .where(
+          and(
+            eq(schema.account.userId, user.id),
+            eq(schema.account.providerId, "credential"),
+            isNotNull(schema.account.password),
+          ),
+        )
+        .limit(1),
+      db
+        .select({ id: schema.account.id })
+        .from(schema.account)
+        .where(
+          and(
+            eq(schema.account.userId, user.id),
+            eq(schema.account.providerId, "google"),
+          ),
+        )
+        .limit(1),
+    ]);
+
+    hasPassword = passwordRows.length > 0;
+    googleLinked = googleRows.length > 0;
+    googleAccountId = googleRows[0]?.id ?? null;
+  } catch (error) {
+    console.error(
+      "[account] providers lookup failed:",
+      error instanceof Error ? error.message : "unknown error",
+    );
+  }
+}
+---
+
+<BaseLayout
+  title="Аккаунт"
+  description="Управление аккаунтом Prepra: пароль, привязка Google, удаление аккаунта."
+  noindex
+>
+  <div class="page-shell">
+    <div class="mx-auto w-full max-w-3xl">
+      <header class="page-head">
+        <p class="eyebrow text-text-tertiary">Аккаунт</p>
+        <h1 class="mt-2 font-mono text-3xl font-extrabold uppercase tracking-tight text-text">
+          Профиль
+        </h1>
+        <p class="mt-3 text-sm text-text-secondary">
+          Пароль, способы входа и удаление аккаунта.
+        </p>
+      </header>
+
+      <AccountPanel
+        client:load
+        user={{
+          name: user.name,
+          email: user.email,
+          image: user.image ?? null,
+          createdAt: new Date(user.createdAt).toISOString(),
+        }}
+        hasPassword={hasPassword}
+        googleLinked={googleLinked}
+        googleAccountId={googleAccountId}
+        googleEnabled={isGoogleAuthEnabled()}
+      />
+    </div>
+  </div>
+</BaseLayout>

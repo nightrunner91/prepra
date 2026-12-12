@@ -131,7 +131,9 @@
 | Контент | [MDX / Markdown](https://docs.astro.build/en/guides/markdown-content/) | Статьи с frontmatter |
 | Анимации | [GSAP](https://gsap.com/) | Плавные UI-анимации |
 | Иконки | [Phosphor Icons](https://phosphoricons.com/) | Единообразная иконография |
-| Хостинг | [Railway](https://railway.com/) | Docker-сборка и раздача статики через nginx |
+| Хостинг | [Railway](https://railway.com/) | Docker-сборка и Node-рантайм Astro |
+| База данных | [PostgreSQL](https://www.postgresql.org/) + [Drizzle ORM](https://orm.drizzle.team/) | Синхронизация прогресса между устройствами |
+| Авторизация | [Better Auth](https://www.better-auth.com/) | Вход по email и паролю, Google OAuth, сессии |
 | CI/CD | [GitHub Actions](https://github.com/features/actions) | Стили, тесты, сборка и Lighthouse-проверки |
 
 ---
@@ -183,9 +185,7 @@ prepra/
 ├── .github/workflows/       # CI/CD workflow-файлы
 │   ├── ci.yml               # Стили, тесты и сборка на PR и в main
 │   └── lighthouse.yml       # Lighthouse CI в pull request
-├── deploy/
-│   └── nginx.conf           # Раздача статики на Railway
-├── Dockerfile               # Сборка сайта и nginx-образ для Railway
+├── Dockerfile               # Сборка сайта и Node-образ для Railway
 ├── docs/                    # Исходные markdown-статьи (231)
 │   ├── javascript/
 │   ├── typescript/
@@ -271,6 +271,8 @@ prepra/
 | `npm run build` | Собрать статический сайт в `site/dist` |
 | `npm run preview` | Локальный предпросмотр продакшен-сборки |
 | `npm run icons` | Пересобрать favicon, PNG-иконки платформ и `manifest.json` из одного источника |
+| `npm run db:generate` | Сгенерировать SQL-миграцию Drizzle по схеме |
+| `npm run db:migrate` | Применить миграции к базе из `DATABASE_URL` |
 | `npm run astro` | Запустить Astro CLI напрямую |
 
 ---
@@ -314,11 +316,13 @@ PrePra — проект, который пишется и правится вм�
 - **`site/tsconfig.json`** — пути TypeScript и настройки JSX.
 - **`site/src/content/config.ts`** — схема Zod и определения content collections для всех 16 разделов.
 - **`site/lighthouserc.js`** — пороговые значения Lighthouse CI и целевые URL.
-- **`Dockerfile`** — сборка сайта на Node 24 и раздача `site/dist` через nginx.
-- **`deploy/nginx.conf`** — gzip, кэш-заголовки, обработка 404 и порт `8080`.
+- **`Dockerfile`** — сборка сайта на Node 24 и standalone-рантайм Astro (`dist/server/entry.mjs`).
+- **`site/drizzle/`** — SQL-миграции схемы Better Auth и прикладных таблиц.
+- **`site/src/lib/auth.ts`** — конфигурация Better Auth (email + пароль, Google OAuth, rate limit).
+- **`site/src/lib/db/`** — ленивый пул `pg` и схема Drizzle. Сборка без `DATABASE_URL` работает.
 
 > [!NOTE]
-> Для локальной разработки и продакшен-сборки не требуются переменные окружения. Прогресс сохраняется в `localStorage` браузера и не синхронизируется с бэкендом.
+> Контентные страницы собираются статикой и открываются без переменных окружения. Для входа и аккаунта нужны `DATABASE_URL`, `BETTER_AUTH_SECRET` и `BETTER_AUTH_URL`; для Google-входа ещё `GOOGLE_CLIENT_ID` и `GOOGLE_CLIENT_SECRET`. Список переменных — в `site/.env.example`. Гость пользуется сайтом без регистрации, прогресс лежит в `localStorage`.
 
 ---
 
@@ -336,14 +340,28 @@ PrePra — проект, который пишется и правится вм�
 
 ## Деплой
 
-Сайт хостится на [Railway](https://railway.com): сервис собран из этого репозитория, собирается Dockerfile'ом (Node 24 → nginx) и деплоится автоматически при push в `main`.
+Сайт хостится на [Railway](https://railway.com): сервис собран из этого репозитория, собирается Dockerfile'ом (Node 24 → standalone-сервер Astro) и деплоится автоматически при push в `main`.
 
 | Что | Где | Назначение |
 |-----|-----|------------|
-| Railway-сервис | `prepra` | Сборка и раздача статики на `prepra.up.railway.app` |
-| `ci.yml` | Pull request и push в `main` | `check:styles`, тесты и сборка Astro |
+| Railway-сервис | `prepra` | Сборка и Node-рантайм на `prepra.up.railway.app` |
+| PostgreSQL | Railway Plugin | База для пользователей, сессий и прогресса |
+| `ci.yml` | Pull request и push в `main` | `check:styles`, тесты, миграции и сборка Astro |
 | `lighthouse.yml` | Pull request в `main` | Lighthouse CI и пороги качества |
 | PR environments | Railway | Временное окружение на каждый pull request |
+
+Переменные окружения Railway:
+
+```bash
+DATABASE_URL=postgresql://...
+BETTER_AUTH_SECRET=<32+ случайных байт>
+BETTER_AUTH_URL=https://prepra.up.railway.app
+GOOGLE_CLIENT_ID=...
+GOOGLE_CLIENT_SECRET=...
+NODE_ENV=production
+```
+
+Миграции применяются pre-deploy командой `npm run db:migrate`. Healthcheck — `/api/health`.
 
 Локальная проверка продакшен-сборки:
 

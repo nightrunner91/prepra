@@ -670,6 +670,27 @@
     @apply h-10 w-full min-w-0 border-2 border-border bg-canvas px-3 font-mono text-xs font-medium text-text outline-none transition-colors placeholder:text-text-tertiary focus:border-accent-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-strong;
   }
 
+  /* ── Аккаунт ────────────────────────────────────────────────── */
+  .auth-panel {
+    @apply border-[3px] border-border bg-surface p-6 lg:p-8;
+  }
+
+  .auth-label {
+    @apply mb-1.5 block font-mono text-xs font-bold uppercase tracking-wider text-text-secondary;
+  }
+
+  .auth-error {
+    @apply border-2 border-pale-red-text bg-pale-red-bg px-3 py-2 font-mono text-xs font-bold text-pale-red-text;
+  }
+
+  .auth-note {
+    @apply border-2 border-positive-text bg-positive-bg px-3 py-2 font-mono text-xs font-bold text-positive-text;
+  }
+
+  .auth-link {
+    @apply font-bold text-accent-strong underline decoration-2 underline-offset-2 transition-colors hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-strong;
+  }
+
   /* Меню кастомного селекта: та же бумага и рамка, что у полей,
      плюс офсетная тень — системное меню так не оформить. */
   .dropdown-menu {
