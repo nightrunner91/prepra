@@ -6,7 +6,7 @@ import Logo from "./Logo.astro";
 import SearchInput from "./SearchInput.astro";
 import { SearchModal } from "./SearchModal.tsx";
 import { ThemeToggle } from "./ThemeToggle.tsx";
-import { AuthMenu } from "../account/AuthMenu.tsx";
+import AuthMenu from "../account/AuthMenu.astro";
 ---
 
 <header
@@ -27,7 +27,7 @@ import { AuthMenu } from "../account/AuthMenu.tsx";
 
       <ThemeToggle client:load />
 
-      <AuthMenu client:load />
+      <AuthMenu />
 
       <button
         type="button"

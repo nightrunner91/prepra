@@ -1,0 +1,305 @@
+---
+import { withBase } from "../../lib/urls";
+
+const loginHref = withBase("/login");
+const accountHref = withBase("/account");
+const homeHref = withBase("/");
+const sessionHref = withBase("/api/auth/get-session");
+const signOutHref = withBase("/api/auth/sign-out");
+---
+
+<div class="relative" data-auth-menu>
+  <a href={loginHref} class="btn btn-secondary btn-md h-10">Войти</a>
+</div>
+
+<template data-auth-template>
+  <div class="relative">
+    <button
+      type="button"
+      class="icon-btn relative overflow-hidden"
+      aria-label="Меню аккаунта"
+      aria-haspopup="menu"
+      aria-expanded="false"
+      data-auth-trigger
+    >
+      <span class="font-mono text-sm font-extrabold" data-auth-initial></span>
+      <img
+        alt=""
+        class="absolute inset-0 h-full w-full object-cover"
+        referrerpolicy="no-referrer"
+        data-auth-image
+        hidden
+      />
+    </button>
+
+    <div
+      class="dropdown-menu absolute right-0 top-full z-50 mt-2 w-64 border-2 border-border bg-surface p-2"
+      role="menu"
+      aria-label="Аккаунт"
+      data-auth-dropdown
+      hidden
+    >
+      <div class="border-b-2 border-border px-3 pb-3 pt-2">
+        <p
+          class="truncate font-mono text-xs font-bold text-text"
+          data-auth-name
+        ></p>
+        <p
+          class="mt-1 truncate font-mono text-xs text-text-tertiary"
+          data-auth-email
+        ></p>
+      </div>
+
+      <a
+        href={accountHref}
+        class="mt-2 flex items-center gap-2 px-3 py-2 font-mono text-xs font-bold uppercase tracking-wider text-text-secondary transition-colors hover:bg-surface-alt hover:text-text"
+        role="menuitem"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 256 256"
+          class="size-4 shrink-0"
+          fill="currentColor"
+          aria-hidden="true"
+        >
+          <path
+            d="M128,20A108,108,0,1,0,236,128,108.12,108.12,0,0,0,128,20ZM79.57,196.57a60,60,0,0,1,96.86,0,83.72,83.72,0,0,1-96.86,0ZM100,120a28,28,0,1,1,28,28A28,28,0,0,1,100,120ZM194,179.94a83.48,83.48,0,0,0-29-23.42,52,52,0,1,0-74,0,83.48,83.48,0,0,0-29,23.42,84,84,0,1,1,131.9,0Z"
+          ></path>
+        </svg>
+        Аккаунт
+      </a>
+
+      <button
+        type="button"
+        class="flex w-full items-center gap-2 px-3 py-2 font-mono text-xs font-bold uppercase tracking-wider text-text-secondary transition-colors hover:bg-surface-alt hover:text-text disabled:opacity-40"
+        role="menuitem"
+        data-auth-signout
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 256 256"
+          class="size-4 shrink-0"
+          fill="currentColor"
+          aria-hidden="true"
+        >
+          <path
+            d="M124,216a12,12,0,0,1-12,12H48a12,12,0,0,1-12-12V40A12,12,0,0,1,48,28h64a12,12,0,0,1,0,24H60V204h52A12,12,0,0,1,124,216Zm108.49-96.49-40-40a12,12,0,0,0-17,17L195,116H112a12,12,0,0,0,0,24h83l-19.52,19.51a12,12,0,0,0,17,17l40-40A12,12,0,0,0,232.49,119.51Z"
+          ></path>
+        </svg>
+        <span data-auth-signout-label>Выйти</span>
+      </button>
+    </div>
+  </div>
+</template>
+
+<script
+  is:inline
+  define:vars={{ loginHref, homeHref, sessionHref, signOutHref }}
+>
+  (() => {
+    const root = document.querySelector("[data-auth-menu]");
+    const template = document.querySelector("[data-auth-template]");
+
+    if (!root || !(template instanceof HTMLTemplateElement)) return;
+
+    // Ключ и формат кэша синхронизированы с site/src/lib/auth-cache.ts.
+    const CACHE_KEY = "prepra:auth-user";
+
+    // Список совпадает с site/src/lib/progress/local-keys.ts.
+    const PROGRESS_PREFIXES = [
+      "prepra:read-articles",
+      "prepra:quiz:",
+      "prepra:practice:",
+      "prepra:interview:",
+    ];
+
+    const readCache = () => {
+      try {
+        const raw = window.localStorage.getItem(CACHE_KEY);
+        if (!raw) return null;
+        const user = JSON.parse(raw);
+        return user && typeof user.email === "string" ? user : null;
+      } catch {
+        return null;
+      }
+    };
+
+    const writeCache = (user) => {
+      try {
+        window.localStorage.setItem(
+          CACHE_KEY,
+          JSON.stringify({
+            name: user.name || "",
+            email: user.email || "",
+            image: user.image || null,
+          }),
+        );
+      } catch {
+        // Приватный режим: шапка работает и без кэша.
+      }
+    };
+
+    const clearCache = () => {
+      try {
+        window.localStorage.removeItem(CACHE_KEY);
+      } catch {
+        // См. выше.
+      }
+    };
+
+    const clearProgress = () => {
+      try {
+        const keys = [];
+        for (let index = 0; index < window.localStorage.length; index += 1) {
+          const key = window.localStorage.key(index);
+          if (
+            key &&
+            PROGRESS_PREFIXES.some((prefix) => key.startsWith(prefix))
+          ) {
+            keys.push(key);
+          }
+        }
+        keys.forEach((key) => window.localStorage.removeItem(key));
+      } catch {
+        // См. выше.
+      }
+    };
+
+    let menu = null;
+    let renderedUser = null;
+
+    const closeMenu = () => {
+      if (!menu) return;
+      menu.dropdown.hidden = true;
+      menu.trigger.setAttribute("aria-expanded", "false");
+    };
+
+    const onPointerDown = (event) => {
+      if (!root.contains(event.target)) closeMenu();
+    };
+
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") closeMenu();
+    };
+
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+
+    const render = (user) => {
+      closeMenu();
+      renderedUser = user;
+
+      if (!user) {
+        root.replaceChildren();
+        const link = document.createElement("a");
+        link.href = loginHref;
+        link.className = "btn btn-secondary btn-md h-10";
+        link.textContent = "Войти";
+        root.append(link);
+        menu = null;
+        return;
+      }
+
+      const fragment = template.content.cloneNode(true);
+      const trigger = fragment.querySelector("[data-auth-trigger]");
+      const dropdown = fragment.querySelector("[data-auth-dropdown]");
+      const image = fragment.querySelector("[data-auth-image]");
+      const initial = fragment.querySelector("[data-auth-initial]");
+      const name = fragment.querySelector("[data-auth-name]");
+      const email = fragment.querySelector("[data-auth-email]");
+      const signOut = fragment.querySelector("[data-auth-signout]");
+      const signOutLabel = fragment.querySelector("[data-auth-signout-label]");
+
+      const displayName = user.name || user.email;
+      if (name) name.textContent = displayName;
+      if (email) email.textContent = user.email;
+      if (initial) initial.textContent = displayName.slice(0, 1).toUpperCase();
+
+      if (user.image && image) {
+        image.addEventListener("load", () => {
+          image.hidden = false;
+          initial?.setAttribute("hidden", "");
+        });
+        image.addEventListener("error", () => {
+          image.hidden = true;
+          initial?.removeAttribute("hidden");
+        });
+        image.src = user.image;
+      }
+
+      if (trigger && dropdown && signOut) {
+        trigger.addEventListener("click", () => {
+          const open = dropdown.hidden;
+          dropdown.hidden = !open;
+          trigger.setAttribute("aria-expanded", String(open));
+        });
+
+        signOut.addEventListener("click", async () => {
+          signOut.disabled = true;
+          if (signOutLabel) signOutLabel.textContent = "Выходим…";
+
+          try {
+            await fetch(signOutHref, {
+              method: "POST",
+              credentials: "same-origin",
+              headers: { "content-type": "application/json" },
+              body: "{}",
+            });
+          } catch {
+            // Сеть недоступна: локальное состояние всё равно чистим.
+          }
+
+          clearCache();
+          clearProgress();
+          window.location.href = homeHref;
+        });
+      }
+
+      menu = trigger && dropdown ? { trigger, dropdown } : null;
+      root.replaceChildren(fragment);
+    };
+
+    const cached = readCache();
+    if (cached) render(cached);
+
+    fetch(sessionHref, {
+      credentials: "same-origin",
+      headers: { accept: "application/json" },
+    })
+      .then((response) =>
+        response.ok
+          ? response.json().then((data) => ({ ok: true, data }))
+          : { ok: false },
+      )
+      .then((result) => {
+        // 429 или ошибка сервера: сессию проверить не удалось,
+        // оставляем кэш как есть, чтобы шапка не «разлогинивалась».
+        if (!result.ok) return;
+
+        const user = result.data && result.data.user;
+        if (!user || !user.email) {
+          clearCache();
+          if (renderedUser) render(null);
+          return;
+        }
+
+        writeCache(user);
+
+        // Если данные не изменились, не пересобираем DOM: иначе
+        // аватар перезагружается и снова мигает.
+        if (
+          renderedUser &&
+          renderedUser.email === user.email &&
+          renderedUser.name === user.name &&
+          renderedUser.image === user.image
+        ) {
+          return;
+        }
+
+        render(user);
+      })
+      .catch(() => {
+        // Сессию проверить не удалось: оставляем кэш как есть.
+      });
+  })();
+</script>

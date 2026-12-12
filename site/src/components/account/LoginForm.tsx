@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { authClient } from "../../lib/auth-client";
+import { cacheAuthUser } from "../../lib/auth-cache";
 import { signInErrorMessage } from "../../lib/auth-errors";
 import { withBase } from "../../lib/urls";
 import { GoogleButton } from "./GoogleButton";
@@ -33,7 +34,7 @@ export function LoginForm({
     setSubmitting(true);
     setError(null);
 
-    const { error: authError } = await authClient.signIn.email({
+    const { data, error: authError } = await authClient.signIn.email({
       email,
       password,
       callbackURL: next,
@@ -46,6 +47,7 @@ export function LoginForm({
       return;
     }
 
+    if (data?.user) cacheAuthUser(data.user);
     window.location.href = withBase(next);
   };
 

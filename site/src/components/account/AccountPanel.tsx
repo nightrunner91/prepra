@@ -1,6 +1,7 @@
 import { GoogleLogo, SignOut, Trash, Warning } from "@phosphor-icons/react";
 import { useState } from "react";
 import { authClient } from "../../lib/auth-client";
+import { clearAuthUserCache } from "../../lib/auth-cache";
 import { passwordErrorMessage } from "../../lib/auth-errors";
 import { clearProgressLocalStorage } from "../../lib/progress/local-keys";
 
@@ -186,6 +187,7 @@ export function AccountPanel({
       return;
     }
     clearProgressLocalStorage();
+    clearAuthUserCache();
     window.location.href = "/";
   };
 
@@ -195,6 +197,7 @@ export function AccountPanel({
   const signOut = async () => {
     await authClient.signOut();
     clearProgressLocalStorage();
+    clearAuthUserCache();
     window.location.href = "/";
   };
 

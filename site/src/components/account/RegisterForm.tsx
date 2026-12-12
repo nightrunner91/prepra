@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { authClient } from "../../lib/auth-client";
+import { cacheAuthUser } from "../../lib/auth-cache";
 import { signUpErrorMessage } from "../../lib/auth-errors";
 import { withBase } from "../../lib/urls";
 import { GoogleButton } from "./GoogleButton";
@@ -32,7 +33,7 @@ export function RegisterForm({ next, googleEnabled }: RegisterFormProps) {
 
     setSubmitting(true);
 
-    const { error: authError } = await authClient.signUp.email({
+    const { data, error: authError } = await authClient.signUp.email({
       name: name.trim() || email.split("@")[0],
       email,
       password,
@@ -45,6 +46,7 @@ export function RegisterForm({ next, googleEnabled }: RegisterFormProps) {
       return;
     }
 
+    if (data?.user) cacheAuthUser(data.user);
     window.location.href = withBase(next);
   };
 
