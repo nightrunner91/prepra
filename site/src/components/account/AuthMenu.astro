@@ -9,17 +9,18 @@ const signOutHref = withBase("/api/auth/sign-out");
 ---
 
 <div class="relative" data-auth-menu>
-  <a href={loginHref} class="btn btn-secondary btn-md h-10">Войти</a>
+  <a href={loginHref} class="btn btn-primary btn-md h-10">Войти</a>
 </div>
 
 <template data-auth-template>
-  <div class="relative">
+  <div class="relative flex">
     <button
       type="button"
       class="icon-btn relative overflow-hidden"
       aria-label="Меню аккаунта"
       aria-haspopup="menu"
       aria-expanded="false"
+      aria-controls="auth-menu-dropdown"
       data-auth-trigger
     >
       <span class="font-mono text-sm font-extrabold" data-auth-initial></span>
@@ -33,6 +34,7 @@ const signOutHref = withBase("/api/auth/sign-out");
     </button>
 
     <div
+      id="auth-menu-dropdown"
       class="dropdown-menu absolute right-0 top-full z-50 mt-2 w-64 border-2 border-border bg-surface p-2"
       role="menu"
       aria-label="Аккаунт"
@@ -43,11 +45,13 @@ const signOutHref = withBase("/api/auth/sign-out");
         <p
           class="truncate font-mono text-xs font-bold text-text"
           data-auth-name
-        ></p>
+        >
+        </p>
         <p
           class="mt-1 truncate font-mono text-xs text-text-tertiary"
           data-auth-email
-        ></p>
+        >
+        </p>
       </div>
 
       <a
@@ -174,12 +178,18 @@ const signOutHref = withBase("/api/auth/sign-out");
       menu.trigger.setAttribute("aria-expanded", "false");
     };
 
+    const closeMenuAndRestoreFocus = () => {
+      if (!menu || menu.dropdown.hidden) return;
+      closeMenu();
+      menu.trigger.focus();
+    };
+
     const onPointerDown = (event) => {
       if (!root.contains(event.target)) closeMenu();
     };
 
     const onKeyDown = (event) => {
-      if (event.key === "Escape") closeMenu();
+      if (event.key === "Escape") closeMenuAndRestoreFocus();
     };
 
     document.addEventListener("mousedown", onPointerDown);
@@ -193,7 +203,7 @@ const signOutHref = withBase("/api/auth/sign-out");
         root.replaceChildren();
         const link = document.createElement("a");
         link.href = loginHref;
-        link.className = "btn btn-secondary btn-md h-10";
+        link.className = "btn btn-primary btn-md h-10";
         link.textContent = "Войти";
         root.append(link);
         menu = null;
@@ -232,6 +242,11 @@ const signOutHref = withBase("/api/auth/sign-out");
           const open = dropdown.hidden;
           dropdown.hidden = !open;
           trigger.setAttribute("aria-expanded", String(open));
+
+          if (open) {
+            const firstItem = dropdown.querySelector('[role="menuitem"]');
+            if (firstItem instanceof HTMLElement) firstItem.focus();
+          }
         });
 
         signOut.addEventListener("click", async () => {
