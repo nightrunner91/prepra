@@ -3,8 +3,10 @@ import { Pool } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 
-if (existsSync(".env")) {
-  process.loadEnvFile(".env");
+for (const file of [".env", ".env.local"]) {
+  if (existsSync(file)) {
+    process.loadEnvFile(file);
+  }
 }
 
 const connectionString = process.env.DATABASE_URL;
