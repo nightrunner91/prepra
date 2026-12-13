@@ -3,7 +3,9 @@ import { useState } from "react";
 import { authClient } from "../../lib/auth-client";
 import { clearAuthUserCache } from "../../lib/auth-cache";
 import { passwordErrorMessage } from "../../lib/auth-errors";
+import { PASSWORD_MIN } from "../../lib/auth-validation";
 import { clearProgressLocalStorage } from "../../lib/progress/local-keys";
+import { AuthField } from "./AuthField";
 
 interface AccountUser {
   name: string;
@@ -56,10 +58,10 @@ export function AccountPanel({
     event.preventDefault();
     setPasswordNotice(null);
 
-    if (newPassword.length < 10) {
+    if (newPassword.length < PASSWORD_MIN) {
       setPasswordNotice({
         kind: "error",
-        text: "Пароль должен быть не короче 10 символов.",
+        text: `Пароль должен быть не короче ${PASSWORD_MIN} символов.`,
       });
       return;
     }
@@ -201,6 +203,9 @@ export function AccountPanel({
     window.location.href = "/";
   };
 
+  const emailConfirmed =
+    deleteEmail.trim().toLowerCase() === user.email.toLowerCase();
+
   return (
     <div className="space-y-6">
       <section className="panel flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between lg:p-8">
@@ -240,145 +245,152 @@ export function AccountPanel({
         </button>
       </section>
 
-      <section className="panel p-6 lg:p-8">
-        <h2 className="font-mono text-sm font-extrabold uppercase tracking-wider text-text">
-          {hasPassword ? "Смена пароля" : "Пароль не задан"}
-        </h2>
-        <p className="mt-2 text-sm text-text-secondary">
-          {hasPassword
-            ? "Новый пароль от 10 символов. Остальные сессии будут завершены."
-            : "Вы вошли через Google. Задайте пароль, чтобы входить по email."}
-        </p>
-
-        <form onSubmit={changePassword} className="mt-5 max-w-md" noValidate>
-          <div className="space-y-4">
-            {hasPassword && (
-              <div>
-                <label htmlFor="account-current-password" className="auth-label">
-                  Текущий пароль
-                </label>
-                <input
-                  id="account-current-password"
-                  type="password"
-                  className="field"
-                  autoComplete="current-password"
-                  required
-                  value={currentPassword}
-                  onChange={(event) => setCurrentPassword(event.target.value)}
-                />
-              </div>
-            )}
-
-            <div>
-              <label htmlFor="account-new-password" className="auth-label">
-                Новый пароль
-              </label>
-              <input
-                id="account-new-password"
-                type="password"
-                className="field"
-                autoComplete="new-password"
-                minLength={10}
-                required
-                value={newPassword}
-                onChange={(event) => setNewPassword(event.target.value)}
-              />
-            </div>
-          </div>
-
-          {passwordNotice && (
-            <p
-              className={
-                passwordNotice.kind === "ok"
-                  ? "auth-note mt-4"
-                  : "auth-error mt-4"
-              }
-              role="status"
-            >
-              {passwordNotice.text}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            className="btn btn-primary btn-md mt-5"
-            disabled={passwordBusy}
+      <div className="panel divide-y-[3px] divide-border">
+        <section className="p-6 lg:p-8" aria-labelledby="account-password">
+          <h2
+            id="account-password"
+            className="font-mono text-sm font-extrabold uppercase tracking-wider text-text"
           >
-            {passwordBusy
-              ? "Сохраняем…"
-              : hasPassword
-                ? "Изменить пароль"
-                : "Задать пароль"}
-          </button>
-        </form>
-      </section>
-
-      {(googleEnabled || googleLinked) && (
-        <section className="panel p-6 lg:p-8">
-          <h2 className="font-mono text-sm font-extrabold uppercase tracking-wider text-text">
-            Google
+            {hasPassword ? "Смена пароля" : "Пароль не задан"}
           </h2>
-          <p className="mt-2 text-sm text-text-secondary">
-            {googleLinked
-              ? "Google привязан. Через него можно входить без пароля."
-              : "Привяжите Google, чтобы входить одним нажатием."}
+          <p className="mt-2 max-w-lg text-sm text-text-secondary">
+            {hasPassword
+              ? `Новый пароль от ${PASSWORD_MIN} символов. Остальные сессии будут завершены.`
+              : "Вы вошли через Google. Задайте пароль, чтобы входить по email."}
           </p>
 
-          {googleNotice && (
-            <p
-              className={
-                googleNotice.kind === "ok" ? "auth-note mt-4" : "auth-error mt-4"
-              }
-              role="status"
-            >
-              {googleNotice.text}
-            </p>
-          )}
+          <form onSubmit={changePassword} className="mt-5 max-w-md" noValidate>
+            <fieldset disabled={passwordBusy} className="space-y-4">
+              {hasPassword && (
+                <AuthField
+                  id="account-current-password"
+                  label="Текущий пароль"
+                  type="password"
+                  value={currentPassword}
+                  onChange={setCurrentPassword}
+                  autoComplete="current-password"
+                  required
+                />
+              )}
 
-          <div className="mt-5 flex flex-wrap items-center gap-3">
-            {googleLinked ? (
-              <button
-                type="button"
-                className="btn btn-secondary btn-md"
-                disabled={googleBusy || !hasPassword}
-                onClick={unlinkGoogle}
-                title={
-                  hasPassword
-                    ? undefined
-                    : "Сначала задайте пароль, иначе не останется способа входа."
+              <AuthField
+                id="account-new-password"
+                label="Новый пароль"
+                type="password"
+                value={newPassword}
+                onChange={setNewPassword}
+                autoComplete="new-password"
+                hint={`Минимум ${PASSWORD_MIN} символов.`}
+                minLength={PASSWORD_MIN}
+                required
+              />
+            </fieldset>
+
+            {passwordNotice && (
+              <p
+                className={
+                  passwordNotice.kind === "ok"
+                    ? "auth-note mt-4"
+                    : "auth-error mt-4"
                 }
+                role={passwordNotice.kind === "ok" ? "status" : "alert"}
               >
-                Отвязать Google
-              </button>
-            ) : (
-              googleEnabled && (
+                {passwordNotice.text}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              className="btn btn-primary btn-md mt-5"
+              disabled={passwordBusy}
+            >
+              {passwordBusy
+                ? "Сохраняем…"
+                : hasPassword
+                  ? "Изменить пароль"
+                  : "Задать пароль"}
+            </button>
+          </form>
+        </section>
+
+        {(googleEnabled || googleLinked) && (
+          <section className="p-6 lg:p-8" aria-labelledby="account-google">
+            <h2
+              id="account-google"
+              className="font-mono text-sm font-extrabold uppercase tracking-wider text-text"
+            >
+              Google
+            </h2>
+            <p className="mt-2 max-w-lg text-sm text-text-secondary">
+              {googleLinked
+                ? "Google привязан. Через него можно входить без пароля."
+                : "Привяжите Google, чтобы входить одним нажатием."}
+            </p>
+
+            {googleNotice && (
+              <p
+                className={
+                  googleNotice.kind === "ok"
+                    ? "auth-note mt-4"
+                    : "auth-error mt-4"
+                }
+                role={googleNotice.kind === "ok" ? "status" : "alert"}
+              >
+                {googleNotice.text}
+              </p>
+            )}
+
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              {googleLinked ? (
                 <button
                   type="button"
                   className="btn btn-secondary btn-md"
-                  disabled={googleBusy}
-                  onClick={linkGoogle}
+                  disabled={googleBusy || !hasPassword}
+                  onClick={unlinkGoogle}
+                  title={
+                    hasPassword
+                      ? undefined
+                      : "Сначала задайте пароль, иначе не останется способа входа."
+                  }
                 >
-                  <GoogleLogo size={16} weight="bold" />
-                  Привязать Google
+                  Отвязать Google
                 </button>
-              )
+              ) : (
+                googleEnabled && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-md"
+                    disabled={googleBusy}
+                    onClick={linkGoogle}
+                  >
+                    <GoogleLogo size={16} weight="bold" />
+                    Привязать Google
+                  </button>
+                )
+              )}
+            </div>
+
+            {googleLinked && !hasPassword && (
+              <p className="auth-help mt-3">
+                Чтобы отвязать Google, сначала задайте пароль.
+              </p>
             )}
-          </div>
+          </section>
+        )}
+      </div>
 
-          {googleLinked && !hasPassword && (
-            <p className="mt-3 font-mono text-xs text-text-tertiary">
-              Чтобы отвязать Google, сначала задайте пароль.
-            </p>
-          )}
-        </section>
-      )}
-
-      <section className="panel border-pale-red-text p-6 lg:p-8">
-        <h2 className="flex items-center gap-2 font-mono text-sm font-extrabold uppercase tracking-wider text-pale-red-text">
+      <section
+        className="panel border-pale-red-text p-6 lg:p-8"
+        aria-labelledby="account-delete"
+      >
+        <h2
+          id="account-delete"
+          className="flex items-center gap-2 font-mono text-sm font-extrabold uppercase tracking-wider text-pale-red-text"
+        >
           <Warning size={18} weight="bold" />
           Удаление аккаунта
         </h2>
-        <p className="mt-2 text-sm text-text-secondary">
+        <p className="mt-2 max-w-lg text-sm text-text-secondary">
           Данные аккаунта удаляются без возможности восстановления. Прогресс на
           этом устройстве тоже будет очищен.
         </p>
@@ -398,39 +410,29 @@ export function AccountPanel({
               Введите <strong>{user.email}</strong>, чтобы подтвердить.
             </p>
 
-            <div className="mt-4 space-y-4">
-              <div>
-                <label htmlFor="delete-email" className="auth-label">
-                  Email
-                </label>
-                <input
-                  id="delete-email"
-                  type="email"
-                  className="field"
-                  autoComplete="email"
-                  required
-                  value={deleteEmail}
-                  onChange={(event) => setDeleteEmail(event.target.value)}
-                />
-              </div>
+            <fieldset disabled={deleteBusy} className="mt-4 space-y-4">
+              <AuthField
+                id="delete-email"
+                label="Email"
+                type="email"
+                value={deleteEmail}
+                onChange={setDeleteEmail}
+                autoComplete="email"
+                required
+              />
 
               {hasPassword && (
-                <div>
-                  <label htmlFor="delete-password" className="auth-label">
-                    Пароль
-                  </label>
-                  <input
-                    id="delete-password"
-                    type="password"
-                    className="field"
-                    autoComplete="current-password"
-                    required
-                    value={deletePassword}
-                    onChange={(event) => setDeletePassword(event.target.value)}
-                  />
-                </div>
+                <AuthField
+                  id="delete-password"
+                  label="Пароль"
+                  type="password"
+                  value={deletePassword}
+                  onChange={setDeletePassword}
+                  autoComplete="current-password"
+                  required
+                />
               )}
-            </div>
+            </fieldset>
 
             {deleteNotice && (
               <p className="auth-error mt-4" role="alert">
@@ -442,10 +444,7 @@ export function AccountPanel({
               <button
                 type="submit"
                 className="btn btn-danger btn-md"
-                disabled={
-                  deleteBusy ||
-                  deleteEmail.trim().toLowerCase() !== user.email.toLowerCase()
-                }
+                disabled={deleteBusy || !emailConfirmed}
               >
                 {deleteBusy ? "Удаляем…" : "Удалить навсегда"}
               </button>

@@ -11,6 +11,7 @@ export function GoogleButton({ next }: GoogleButtonProps) {
   const [error, setError] = useState<string | null>(null);
 
   const signIn = async () => {
+    if (loading) return;
     setLoading(true);
     setError(null);
 
@@ -32,6 +33,7 @@ export function GoogleButton({ next }: GoogleButtonProps) {
         type="button"
         className="btn btn-secondary btn-lg w-full"
         disabled={loading}
+        aria-busy={loading}
         onClick={signIn}
       >
         <GoogleLogo size={18} weight="bold" />

@@ -1,0 +1,41 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import AuthSwitch from "./AuthSwitch.astro";
+
+interface Props {
+  title: string;
+  description: string;
+  heading: string;
+  lede: string;
+  active: "login" | "register";
+  next: string;
+}
+
+const { title, description, heading, lede, active, next } = Astro.props;
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  noindex
+  showFooter={false}
+>
+  <div class="page-shell">
+    <div class="mx-auto w-full max-w-xl">
+      <div class="auth-card">
+        <AuthSwitch active={active} next={next} />
+
+        <div class="auth-body">
+          <h1 class="auth-title">{heading}</h1>
+          <p class="mt-3 text-sm leading-relaxed text-text-secondary">
+            {lede}
+          </p>
+
+          <div class="mt-6">
+            <slot />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</BaseLayout>

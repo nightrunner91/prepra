@@ -670,9 +670,52 @@
     @apply h-10 w-full min-w-0 border-2 border-border bg-canvas px-3 font-mono text-xs font-medium text-text outline-none transition-colors placeholder:text-text-tertiary focus:border-accent-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-strong;
   }
 
-  /* ── Аккаунт ────────────────────────────────────────────────── */
-  .auth-panel {
-    @apply border-[3px] border-border bg-surface p-6 lg:p-8;
+  /* ── Аккаунт ──────────────────────────────────────────────────
+     Вход и регистрация живут в одной карточке: переключатель,
+     заголовок, форма. Ширина ограничена, чтобы поля не растягивались
+     на весь шелл. */
+  .auth-card {
+    @apply w-full max-w-xl border-[3px] border-border bg-surface;
+  }
+
+  .auth-body {
+    @apply p-6 lg:p-8;
+  }
+
+  .auth-switch {
+    @apply grid grid-cols-2 border-b-[3px] border-border;
+  }
+
+  .auth-switch-link {
+    @apply flex items-center justify-center px-4 py-3 font-mono text-xs font-bold uppercase tracking-wider text-text-secondary transition-colors hover:bg-surface-alt hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-accent-strong;
+  }
+
+  .auth-switch-link[aria-current="page"] {
+    @apply bg-accent text-accent-ink hover:bg-accent hover:text-accent-ink;
+  }
+
+  .auth-title {
+    @apply font-mono text-2xl font-extrabold uppercase leading-tight tracking-tight text-text sm:text-3xl;
+  }
+
+  .auth-input {
+    @apply h-11 w-full min-w-0 border-2 border-border bg-canvas px-3 font-mono text-sm font-medium text-text outline-none transition-colors placeholder:text-text-tertiary focus:border-accent-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-strong aria-[invalid=true]:border-pale-red-text;
+  }
+
+  .auth-input-password {
+    @apply pr-12;
+  }
+
+  .auth-input-toggle {
+    @apply absolute right-1 top-1 inline-flex h-9 w-9 items-center justify-center text-text-tertiary transition-colors hover:bg-surface-alt hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-strong disabled:pointer-events-none disabled:opacity-40;
+  }
+
+  .auth-help {
+    @apply font-mono text-xs text-text-tertiary;
+  }
+
+  .auth-field-error {
+    @apply font-mono text-xs font-bold text-pale-red-text;
   }
 
   .auth-label {

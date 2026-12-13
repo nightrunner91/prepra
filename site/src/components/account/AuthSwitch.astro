@@ -1,0 +1,31 @@
+---
+import { withBase } from "../../lib/urls";
+
+interface Props {
+  active: "login" | "register";
+  next: string;
+}
+
+const { active, next } = Astro.props;
+
+const query = `?next=${encodeURIComponent(next)}`;
+
+const items = [
+  { id: "login", label: "Вход", href: withBase(`/login${query}`) },
+  { id: "register", label: "Регистрация", href: withBase(`/register${query}`) },
+] as const;
+---
+
+<nav class="auth-switch" aria-label="Вход и регистрация">
+  {
+    items.map((item) => (
+      <a
+        href={item.href}
+        class="auth-switch-link"
+        aria-current={active === item.id ? "page" : undefined}
+      >
+        {item.label}
+      </a>
+    ))
+  }
+</nav>
