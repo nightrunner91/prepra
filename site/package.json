@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "astro dev",
     "start": "astro dev",
-    "build": "astro build",
+    "build": "astro build && node scripts/build-offline-manifest.mjs",
     "preview": "astro preview",
     "astro": "astro",
     "check:styles": "node scripts/check-styles.mjs",

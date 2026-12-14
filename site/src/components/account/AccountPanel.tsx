@@ -5,9 +5,12 @@ import { clearAuthUserCache } from "../../lib/auth-cache";
 import { passwordErrorMessage } from "../../lib/auth-errors";
 import { PASSWORD_MIN } from "../../lib/auth-validation";
 import { clearProgressLocalStorage } from "../../lib/progress/local-keys";
+import { clearOfflineData, revokeOfflineAccess } from "../../lib/offline/access";
+import { OfflineSectionsPanel } from "../offline/OfflineSectionsPanel";
 import { AuthField } from "./AuthField";
 
 interface AccountUser {
+  id: string;
   name: string;
   email: string;
   image: string | null;
@@ -190,6 +193,7 @@ export function AccountPanel({
     }
     clearProgressLocalStorage();
     clearAuthUserCache();
+    await clearOfflineData(user.id).catch(() => undefined);
     window.location.href = "/";
   };
 
@@ -197,10 +201,14 @@ export function AccountPanel({
   const created = dateFormatter.format(new Date(user.createdAt));
 
   const signOut = async () => {
-    await authClient.signOut();
-    clearProgressLocalStorage();
-    clearAuthUserCache();
-    window.location.href = "/";
+    try {
+      await authClient.signOut();
+    } finally {
+      await revokeOfflineAccess().catch(() => undefined);
+      clearProgressLocalStorage();
+      clearAuthUserCache();
+      window.location.href = "/";
+    }
   };
 
   const emailConfirmed =
@@ -244,6 +252,8 @@ export function AccountPanel({
           Выйти
         </button>
       </section>
+
+      <OfflineSectionsPanel userId={user.id} />
 
       <div className="panel divide-y-[3px] divide-border">
         <section className="p-6 lg:p-8" aria-labelledby="account-password">

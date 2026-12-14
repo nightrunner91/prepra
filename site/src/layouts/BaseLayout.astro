@@ -3,6 +3,7 @@ import "../styles/global.css";
 import Header from "../components/layout/Header.astro";
 import Footer from "../components/layout/Footer.astro";
 import MobileNav from "../components/layout/MobileNav.astro";
+import OfflineBanner from "../components/offline/OfflineBanner.astro";
 import { withBase } from "../lib/urls";
 
 interface Props {
@@ -114,6 +115,7 @@ const jsonLdBlocks = jsonLd
     <div class="flex min-h-screen flex-col">
       <Header />
       <MobileNav currentSection={currentSection} />
+      <OfflineBanner />
 
       <main id="main" tabindex="-1" class="flex-1 outline-none">
         <slot />

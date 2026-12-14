@@ -133,6 +133,7 @@ const signOutHref = withBase("/api/auth/sign-out");
         window.localStorage.setItem(
           CACHE_KEY,
           JSON.stringify({
+            id: user.id || null,
             name: user.name || "",
             email: user.email || "",
             image: user.image || null,
@@ -266,6 +267,12 @@ const signOutHref = withBase("/api/auth/sign-out");
 
           clearCache();
           clearProgress();
+          window.dispatchEvent(new Event("prepra:signout"));
+          try {
+            await window.PrepraOffline?.revoke?.();
+          } catch {
+            // Офлайн-маркер обновится при следующей загрузке.
+          }
           window.location.href = homeHref;
         });
       }
@@ -294,11 +301,19 @@ const signOutHref = withBase("/api/auth/sign-out");
         const user = result.data && result.data.user;
         if (!user || !user.email) {
           clearCache();
+          window.dispatchEvent(
+            new CustomEvent("prepra:auth-state", { detail: { user: null } }),
+          );
           if (renderedUser) render(null);
           return;
         }
 
         writeCache(user);
+        window.dispatchEvent(
+          new CustomEvent("prepra:auth-state", {
+            detail: { user: { id: user.id || null } },
+          }),
+        );
 
         // Если данные не изменились, не пересобираем DOM: иначе
         // аватар перезагружается и снова мигает.

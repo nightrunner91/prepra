@@ -4,6 +4,7 @@ import PageLayout from "../../layouts/PageLayout.astro";
 import Sidebar from "../../components/layout/Sidebar.astro";
 import ArticleGroup from "../../components/content/ArticleGroup.astro";
 import Cheatsheet from "../../components/content/Cheatsheet.astro";
+import { OfflineSectionButton } from "../../components/offline/OfflineSectionButton";
 import { withBase } from "../../lib/urls";
 import { sections as sectionRegistry } from "../../lib/sections";
 import {
@@ -155,6 +156,11 @@ if (otherArticles.length > 0) {
           >{totalQuestions} вопросов</span
         >
       </div>
+      <OfflineSectionButton
+        client:load
+        sectionId={section.id}
+        sectionLabel={section.label}
+      />
     </header>
 
     <div class="space-y-10">

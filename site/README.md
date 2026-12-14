@@ -8,6 +8,27 @@ For full project documentation, setup instructions, and contribution guidelines,
 
 Правила анимации и перехода между страницами — в [MOTION.md](./MOTION.md).
 
+## Offline
+
+Теорию можно сохранять для чтения без сети. Доступен только авторизованным
+пользователям: гость видит ссылку на регистрацию вместо кнопки.
+
+Как это устроено:
+
+- `src/pages/offline-manifest.json.ts` перечисляет разделы и статьи из коллекций;
+- `scripts/build-offline-manifest.mjs` после `astro build` считает хэши HTML,
+  собирает используемые `_astro`-ассеты и размеры, дописывает `buildId`;
+- `public/sw.js` отдаёт сохранённые страницы только при активном маркере
+  доступа в IndexedDB (`prepra-offline`);
+- `src/lib/offline/download.ts` скачивает раздел в Cache Storage: страницы,
+  core-страницы, ассеты и поисковые индексы;
+- кнопка скачивания живёт в шапке раздела теории, панель управления — в
+  профиле (`/account`).
+
+Кэш наполняется только явной загрузкой: service worker ничего не кэширует сам.
+Dev-сервер офлайн не поддерживает — проверять через
+`npm run build && npm run preview`.
+
 ## Skills
 
 The project, its articles and this interface are written and corrected with a
