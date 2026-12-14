@@ -13,6 +13,7 @@ import {
   parseSectionReadme,
 } from "../../lib/section-readme";
 import { parseSectionCheatsheet } from "../../lib/section-cheatsheet";
+import { plural } from "../../lib/plural";
 
 export async function getStaticPaths() {
   const sectionDescriptions: Record<string, string> = {
@@ -152,10 +153,12 @@ if (otherArticles.length > 0) {
         class="mt-4 flex items-center gap-3 eyebrow text-text-tertiary"
       >
         <span class="border-2 border-border px-2 py-1 bg-surface"
-          >{articles.length} статей</span
+          >{articles.length}
+          {plural(articles.length, "статья", "статьи", "статей")}</span
         >
         <span class="border-2 border-border px-2 py-1 bg-surface"
-          >{totalQuestions} вопросов</span
+          >{totalQuestions}
+          {plural(totalQuestions, "вопрос", "вопроса", "вопросов")}</span
         >
       </div>
       <OfflineSectionButton

@@ -2,6 +2,7 @@
 import type { Icon } from "@dev.icons/react";
 import type { SectionMark } from "../../lib/section-marks";
 import { SECTION_MARK_CLASSES } from "../../lib/section-marks";
+import { plural } from "../../lib/plural";
 
 interface Props {
   title: string;
@@ -54,10 +55,10 @@ const {
   <div
     class="mt-auto pt-4 flex flex-wrap items-center gap-2 eyebrow text-text-tertiary"
   >
-    <span class="border border-border px-1.5 py-0.5">{articleCount} статей</span
+    <span class="border border-border px-1.5 py-0.5">{articleCount} {plural(articleCount, "статья", "статьи", "статей")}</span
     >
     <span class="border border-border px-1.5 py-0.5"
-      >{questionCount} вопросов</span
+      >{questionCount} {plural(questionCount, "вопрос", "вопроса", "вопросов")}</span
     >
   </div>
 </a>
