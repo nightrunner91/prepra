@@ -23,6 +23,8 @@ import {
 export type Section = {
   id: string;
   label: string;
+  /** Короткое имя для узкого сайдбара; страница и карточка используют label. */
+  shortLabel?: string;
   icon: Icon;
 };
 
@@ -89,11 +91,6 @@ export const sections: Section[] = [
     icon: Database,
   },
   {
-    id: "architecture",
-    label: "System Design",
-    icon: TreeStructure,
-  },
-  {
     id: "build-and-deployment",
     label: "Инфраструктура",
     icon: Package,
@@ -119,8 +116,14 @@ export const sections: Section[] = [
     icon: Brain,
   },
   {
+    id: "architecture",
+    label: "Системный дизайн",
+    icon: TreeStructure,
+  },
+  {
     id: "product-engineering",
     label: "Продуктовая инженерия",
+    shortLabel: "Продукт-инженерия",
     icon: Compass,
   },
 ];
