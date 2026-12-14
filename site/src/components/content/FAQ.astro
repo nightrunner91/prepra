@@ -13,58 +13,47 @@ interface Props {
 const { items } = Astro.props;
 ---
 
-<section class="mt-16 lg:mt-24">
-  <div
-    class="grid gap-8 lg:grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)] lg:gap-14"
+<section class="mt-24 px-6 pb-24 lg:mt-40 lg:px-12 lg:pb-40">
+  <h2
+    class="font-mono text-4xl font-extrabold uppercase tracking-tight text-text sm:text-5xl lg:text-6xl"
   >
-    <div class="lg:sticky lg:top-24 lg:self-start">
-      <h2
-        class="font-mono text-3xl font-extrabold uppercase leading-tight tracking-tight text-text sm:text-4xl lg:text-5xl"
-      >
-        Частые вопросы
-      </h2>
-      <p
-        class="mt-3 text-base font-medium leading-relaxed text-text-secondary sm:text-lg"
-      >
-        Всё, что нужно знать о Prepra.
-      </p>
-    </div>
+    Частые вопросы
+  </h2>
 
-    <div class="border-t-[3px] border-border" data-faq>
-      {
-        items.map((item, i) => (
-          <div class="border-b-[3px] border-border" data-faq-item>
-            <button
-              type="button"
-              class="faq-trigger flex w-full cursor-pointer items-start justify-between gap-4 py-5 text-left font-mono text-base font-bold leading-relaxed text-text transition-colors hover:text-accent-strong sm:text-lg"
-              aria-expanded="false"
-              aria-controls={`faq-panel-${i}`}
-              id={`faq-btn-${i}`}
-            >
-              <span>{item.question}</span>
-              <CaretDown
-                size={20}
-                weight="bold"
-                className="faq-chevron mt-0.5 shrink-0 transition-transform duration-200"
-              />
-            </button>
-            <div
-              class="faq-panel grid transition-[grid-template-rows] duration-200 ease-out"
-              style="grid-template-rows: 0fr"
-              id={`faq-panel-${i}`}
-              role="region"
-              aria-labelledby={`faq-btn-${i}`}
-            >
-              <div class="faq-panel-inner overflow-hidden">
-                <div class="max-w-[75ch] pb-6 pr-2 text-base leading-relaxed text-text-secondary">
-                  <Fragment set:html={item.answer} />
-                </div>
+  <div class="mt-8 border-t-[3px] border-border lg:mt-12" data-faq>
+    {
+      items.map((item, i) => (
+        <div class="border-b-[3px] border-border" data-faq-item>
+          <button
+            type="button"
+            class="faq-trigger flex w-full cursor-pointer items-start justify-between gap-6 py-6 text-left font-mono text-lg font-extrabold leading-snug text-text transition-colors hover:text-accent-strong sm:text-xl lg:py-7 lg:text-2xl"
+            aria-expanded="false"
+            aria-controls={`faq-panel-${i}`}
+            id={`faq-btn-${i}`}
+          >
+            <span>{item.question}</span>
+            <CaretDown
+              size={22}
+              weight="bold"
+              className="faq-chevron mt-1 shrink-0 transition-transform duration-200"
+            />
+          </button>
+          <div
+            class="faq-panel grid transition-[grid-template-rows] duration-200 ease-out"
+            style="grid-template-rows: 0fr"
+            id={`faq-panel-${i}`}
+            role="region"
+            aria-labelledby={`faq-btn-${i}`}
+          >
+            <div class="faq-panel-inner overflow-hidden">
+              <div class="max-w-[70ch] pb-7 text-base leading-relaxed text-text-secondary">
+                <Fragment set:html={item.answer} />
               </div>
             </div>
           </div>
-        ))
-      }
-    </div>
+        </div>
+      ))
+    }
   </div>
 </section>
 

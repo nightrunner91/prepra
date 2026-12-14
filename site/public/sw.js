@@ -13,7 +13,10 @@ const PAGES_CACHE_PREFIX = "prepra-offline-pages-v1-";
 const NETWORK_TIMEOUT = 3500;
 
 const BASE_PATH = new URL(self.registration.scope).pathname;
-const FONT_URL = `${BASE_PATH}fonts/JetBrainsMono.woff2`;
+const FONT_URLS = [
+  `${BASE_PATH}fonts/RobotoSlab-cyrillic.woff2`,
+  `${BASE_PATH}fonts/RobotoSlab-latin.woff2`,
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -21,7 +24,11 @@ self.addEventListener("install", (event) => {
       self.skipWaiting(),
       caches
         .open(ASSETS_CACHE)
-        .then((cache) => cache.add(new Request(FONT_URL, { cache: "reload" })))
+        .then((cache) =>
+          Promise.all(
+            FONT_URLS.map((url) => cache.add(new Request(url, { cache: "reload" }))),
+          ),
+        )
         .catch(() => {}),
     ]),
   );
@@ -194,10 +201,11 @@ function offlineStub(meta, hasAccess) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Нет соединения | Prepra</title>
 <style>
-  @font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 100 800; font-display: swap; src: url("${FONT_URL}") format("woff2"); }
+  @font-face { font-family: "Roboto Slab"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("${FONT_URLS[0]}") format("woff2"); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+  @font-face { font-family: "Roboto Slab"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("${FONT_URLS[1]}") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
   :root { color-scheme: light dark; }
   * { box-sizing: border-box; }
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; background: #f2f2ec; color: #000; font-family: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; background: #f2f2ec; color: #000; font-family: "Roboto Slab", Georgia, Cambria, "Times New Roman", serif; }
   .card { width: 100%; max-width: 520px; border: 3px solid #000; background: #fff; padding: 32px; }
   .eyebrow { margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #666; }
   h1 { margin: 0; font-size: 24px; line-height: 1.15; text-transform: uppercase; }

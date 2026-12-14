@@ -10,10 +10,9 @@ interface Props {
     sectionLabel: string;
     articleSlug: string;
   };
-  questionCount: number;
 }
 
-const { question, questionCount } = Astro.props;
+const { question } = Astro.props;
 
 function escapeHtml(text: string): string {
   return text
@@ -29,70 +28,57 @@ function renderInline(text: string): string {
 }
 ---
 
-<section class="mt-16 lg:mt-20">
-  <div class="panel-wash border-[3px] border-border">
-    <div class="grid lg:grid-cols-[300px_minmax(0,1fr)]">
-      <div
-        class="border-b-[3px] border-border bg-canvas p-6 lg:border-b-0 lg:border-r-[3px]"
+<section class="border-y-[3px] border-border">
+  <div class="px-6 py-12 lg:px-12 lg:py-20">
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <QuestionMark
+        size={18}
+        weight="bold"
+        className="text-accent-strong"
+        aria-hidden="true"
+      />
+      <h2 class="eyebrow text-text">Вопрос дня</h2>
+      <a
+        href={withBase(`/${question.sectionId}`)}
+        class="border-b-2 border-current eyebrow text-text-secondary transition-colors hover:border-accent-strong hover:text-accent-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text"
       >
-        <QuestionMark
-          size={28}
-          weight="bold"
-          className="text-accent-strong"
-          aria-hidden="true"
-        />
-        <h2
-          class="mt-4 font-mono text-2xl font-extrabold uppercase tracking-tight text-text"
-        >
-          Вопрос дня
-        </h2>
-        <p
-          class="mt-2 text-base font-medium leading-relaxed text-text-secondary"
-        >
-          Один в день: чтобы тема не выветривалась перед интервью.
-        </p>
-        <a
-          href={withBase(`/${question.sectionId}`)}
-          class="mt-5 inline-block border-2 border-border bg-surface px-2 py-1 eyebrow text-text transition-colors hover:bg-text hover:text-canvas focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text"
-        >
-          {question.sectionLabel}
-        </a>
-      </div>
-
-      <div class="flex flex-col p-6 lg:p-8">
-        <p
-          id="daily-question-text"
-          class="text-lg font-bold leading-relaxed text-text sm:text-xl"
-          set:html={renderInline(question.text)}
-        />
-        {
-          question.answer && (
-            <details class="group mt-6">
-              <summary class="inline-flex w-fit cursor-pointer list-none items-center gap-2 border-b-2 border-border eyebrow text-text transition-colors hover:border-accent-strong hover:text-accent-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text">
-                <span class="group-open:hidden">Показать ответ</span>
-                <span class="hidden group-open:inline">Скрыть ответ</span>
-              </summary>
-              <p
-                class="mt-4 text-base leading-relaxed text-text-secondary"
-                set:html={renderInline(question.answer)}
-              ></p>
-            </details>
-          )
-        }
-        <a
-          id="daily-question-link"
-          href={withBase(`/${question.sectionId}/${question.articleSlug}`)}
-          class="group mt-auto inline-flex w-fit items-center gap-2 border-b-2 border-border pt-6 eyebrow text-text transition-colors hover:border-accent-strong hover:text-accent-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text"
-        >
-          Читать статью
-          <ArrowRight
-            size={14}
-            weight="bold"
-            className="transition-transform group-hover:translate-x-1"
-          />
-        </a>
-      </div>
+        {question.sectionLabel}
+      </a>
     </div>
+
+    <p
+      id="daily-question-text"
+      class="mt-6 max-w-[48ch] font-mono text-xl font-extrabold leading-snug tracking-tight text-text sm:text-2xl lg:text-3xl"
+      set:html={renderInline(question.text)}
+    />
+
+    {
+      question.answer && (
+        <details class="group mt-8">
+          <summary class="inline-flex w-fit cursor-pointer list-none items-center gap-2 border-b-2 border-border eyebrow text-text transition-colors hover:border-accent-strong hover:text-accent-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text">
+            <span class="group-open:hidden">Показать ответ</span>
+            <span class="hidden group-open:inline">Скрыть ответ</span>
+          </summary>
+          <p
+            class="mt-5 max-w-[65ch] text-base leading-relaxed text-text-secondary"
+            set:html={renderInline(question.answer)}
+          ></p>
+        </details>
+      )
+    }
+
+    <a
+      id="daily-question-link"
+      href={withBase(`/${question.sectionId}/${question.articleSlug}`)}
+      class="group mt-10 inline-flex w-fit items-center gap-2 border-b-2 border-border eyebrow text-text transition-colors hover:border-accent-strong hover:text-accent-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text"
+    >
+      Читать статью
+      <ArrowRight
+        size={14}
+        weight="bold"
+        className="transition-transform group-hover:translate-x-1"
+      />
+    </a>
   </div>
 </section>
 

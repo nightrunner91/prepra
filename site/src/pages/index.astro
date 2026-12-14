@@ -2,11 +2,8 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 import Hero from "../components/content/Hero.astro";
 import SectionIndex from "../components/content/SectionIndex.astro";
-import PreparationModes from "../components/content/PreparationModes.astro";
-import AboutProject from "../components/content/AboutProject.astro";
 import DailyQuestion from "../components/content/DailyQuestion.astro";
 import FAQ from "../components/content/FAQ.astro";
-import FinalCta from "../components/content/FinalCta.astro";
 import { withBase } from "../lib/urls";
 import {
   getDailyQuestion,
@@ -17,7 +14,7 @@ import { TASKS } from "../lib/practice";
 import { PRESETS } from "../lib/mock-interview/presets";
 
 const sectionStats = await getSectionStats();
-const { articleCount, questionCount, sectionCount } = getTotals(sectionStats);
+const { articleCount, questionCount } = getTotals(sectionStats);
 const dailyQuestion = await getDailyQuestion(sectionStats);
 
 const taskCount = TASKS.length;
@@ -33,51 +30,42 @@ const faqItems = [
   {
     question: "Для кого создана Prepra?",
     answer:
-      "<p>Для фронтенд-разработчиков уровня Middle и Senior, которые готовятся к техническим собеседованиям и идут в продуктовую инженерию: хотят отвечать не только за код, но и за результат фичи. Подойдёт и тем, кто переходит из фронтенда в роль Product Engineer или Design Engineer.</p><p>Фронтенд и React остаются базой, к ним добавляются архитектура, тестирование, безопасность, производительность, продуктовая и дизайн-инженерия: метрики, гипотезы, продуктовый дизайн и работа с дизайнером.</p>",
+      "<p>Для фронтенд-разработчиков уровня Middle и Senior, которые готовятся к техническим собеседованиям и растут до продуктового инженера. Начинающим тоже подойдёт, но местами будет сложно.</p>",
   },
   {
-    question: "Подойдёт ли Prepra начинающим?",
+    question: "Сколько это стоит и нужна ли регистрация?",
     answer:
-      "<p>Подойдёт. Но буду честен: местами материал будет сложен для понимания, желателен хотя бы небольшой опыт разработки.</p>",
+      "<p>Prepra открытый и полностью бесплатный проект. Регистрация не обязательна: вход нужен только для синхронизации прогресса между устройствами.</p>",
   },
   {
-    question: "Нужно ли регистрироваться и сколько это стоит?",
+    question: "Где хранится прогресс?",
     answer:
-      "<p>Регистрация не обязательна. Prepra - открытый и полностью бесплатный проект. Аккаунт нужен только для синхронизации прогресса между устройствами: вход по email и паролю или через Google. Без него сайт работает как раньше, а прогресс хранится в браузере.</p>",
-  },
-  {
-    question:
-      "Что будет с прогрессом, если почистить кэш или зайти с другого устройства?",
-    answer:
-      "<p>Без аккаунта прогресс хранится только в браузере (localStorage) и никуда не отправляется. Поэтому после очистки данных браузера, в режиме инкогнито или на другом устройстве прогресс начнётся заново. Если войти в аккаунт, прогресс привязывается к нему и открывается на любом устройстве.</p>",
+      "<p>Без аккаунта прогресс хранится в localStorage браузера и никуда не отправляется. После очистки данных браузера или на другом устройстве он начнётся заново. В аккаунте прогресс синхронизируется между устройствами.</p>",
   },
   {
     question: "Зачем мне Prepra, если есть чат с ИИ?",
     answer:
-      "<p>Чат с ИИ отвечает на отдельный вопрос, но не даёт трека, прогресса и проверки. На Prepra материалы собраны в разделы, у каждой статьи есть вопросы для самопроверки, задачи проверяются автоматически, а режим интервью показывает слабые темы. ИИ хорошо объясняет отдельные вещи, Prepra помогает дойти до собеседования.</p>",
-  },
-  {
-    question: "Как лучше использовать Prepra?",
-    answer: `<p>Советую начать с базы: <a href='${withBase("/javascript")}'>JavaScript</a>, дальше проходить темы <strong>последовательно</strong>. Не обязательно читать всё подряд: добавляй разделы под свою роль, от фронтенда до продуктовой инженерии. У каждой статьи есть вопросы для самопроверки, не пропускай их. Закрепляй темы в <a href='${withBase("/practice")}'>практике</a>, а когда будешь готов, пройди первое <a href='${withBase("/interview")}'>интервью</a>.</p>`,
-  },
-  {
-    question: "Что такое практика и что такое интервью?",
-    answer: `<p><strong>Практика</strong> - это банк задач по JavaScript трёх уровней: Junior, Middle и Senior. Есть два формата: «что выведет код» с выбором ответа и задачи на код с автотестами в браузере. У каждой задачи есть разбор ответа и ссылка на теорию, а прогресс хранится в браузере. Открыть можно на <a href='${withBase("/practice")}'>отдельной странице</a>.</p><p><strong>Интервью</strong> - формат самопроверки, а не симуляция с интервьюером: вопросы собираются из разных разделов сразу, как на техническом собеседовании. Ты отвечаешь вслух, сам оцениваешь каждый ответ, а в конце получаешь таблицу по разделам и ссылку на самую слабую тему. Доступно на <a href='${withBase("/interview")}'>отдельной странице</a>; регистрация не нужна.</p>`,
+      "<p>ИИ хорошо объясняет отдельный вопрос, но не ведёт по треку. Prepra собирает темы в разделы, даёт вопросы для самопроверки, проверяет задачи автотестами и показывает слабые темы после интервью.</p>",
   },
   {
     question: "Какие темы разбираются на Prepra?",
     answer:
-      "Основной язык: JavaScript и TypeScript. По фронтенду рассматриваются React и Vue вместе с метафреймворками Next.js и Nuxt. Бэкенд-часть: Node.js и PostgreSQL. Отдельно разбираются инженерные принципы (тестирование, инфраструктура, безопасность, производительность и System Design), практическое применение ИИ и продуктовая инженерия: роль Product Engineer, продуктовый дизайн, метрики и гипотезы.",
+      "<p>JavaScript и TypeScript, React и Vue вместе с Next.js и Nuxt, Node.js и PostgreSQL, алгоритмы, тестирование, инфраструктура, безопасность, производительность, System Design, AI и продуктовая инженерия.</p>",
+  },
+  {
+    question: "Как лучше начать?",
+    answer:
+      "<p>Начни с JavaScript и проходи темы последовательно. Закрепляй материал в практике, а когда почувствуешь уверенность, пройди первое интервью.</p>",
   },
   {
     question: "Можно ли доверять материалам и как часто они обновляются?",
     answer:
-      "<p>Каждую статью автор проверяет вручную, материал сверяется с официальной документацией и спецификациями. Ссылки на источники есть в конце каждой статьи. Если заметил неточность, <a href='https://t.me/nightrunner91'>напиши</a>: поправлю.</p><p>Обновления выходят еженедельно: новые статьи, задачи и правки существующих материалов. Сейчас развиваются разделы по продуктовой инженерии, Node.js и PostgreSQL, а также банк практики.</p>",
+      "<p>Каждую статью автор проверяет вручную и сверяет с документацией, ссылки на источники есть в конце. Обновления выходят еженедельно.</p>",
   },
   {
     question: "Проект открытый? Можно ли помочь?",
     answer:
-      "<p>Да, Prepra - открытый проект на <a href='https://github.com/nightrunner91/prepra'>GitHub</a> под лицензией AGPL-3.0. Можно предложить правку, добавить статью или задачу, сообщить об ошибке.</p>",
+      "<p>Да, Prepra - открытый проект на GitHub под лицензией AGPL-3.0. Можно предложить правку, добавить статью или задачу, сообщить об ошибке.</p>",
   },
 ];
 
@@ -126,32 +114,23 @@ const jsonLd = [
     })();
   </script>
 
-  <Hero />
+  <Hero
+    articleCount={articleCount}
+    taskCount={taskCount}
+    presetCount={presetCount}
+  />
 
-  <AboutProject
-    sectionCount={sectionCount}
+  <SectionIndex
+    sections={sectionStats}
     articleCount={articleCount}
     questionCount={questionCount}
     taskCount={taskCount}
   />
 
-  <div class="w-full px-6 pb-16 lg:px-12 lg:pb-20">
-    <PreparationModes
-      articleCount={articleCount}
-      taskCount={taskCount}
-      presetCount={presetCount}
-    />
+  {
+    dailyQuestion && <DailyQuestion question={dailyQuestion} />
+  }
 
-    <SectionIndex sections={sectionStats} />
+  <FAQ items={faqItems} />
 
-    {
-      dailyQuestion && (
-        <DailyQuestion question={dailyQuestion} questionCount={questionCount} />
-      )
-    }
-
-    <FAQ items={faqItems} />
-  </div>
-
-  <FinalCta />
 </BaseLayout>

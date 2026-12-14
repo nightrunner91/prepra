@@ -10,7 +10,7 @@ interface Props {
 const { fluid = false } = Astro.props;
 ---
 
-<footer class="border-t-[3px] border-border bg-surface">
+<footer class="border-t-[3px] border-border bg-invert-bg text-invert-text">
   <div class={`mx-auto w-full ${fluid ? "" : "max-w-[1600px]"} px-6 py-20 lg:px-12`}>
     <div class="flex flex-col gap-8">
       <div class="flex flex-col sm:flex-row items-start justify-between gap-6">
@@ -18,30 +18,30 @@ const { fluid = false } = Astro.props;
           <a href={withBase("/")} class="logo-link">
             <Logo class="h-9" />
           </a>
-          <p class="mt-2 max-w-md text-sm text-text-tertiary font-medium">
+          <p class="mt-2 max-w-md text-sm text-invert-text font-medium">
             Трек от фронтенда к продуктовому инженеру: теория, практика и
             интервью.
           </p>
         </div>
         <div class="flex flex-col items-start sm:items-end gap-3">
           <div
-            class="flex items-center gap-3 text-sm font-mono font-bold uppercase tracking-wider text-text-tertiary"
+            class="flex items-center gap-3 text-sm font-mono font-bold uppercase tracking-wider text-invert-text"
           >
             <a
               href="https://github.com/nightrunner91/prepra"
               target="_blank"
               rel="noopener noreferrer"
-              class="inline-flex items-center gap-1.5 hover:text-accent-strong transition-colors"
+              class="inline-flex items-center gap-1.5 text-invert-text transition-colors hover:text-invert-accent"
             >
               <GithubLogo size={16} weight="bold" />
               GitHub
             </a>
-            <span class="text-border">/</span>
+            <span class="text-invert-text opacity-40">/</span>
             <a
               href="https://t.me/nightrunner91"
               target="_blank"
               rel="noopener noreferrer"
-              class="inline-flex items-center gap-1.5 hover:text-accent-strong transition-colors"
+              class="inline-flex items-center gap-1.5 text-invert-text transition-colors hover:text-invert-accent"
             >
               <TelegramLogo size={16} weight="bold" />
               Telegram
@@ -50,11 +50,11 @@ const { fluid = false } = Astro.props;
         </div>
       </div>
       <div
-        class="border-t-2 border-border pt-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2"
+        class="border-t-2 border-invert-text pt-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2"
       >
-        <p class="text-sm font-mono text-text-tertiary">&copy; 2026 Prepra</p>
-        <p class="text-sm font-mono text-text-tertiary">
-          Сделано для фронтенда и продукта
+        <p class="text-sm font-mono text-invert-text">&copy; 2026 Prepra</p>
+        <p class="text-sm font-mono text-invert-text">
+          Сделано с ❤ к фронтенду
         </p>
       </div>
     </div>

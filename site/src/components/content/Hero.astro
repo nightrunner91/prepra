@@ -1,33 +1,69 @@
 ---
-import { ArrowRight, CheckCircle, GitBranch } from "@phosphor-icons/react";
+import { ArrowRight } from "@phosphor-icons/react";
+import { plural } from "../../lib/plural";
 import { withBase } from "../../lib/urls";
+
+interface Props {
+  articleCount: number;
+  taskCount: number;
+  presetCount: number;
+}
+
+const { articleCount, taskCount, presetCount } = Astro.props;
+
+const formats = [
+  {
+    tone: "theory",
+    name: "Теория",
+    href: withBase("/theory"),
+    count: articleCount,
+    unit: plural(articleCount, "статья", "статьи", "статей"),
+    note: "разборы и вопросы для самопроверки",
+  },
+  {
+    tone: "practice",
+    name: "Практика",
+    href: withBase("/practice"),
+    count: taskCount,
+    unit: plural(taskCount, "задача", "задачи", "задач"),
+    note: "задачи с автотестами в браузере",
+  },
+  {
+    tone: "interview",
+    name: "Интервью",
+    href: withBase("/interview"),
+    count: presetCount,
+    unit: plural(presetCount, "интервью", "интервью", "интервью"),
+    note: "сет вопросов и карта слабых тем",
+  },
+];
 ---
 
-<section>
+<section class="flex min-h-[calc(100dvh-var(--header-offset))] flex-col">
   <div
-    class="w-full items-center gap-10 px-6 py-10 lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:gap-16 lg:px-12 lg:py-16"
+    class="relative flex flex-1 flex-col justify-center px-6 py-16 lg:px-12 lg:py-24"
   >
-    <div>
-      <p class="eyebrow text-accent-strong">
-        Для Middle / Senior разработчиков
-      </p>
+    <div class="relative z-10">
       <h1
-        class="mt-4 font-mono text-4xl font-extrabold uppercase leading-[1.02] tracking-tight text-text sm:text-5xl 2xl:text-6xl"
+        class="font-mono text-3xl font-extrabold uppercase leading-[1.08] tracking-tight text-text sm:text-4xl md:text-5xl lg:text-5xl xl:text-6xl 2xl:text-7xl"
       >
         <span class="block">От фронтенда</span>
-        <span class="block"
-          >к <span class="hero-mark -mx-2 inline-block px-2 text-accent-ink"
+        <span class="block">
+          к <span
+            class="hero-mark -mx-2 inline-block border-2 border-border px-2 text-accent-ink"
             >продуктовому</span
-          > инженеру</span
-        >
+          >
+          инженеру
+        </span>
       </h1>
+
       <p
-        class="mt-5 text-base font-medium leading-relaxed text-text-secondary sm:text-lg"
+        class="mt-6 text-base font-medium leading-relaxed text-text-secondary sm:text-lg lg:text-xl"
       >
-        Теория, практика и интервью для фронтендеров, которые растут до
-        продуктового инженера.
+        Образовательная платформа для самостоятельной подготовки разработчиков
       </p>
-      <div class="mt-10 flex flex-col gap-3 sm:flex-row sm:items-center">
+
+      <div class="mt-10">
         <a
           href={withBase("/javascript")}
           class="btn btn-lg btn-primary group border-[3px] px-6 py-3.5 text-base"
@@ -39,64 +75,43 @@ import { withBase } from "../../lib/urls";
             className="transition-transform group-hover:translate-x-1"
           />
         </a>
-        <a
-          href={withBase("/interview")}
-          class="btn btn-lg btn-secondary border-[3px] px-6 py-3.5 text-base"
-        >
-          Пройти интервью
-        </a>
-      </div>
-    </div>
-
-    <div class="hidden lg:block">
-      <div
-        id="hero-code-wrapper"
-        class="ml-auto w-full max-w-[560px] border-[3px] border-border bg-canvas shadow-[6px_6px_0px_var(--color-border)]"
-        aria-hidden="true"
-      >
-        <div
-          class="flex items-center justify-between border-b-[3px] border-border bg-surface px-4 py-2"
-        >
-          <span class="eyebrow text-text"> track.ts </span>
-          <span class="eyebrow text-text-tertiary"> typescript </span>
-        </div>
-        <div
-          id="glitch-lines"
-          class="h-[272px] overflow-hidden p-5 font-mono text-sm leading-7 xl:text-base"
-        >
-        </div>
-        <div
-          class="flex items-center justify-between gap-3 border-t-[3px] border-border bg-surface px-3 py-1.5 eyebrow text-text-secondary"
-        >
-          <div class="flex items-center gap-3">
-            <span class="flex items-center gap-1 text-text">
-              <GitBranch size={12} weight="bold" />
-              main*
-            </span>
-            <span class="flex items-center gap-1">
-              <CheckCircle
-                size={12}
-                weight="bold"
-                className="text-accent-strong"
-              />
-              0
-            </span>
-          </div>
-          <div class="flex items-center gap-3">
-            <span>Ln 8, Col 40</span>
-            <span class="hidden xl:inline">UTF-8</span>
-            <span class="text-text">TS</span>
-          </div>
-        </div>
       </div>
     </div>
   </div>
+
+  <nav aria-label="Форматы подготовки" class="border-t-[3px] border-border">
+    {
+      formats.map((format) => (
+        <a
+          href={format.href}
+          class={`format-row row-${format.tone} flex items-center gap-4 border-b-[3px] border-border px-6 py-8 lg:grid lg:grid-cols-[13rem_minmax(0,1fr)_auto] lg:items-center lg:gap-8 lg:px-12 lg:py-16`}
+        >
+          <span class="font-mono text-2xl font-extrabold uppercase leading-none tracking-tight sm:text-3xl lg:text-4xl">
+            {format.name}
+          </span>
+          <span class="row-note hidden text-sm font-medium leading-snug lg:block">
+            {format.note}
+          </span>
+          <span class="ml-auto flex shrink-0 items-center gap-4 lg:ml-0 lg:justify-self-end lg:gap-6">
+            <span class="whitespace-nowrap font-mono text-xs font-bold uppercase tracking-wider sm:text-sm">
+              {format.count} {format.unit}
+            </span>
+            <ArrowRight
+              size={22}
+              weight="bold"
+              aria-hidden="true"
+              className="row-arrow shrink-0 transition-transform"
+            />
+          </span>
+        </a>
+      ))
+    }
+  </nav>
 </section>
 
 <style>
-  /* Подложка под «продуктовому»: заливка на псевдоэлементе растёт слева направо.
-     scaleX вместо width анимируется на композиторе, без пересчёта layout
-     и без сдвига текста в строке. */
+  /* Подложка под «продуктовому» растёт слева направо. scaleX вместо width
+     анимируется на композиторе и не сдвигает текст в строке. */
   .hero-mark {
     position: relative;
     isolation: isolate;
@@ -116,228 +131,62 @@ import { withBase } from "../../lib/urls";
       transform: scaleX(1);
     }
   }
-  :global(.g-kw) {
-    color: var(--color-accent-strong);
-    font-weight: 700;
-  }
-  :global(.g-str) {
-    color: var(--color-syntax-string);
-  }
-  :global(.g-fn) {
+
+  .format-row {
+    --row-bg: var(--color-theory);
+    --row-bg-hover: var(--color-theory-hover);
+    --row-ink: var(--color-theory-ink);
     color: var(--color-text);
-    font-weight: 700;
+    transition:
+      background-color 150ms var(--ease-out),
+      color 150ms var(--ease-out);
   }
-  :global(.g-cmt) {
-    color: var(--color-text-tertiary);
-    font-style: italic;
+  .row-theory {
+    --row-bg: var(--color-theory);
+    --row-bg-hover: var(--color-theory-hover);
+    --row-ink: var(--color-theory-ink);
   }
-  :global(.g-ln) {
-    color: var(--color-text-tertiary);
-    user-select: none;
-    display: inline-block;
-    width: 2ch;
-    text-align: right;
-    margin-right: 3ch;
+  .row-practice {
+    --row-bg: var(--color-practice);
+    --row-bg-hover: var(--color-practice-hover);
+    --row-ink: var(--color-practice-ink);
   }
-  :global(.g-ch) {
-    opacity: 0;
-    animation: g-char-in 1ms linear forwards;
-    animation-delay: calc(
-      var(--g-delay, 300ms) + var(--i) * var(--g-step, 14ms)
-    );
+  .row-interview {
+    --row-bg: var(--color-interview);
+    --row-bg-hover: var(--color-interview-hover);
+    --row-ink: var(--color-interview-ink);
   }
-  @keyframes g-char-in {
-    to {
-      opacity: 1;
-    }
+  .format-row:hover,
+  .format-row:focus-visible {
+    background-color: var(--row-bg-hover);
+    color: var(--row-ink);
   }
-  :global(.g-cursor) {
-    display: inline-block;
-    background: var(--color-accent-strong);
-    width: 0.6ch;
-    height: 1.1em;
-    vertical-align: text-bottom;
-    margin-left: 1px;
-    opacity: 0;
-    /* Медленное мигание: 0.8 с видно, 0.8 с скрыто. */
-    animation:
-      g-cursor-on 1ms linear forwards,
-      g-cursor-blink 1.6s steps(1, end) infinite;
-    animation-delay:
-      calc(var(--g-delay, 300ms) + var(--g-duration, 2000ms)),
-      calc(var(--g-delay, 300ms) + var(--g-duration, 2000ms));
+  .row-note {
+    color: var(--color-text-secondary);
+    transition: color 150ms var(--ease-out);
   }
-  @keyframes g-cursor-on {
-    to {
-      opacity: 1;
-    }
+  .format-row:hover .row-note,
+  .format-row:focus-visible .row-note {
+    color: inherit;
   }
-  @keyframes g-cursor-blink {
-    0%,
-    49% {
-      opacity: 1;
-    }
-    50%,
-    100% {
-      opacity: 0;
-    }
+  .format-row:hover .row-arrow,
+  .format-row:focus-visible .row-arrow {
+    transform: translateX(6px);
   }
-  #hero-code-wrapper {
-    animation: g-terminal-in 300ms var(--ease-out) both;
-  }
-  @keyframes g-terminal-in {
-    from {
-      opacity: 0;
-      transform: translateY(8px);
-    }
-    to {
-      opacity: 1;
-      transform: none;
-    }
-  }
-  /* Повторный заход: код уже набран, но курсор продолжает мигать. */
-  :global(.is-static .g-ch) {
-    animation: none;
-    opacity: 1;
-  }
-  :global(.is-static .g-cursor) {
-    opacity: 1;
-    animation: g-cursor-blink 1.6s steps(1, end) infinite;
-    animation-delay: 0s;
-  }
-  #hero-code-wrapper.is-static {
-    animation: none;
-  }
+
   @media (prefers-reduced-motion: reduce) {
-    #hero-code-wrapper,
-    :global(.g-ch),
-    :global(.g-cursor) {
-      animation: none;
-      opacity: 1;
-    }
     .hero-mark::before {
       animation: none;
       transform: scaleX(1);
     }
+    .format-row,
+    .row-note,
+    .row-arrow {
+      transition: none;
+    }
+    .format-row:hover .row-arrow,
+    .format-row:focus-visible .row-arrow {
+      transform: none;
+    }
   }
 </style>
-
-<script>
-  type Token = { text: string; type: string };
-  const LINES: Token[][] = [
-    [
-      { text: "const", type: "kw" },
-      { text: " ", type: "" },
-      { text: "prepra", type: "fn" },
-      { text: " = await ", type: "" },
-      { text: "start", type: "fn" },
-      { text: "(", type: "" },
-      { text: "'product-engineer'", type: "str" },
-      { text: ");", type: "" },
-    ],
-    [],
-    [
-      { text: "await", type: "kw" },
-      { text: " prepra.", type: "" },
-      { text: "theory", type: "fn" },
-      { text: "();", type: "" },
-    ],
-    [
-      { text: "await", type: "kw" },
-      { text: " prepra.", type: "" },
-      { text: "practice", type: "fn" },
-      { text: "();", type: "" },
-    ],
-    [
-      { text: "await", type: "kw" },
-      { text: " prepra.", type: "" },
-      { text: "interview", type: "fn" },
-      { text: "();", type: "" },
-    ],
-    [
-      { text: "await", type: "kw" },
-      { text: " prepra.", type: "" },
-      { text: "product", type: "fn" },
-      { text: "();", type: "" },
-    ],
-    [],
-    [
-      { text: "console", type: "fn" },
-      { text: ".", type: "" },
-      { text: "log", type: "fn" },
-      { text: "(", type: "" },
-      { text: "'готов к роли Product Engineer!'", type: "str" },
-      { text: ");", type: "" },
-    ],
-  ];
-
-  const INTRO_KEY = "prepra:hero-intro";
-  const INTRO_DELAY = 300;
-  const TYPING_DURATION = 2000;
-
-  const root = document.getElementById("glitch-lines");
-  const codeWrapper = document.getElementById("hero-code-wrapper");
-
-  let introPlayed = false;
-  try {
-    introPlayed = sessionStorage.getItem(INTRO_KEY) === "1";
-  } catch {
-    introPlayed = false;
-  }
-
-  if (root) {
-    // Класс ставим до сборки строк, чтобы не было кадра с пустым блоком.
-    if (introPlayed) {
-      root.classList.add("is-static");
-      codeWrapper?.classList.add("is-static");
-    }
-
-    const allChars: HTMLSpanElement[] = [];
-
-    LINES.forEach((tokens, lineIndex) => {
-      const row = document.createElement("div");
-      row.className = "glitch-row";
-
-      const num = document.createElement("span");
-      num.className = "g-ln";
-      num.textContent = String(lineIndex + 1);
-      row.appendChild(num);
-
-      const content = document.createElement("span");
-      tokens.forEach((token) => {
-        [...token.text].forEach((ch) => {
-          const s = document.createElement("span");
-          s.textContent = ch;
-          s.className = token.type ? `g-ch g-${token.type}` : "g-ch";
-          s.style.setProperty("--i", String(allChars.length));
-          content.appendChild(s);
-          allChars.push(s);
-        });
-      });
-      row.appendChild(content);
-
-      if (lineIndex === LINES.length - 1) {
-        const cursorEl = document.createElement("span");
-        cursorEl.className = "g-cursor";
-        row.appendChild(cursorEl);
-      }
-
-      root.appendChild(row);
-    });
-
-    if (!introPlayed) {
-      root.style.setProperty("--g-delay", `${INTRO_DELAY}ms`);
-      root.style.setProperty("--g-duration", `${TYPING_DURATION}ms`);
-      root.style.setProperty(
-        "--g-step",
-        `${TYPING_DURATION / Math.max(allChars.length, 1)}ms`,
-      );
-
-      try {
-        sessionStorage.setItem(INTRO_KEY, "1");
-      } catch {
-        /* приватный режим: просто проиграем интро ещё раз */
-      }
-    }
-  }
-</script>
