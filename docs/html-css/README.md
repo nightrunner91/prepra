@@ -27,6 +27,6 @@
 
 ## Не будет лишним
 
-- **[Progressive Web App: офлайн, установка и push](./pwa.md)** — HTTPS, Web App Manifest, жизненный цикл Service Worker, стратегии кэширования, offline-страница, push с VAPID, Background Sync, установка на устройство, ограничения iOS и Android. Примеры на React и Next.js, но всё построено на браузерных API.
+- **[Progressive Web App: офлайн, установка и push](./pwa.md)** — HTTPS, Web App Manifest, жизненный цикл Service Worker, стратегии кэширования, offline-страница, push с VAPID, Background Sync, подключение через `vite-plugin-pwa`, Next.js, Nuxt, установка на устройство, ограничения iOS и Android. Основа — браузерные API, фреймворки разобраны отдельным разделом в конце.
 - Shadow DOM и `@scope` (внутри статьи про способы применения CSS) — достаточно уровня «что это и зачем».
 - `ElementInternals` (внутри статьи про формы) — нишевый сценарий для библиотек компонентов.

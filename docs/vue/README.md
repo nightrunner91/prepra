@@ -34,6 +34,7 @@
 
 - **[Options API vs Composition API](./options-vs-composition.md)** — история, различия, когда что использовать, миграция.
 - **[Экосистема VueUse](./vueuse.md)** — обзор готовых composables, когда использовать, а когда писать свой.
+- **[PWA во Vue](../html-css/pwa.md)** — `vite-plugin-pwa`, `useRegisterSW` из `virtual:pwa-register/vue`, офлайн и обновления; платформенная часть в разделе «Браузер и UI».
 
 ## Смежные разделы
 

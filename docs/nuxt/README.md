@@ -21,3 +21,4 @@
 ## Не будет лишним
 
 - **[Nuxt Layers](./nuxt-layers.md)** — переиспользование конфигурации, компонентов, composables и middleware между проектами.
+- **[PWA в Nuxt](../html-css/pwa.md)** — модуль `@vite-pwa/nuxt`, `$pwa`, манифест через `VitePwaManifest`, офлайн и обновления; платформенная часть в разделе «Браузер и UI».

@@ -33,3 +33,4 @@
 - **[defaultProps и propTypes](./defaultprops-proptypes.md)** — legacy-типизация и современная альтернатива.
 - **[Preact](./preact.md)** — лёгкий React-совместимый рантайм, миграция через `preact/compat`, Preact Signals, trade-offs.
 - **[React Native](./native-intro.md)** — компоненты, стилизация, навигация, состояние, нативные модули, Expo vs Bare, публикация.
+- **[PWA на React](../html-css/pwa.md)** — `vite-plugin-pwa`, `useRegisterSW`, офлайн-кэш и обновление воркера; платформенная часть (манифест, стратегии, push) в разделе «Браузер и UI».
