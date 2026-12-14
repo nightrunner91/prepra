@@ -25,6 +25,8 @@ const sectionDescriptions: Record<string, string> = {
   nuxt: "Файловая маршрутизация, SSR, data fetching, Nitro и модули",
   nodejs: "Рантайм, асинхронность, HTTP-API, сервисы",
   postgres: "SQL, моделирование данных, индексы, транзакции и PostgreSQL",
+  "product-engineering":
+    "Продуктовое мышление, метрики, эксперименты и дизайн-инженерия",
 };
 
 const sectionColors: Record<string, SectionMark> = {
@@ -44,6 +46,7 @@ const sectionColors: Record<string, SectionMark> = {
   nuxt: "neutral",
   nodejs: "teal",
   postgres: "orange",
+  "product-engineering": "rose",
 };
 
 export interface SectionStat {

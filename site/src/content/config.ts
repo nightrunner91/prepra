@@ -20,6 +20,7 @@ const articleSchema = z.object({
     'build-and-deployment',
     'security',
     'ai',
+    'product-engineering',
   ]),
   description: z.string().optional(),
   order: z.number(),
@@ -54,4 +55,5 @@ export const collections = {
   'build-and-deployment': articles('build-and-deployment'),
   security: articles('security'),
   ai: articles('ai'),
+  'product-engineering': articles('product-engineering'),
 };

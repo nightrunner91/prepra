@@ -5,6 +5,7 @@ import {
   Brain,
   Check,
   Code,
+  Compass,
   Cube,
   Database,
   Layout,
@@ -109,6 +110,11 @@ export const sections: Section[] = [
     id: "ai",
     label: "AI и LLM",
     icon: Brain,
+  },
+  {
+    id: "product-engineering",
+    label: "Продуктовая инженерия",
+    icon: Compass,
   },
 ];
 
