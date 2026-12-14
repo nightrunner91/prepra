@@ -358,7 +358,7 @@ export const codeTasks: Task[] = [
       "Сравнивай сумму краёв с `target` и двигай тот указатель, который может её изменить.",
     ],
     article: {
-      href: "/javascript/js-big-o/",
+      href: "/algorithms/big-o/",
       label: "Алгоритмическая сложность и Big O",
     },
     tags: ["two-pointers", "o-n", "sorted"],
@@ -404,7 +404,7 @@ export const codeTasks: Task[] = [
       "Сначала собери ненулевые, потом добавь нужное количество нулей.",
     ],
     article: {
-      href: "/javascript/js-big-o/",
+      href: "/algorithms/big-o/",
       label: "Алгоритмическая сложность и Big O",
     },
     tags: ["two-pointers", "array", "o-n"],

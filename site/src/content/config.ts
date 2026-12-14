@@ -5,6 +5,7 @@ const articleSchema = z.object({
   title: z.string(),
   section: z.enum([
     'javascript',
+    'algorithms',
     'typescript',
     'html-css',
     'react',
@@ -40,6 +41,7 @@ function articles(section: string) {
 
 export const collections = {
   javascript: articles('javascript'),
+  algorithms: articles('algorithms'),
   typescript: articles('typescript'),
   'html-css': articles('html-css'),
   react: articles('react'),

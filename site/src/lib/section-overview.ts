@@ -1,9 +1,11 @@
 import { getCollection } from "astro:content";
-import { sections } from "./sections";
 import type { SectionMark } from "./section-marks";
+import { sections } from "./sections";
 
 const sectionDescriptions: Record<string, string> = {
   javascript: "Основы JavaScript, ES6+, замыкания, прототипы, асинхронность",
+  algorithms:
+    "Структуры данных, паттерны задач и разбор сложности",
   typescript: "Типизация, дженерики, утилитарные типы, декораторы",
   "html-css":
     "Семантика, CSS-методологии, flexbox, grid, доступность",
@@ -31,6 +33,7 @@ const sectionDescriptions: Record<string, string> = {
 
 const sectionColors: Record<string, SectionMark> = {
   javascript: "yellow",
+  algorithms: "lime",
   typescript: "blue",
   "html-css": "red",
   react: "cyan",

@@ -1,7 +1,7 @@
 import type { Task } from "../types";
 
 const article = {
-  href: "/javascript/js-big-o/",
+  href: "/algorithms/big-o/",
   label: "Алгоритмическая сложность и Big O",
 };
 

@@ -8,6 +8,7 @@ import {
   Compass,
   Cube,
   Database,
+  Graph,
   Layout,
   Lightning,
   Package,
@@ -35,6 +36,12 @@ export const sections: Section[] = [
     id: "javascript",
     label: "JavaScript",
     icon: Code,
+  },
+  {
+    id: "algorithms",
+    label: "Алгоритмы",
+    shortLabel: "Алгоритмы",
+    icon: Graph,
   },
   {
     id: "typescript",

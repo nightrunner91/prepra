@@ -10,7 +10,7 @@ description: Rewrites the prose of a docs/ article so it reads like a story rath
 A dry article is a list of definitions where code appears without explanation
 and the reader cannot see why it matters. This protocol turns such an article
 into a story that leads from a problem to a solution. Style references:
-`js-functional.md`, `js-event-loop.md`, `js-memory.md`, `js-big-o.md`,
+`js-functional.md`, `js-event-loop.md`, `js-memory.md`, `js-collections-iterators.md`,
 `js-modules.md`, `js-this.md`.
 
 The skill changes **prose**: the intro, transitions between sections, code

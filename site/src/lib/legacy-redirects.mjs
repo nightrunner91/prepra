@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
  * генерируется meta-refresh заглушка с canonical.
  */
 const REDIRECTS = {
+  'javascript/js-big-o': 'algorithms/big-o',
   'nuxt/app-lifecycle': 'nuxt/nuxt-app-lifecycle',
   'nuxt/composables-and-auto-imports': 'nuxt/nuxt-composables-and-auto-imports',
   'nuxt/data-fetching': 'nuxt/nuxt-data-fetching',
