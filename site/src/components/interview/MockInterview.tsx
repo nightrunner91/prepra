@@ -482,12 +482,14 @@ export function MockInterview({
       )}
 
       {phase === "results" && lastResult && (
-        <ResultsView
-          entry={lastResult.entry}
-          questions={lastResult.questions}
-          onRetake={retake}
-          onBack={() => setPhase("start")}
-        />
+        <div className="mx-auto w-full max-w-[1600px]">
+          <ResultsView
+            entry={lastResult.entry}
+            questions={lastResult.questions}
+            onRetake={retake}
+            onBack={() => setPhase("start")}
+          />
+        </div>
       )}
 
       <ConfirmDialog

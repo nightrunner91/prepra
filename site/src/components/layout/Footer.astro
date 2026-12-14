@@ -2,10 +2,16 @@
 import { GithubLogo, TelegramLogo } from "@phosphor-icons/react";
 import { withBase } from "../../lib/urls";
 import Logo from "./Logo.astro";
+
+interface Props {
+  fluid?: boolean;
+}
+
+const { fluid = false } = Astro.props;
 ---
 
 <footer class="border-t-[3px] border-border bg-surface">
-  <div class="mx-auto w-full max-w-[1600px] px-6 py-20 lg:px-12">
+  <div class={`mx-auto w-full ${fluid ? "" : "max-w-[1600px]"} px-6 py-20 lg:px-12`}>
     <div class="flex flex-col gap-8">
       <div class="flex flex-col sm:flex-row items-start justify-between gap-6">
         <div>
@@ -13,7 +19,8 @@ import Logo from "./Logo.astro";
             <Logo class="h-9" />
           </a>
           <p class="mt-2 max-w-md text-sm text-text-tertiary font-medium">
-            Интерактивная платформа для подготовки к фронтенд-собеседованию.
+            Трек от фронтенда к продуктовому инженеру: теория, практика и
+            интервью.
           </p>
         </div>
         <div class="flex flex-col items-start sm:items-end gap-3">
@@ -47,7 +54,7 @@ import Logo from "./Logo.astro";
       >
         <p class="text-sm font-mono text-text-tertiary">&copy; 2026 Prepra</p>
         <p class="text-sm font-mono text-text-tertiary">
-          Сделано с ❤ к фронтенду
+          Сделано для фронтенда и продукта
         </p>
       </div>
     </div>

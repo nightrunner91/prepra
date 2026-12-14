@@ -405,6 +405,11 @@
     @apply mx-auto w-full max-w-[1600px] px-6 pb-12 pt-8 lg:px-12 lg:pb-16 lg:pt-12;
   }
 
+  /* Главная и три раздела-категории идут на всю ширину окна. */
+  .fluid .page-shell {
+    max-width: none;
+  }
+
   .page-head {
     @apply mb-10 border-b-[3px] border-border pb-6;
   }

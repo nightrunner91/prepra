@@ -1,6 +1,8 @@
 ---
 import { ArrowRight, ArrowUpRight } from "@phosphor-icons/react";
+import { plural } from "../../lib/plural";
 import { SECTION_MARK_CLASSES } from "../../lib/section-marks";
+import { SECTION_GROUPS } from "../../lib/sections";
 import type { SectionStat } from "../../lib/section-overview";
 import { withBase } from "../../lib/urls";
 
@@ -10,8 +12,10 @@ interface Props {
 
 const { sections } = Astro.props;
 
-const half = Math.ceil(sections.length / 2);
-const columns = [sections.slice(0, half), sections.slice(half)];
+const groups = SECTION_GROUPS.map((group) => ({
+  ...group,
+  items: sections.filter((section) => section.group === group.id),
+})).filter((group) => group.items.length > 0);
 ---
 
 <section id="sections" class="mt-16 scroll-mt-24 lg:mt-20">
@@ -25,9 +29,11 @@ const columns = [sections.slice(0, half), sections.slice(half)];
         Разделы подготовки
       </h2>
       <p
-        class="mt-3 text-base font-medium leading-relaxed text-text-secondary sm:text-lg"
+        class="mt-3 max-w-[65ch] text-base font-medium leading-relaxed text-text-secondary sm:text-lg"
       >
-        Начни с базы и добавляй темы под свою вакансию.
+        {sections.length}
+        {plural(sections.length, "раздел", "раздела", "разделов")}: начни с
+        JavaScript и добавляй темы под свою роль.
       </p>
     </div>
     <a
@@ -43,48 +49,60 @@ const columns = [sections.slice(0, half), sections.slice(half)];
     </a>
   </div>
 
-  <div class="grid lg:grid-cols-2 lg:gap-x-12">
+  <div class="mt-8 grid gap-8 md:grid-cols-2 lg:grid-cols-3 lg:gap-10">
     {
-      columns.map((column, columnIndex) => (
+      groups.map((group) => (
         <div>
-          {column.map((section, index) => {
-            const Icon = section.icon;
-            const globalIndex = (columnIndex === 0 ? index : half + index) + 1;
-            const number = String(globalIndex).padStart(2, "0");
+          <h3
+            class="flex items-center justify-between border-b-[3px] border-border pb-2 eyebrow text-text"
+          >
+            <span>{group.label}</span>
+            <span class="text-text-tertiary tabular-nums">
+              {group.items.length}
+            </span>
+          </h3>
+          <div>
+            {group.items.map((section) => {
+              const Icon = section.icon;
+              const articleLabel = `${section.label}: ${section.articleCount} ${plural(section.articleCount, "статья", "статьи", "статей")}`;
 
-            return (
-              <a
-                href={withBase(`/${section.id}`)}
-                class="section-row group flex items-center gap-3 border-b-2 border-border py-4 sm:gap-4"
-              >
-                {Icon && (
-                  <span
-                    class={`section-icon mark-hover flex h-14 w-14 shrink-0 items-center justify-center border-2 border-border ${SECTION_MARK_CLASSES[section.color]}`}
-                  >
-                    <Icon size={24} weight="bold" />
-                  </span>
-                )}
-                <span class="min-w-0 flex-1">
-                  <span class="flex items-baseline justify-between gap-3">
-                    <span class="font-mono text-sm font-extrabold uppercase tracking-tight text-text transition-colors group-hover:text-accent-strong sm:text-base">
-                      <span class="text-xs text-text-secondary">
-                        {number} /{" "}
+              return (
+                <a
+                  href={withBase(`/${section.id}`)}
+                  class="section-row group flex items-center gap-3 border-b-2 border-border px-1 py-2.5 transition-colors hover:bg-surface"
+                  aria-label={articleLabel}
+                >
+                  {Icon && (
+                    <span
+                      class={`section-icon mark-hover flex size-9 shrink-0 items-center justify-center border-2 border-border ${SECTION_MARK_CLASSES[section.color]}`}
+                    >
+                      <Icon size={18} weight="bold" />
+                    </span>
+                  )}
+                  <span class="min-w-0 flex-1">
+                    <span class="flex min-w-0 items-center gap-2">
+                      <span class="truncate font-mono text-sm font-extrabold uppercase tracking-tight text-text transition-colors group-hover:text-accent-strong">
+                        {section.label}
                       </span>
-                      {section.label}
+                      {section.id === "javascript" && (
+                        <span class="shrink-0 border border-border bg-accent px-1.5 py-0.5 font-mono text-xs font-bold uppercase leading-none text-accent-ink">
+                          старт
+                        </span>
+                      )}
                     </span>
                   </span>
-                  <span class="block truncate text-sm leading-relaxed text-text-secondary">
-                    {section.description}
+                  <span class="shrink-0 font-mono text-xs font-bold tabular-nums text-text-tertiary">
+                    {section.articleCount}
                   </span>
-                </span>
-                <ArrowUpRight
-                  size={20}
-                  weight="bold"
-                  className="hidden shrink-0 text-text-tertiary transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-accent-strong sm:block"
-                />
-              </a>
-            );
-          })}
+                  <ArrowUpRight
+                    size={16}
+                    weight="bold"
+                    className="hidden shrink-0 text-text-tertiary transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-accent-strong sm:block"
+                  />
+                </a>
+              );
+            })}
+          </div>
         </div>
       ))
     }

@@ -5,39 +5,43 @@ import { withBase } from "../../lib/urls";
 
 <section>
   <div
-    class="mx-auto grid max-w-[1600px] items-center gap-10 px-6 py-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:gap-16 lg:px-12 lg:py-16"
+    class="w-full items-center gap-10 px-6 py-10 lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:gap-16 lg:px-12 lg:py-16"
   >
     <div>
       <p class="eyebrow text-accent-strong">
         Для Middle / Senior разработчиков
       </p>
       <h1
-        class="mt-4 font-mono text-4xl font-extrabold uppercase leading-[1.02] tracking-tight text-text sm:text-5xl xl:text-6xl 2xl:text-7xl"
+        class="mt-4 font-mono text-4xl font-extrabold uppercase leading-[1.02] tracking-tight text-text sm:text-5xl 2xl:text-6xl"
       >
-        <span class="block">Подготовка</span>
+        <span class="block">От фронтенда</span>
         <span class="block"
           >к <span class="hero-mark -mx-2 inline-block px-2 text-accent-ink"
-            >фронтенд-</span
-          ></span
+            >продуктовому</span
+          > инженеру</span
         >
-        <span class="block">собеседованию</span>
       </h1>
       <p
         class="mt-5 text-base font-medium leading-relaxed text-text-secondary sm:text-lg"
       >
-        От основ JavaScript до системного дизайна
+        Теория, практика и интервью для фронтендеров, которые растут до
+        продуктового инженера.
       </p>
       <div class="mt-10 flex flex-col gap-3 sm:flex-row sm:items-center">
         <a
           href={withBase("/javascript")}
-          class="group inline-flex items-center justify-center gap-2 border-[3px] border-border bg-accent px-6 py-3.5 font-mono text-base font-bold uppercase tracking-wider text-accent-ink transition-all hover:text-accent-ink hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[4px_4px_0px_var(--color-border)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text active:translate-x-0 active:translate-y-0 active:shadow-none"
+          class="btn btn-lg btn-primary group border-[3px] px-6 py-3.5 text-base"
         >
           Начать с JavaScript
-          <ArrowRight size={16} weight="bold" className="" />
+          <ArrowRight
+            size={16}
+            weight="bold"
+            className="transition-transform group-hover:translate-x-1"
+          />
         </a>
         <a
           href={withBase("/interview")}
-          class="inline-flex items-center justify-center border-[3px] border-border bg-canvas px-6 py-3.5 font-mono text-base font-bold uppercase tracking-wider text-text transition-colors hover:bg-text hover:text-canvas focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text active:translate-x-0.5 active:translate-y-0.5"
+          class="btn btn-lg btn-secondary border-[3px] px-6 py-3.5 text-base"
         >
           Пройти интервью
         </a>
@@ -79,7 +83,7 @@ import { withBase } from "../../lib/urls";
             </span>
           </div>
           <div class="flex items-center gap-3">
-            <span>Ln 7, Col 38</span>
+            <span>Ln 8, Col 40</span>
             <span class="hidden xl:inline">UTF-8</span>
             <span class="text-text">TS</span>
           </div>
@@ -90,8 +94,8 @@ import { withBase } from "../../lib/urls";
 </section>
 
 <style>
-  /* Подложка под «фронтенд»: заливка на псевдоэлементе растёт слева направо.
-     scaleX вместо width — анимируется на композиторе, без пересчёта layout
+  /* Подложка под «продуктовому»: заливка на псевдоэлементе растёт слева направо.
+     scaleX вместо width анимируется на композиторе, без пересчёта layout
      и без сдвига текста в строке. */
   .hero-mark {
     position: relative;
@@ -228,7 +232,7 @@ import { withBase } from "../../lib/urls";
       { text: " = await ", type: "" },
       { text: "start", type: "fn" },
       { text: "(", type: "" },
-      { text: "'frontend'", type: "str" },
+      { text: "'product-engineer'", type: "str" },
       { text: ");", type: "" },
     ],
     [],
@@ -250,13 +254,19 @@ import { withBase } from "../../lib/urls";
       { text: "interview", type: "fn" },
       { text: "();", type: "" },
     ],
+    [
+      { text: "await", type: "kw" },
+      { text: " prepra.", type: "" },
+      { text: "product", type: "fn" },
+      { text: "();", type: "" },
+    ],
     [],
     [
       { text: "console", type: "fn" },
       { text: ".", type: "" },
       { text: "log", type: "fn" },
       { text: "(", type: "" },
-      { text: "'к собеседованию готов!'", type: "str" },
+      { text: "'готов к роли Product Engineer!'", type: "str" },
       { text: ");", type: "" },
     ],
   ];

@@ -15,6 +15,7 @@ interface Props {
   image?: string;
   jsonLd?: Record<string, unknown> | Record<string, unknown>[];
   noindex?: boolean;
+  fluid?: boolean;
 }
 
 const {
@@ -26,6 +27,7 @@ const {
   image = "/og-cover.jpg",
   jsonLd,
   noindex = false,
+  fluid = false,
 } = Astro.props;
 
 const site = Astro.site ?? new URL("https://prepra.up.railway.app");
@@ -42,7 +44,7 @@ const jsonLdBlocks = jsonLd
 ---
 
 <!doctype html>
-<html lang="ru" class={`theme-${theme}`}>
+<html lang="ru" class={`theme-${theme}${fluid ? " fluid" : ""}`}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -80,7 +82,7 @@ const jsonLdBlocks = jsonLd
     <meta property="og:image:height" content="630" />
     <meta
       property="og:image:alt"
-      content="Prepra — подготовка к собеседованию фронтенд-разработчика"
+      content="Prepra — от фронтенда к продуктовому инженеру: теория, практика и интервью"
     />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={fullTitle} />
@@ -121,7 +123,7 @@ const jsonLdBlocks = jsonLd
         <slot />
       </main>
 
-      {showFooter && <Footer />}
+      {showFooter && <Footer fluid={fluid} />}
     </div>
   </body>
 </html>

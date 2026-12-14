@@ -1,5 +1,6 @@
 import { getCollection } from "astro:content";
 import type { SectionMark } from "./section-marks";
+import type { SectionGroupId, Section } from "./sections";
 import { sections } from "./sections";
 
 const sectionDescriptions: Record<string, string> = {
@@ -55,7 +56,8 @@ const sectionColors: Record<string, SectionMark> = {
 export interface SectionStat {
   id: string;
   label: string;
-  icon?: (typeof sections)[number]["icon"];
+  group: SectionGroupId;
+  icon?: Section["icon"];
   description: string;
   color: SectionMark;
   articleCount: number;
