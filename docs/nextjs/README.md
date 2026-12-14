@@ -22,5 +22,5 @@
 
 - **[RSC Payload](./rsc-payload.md)** — механизм сериализации серверных компонентов.
 - **[Edge Runtime](./edge-runtime.md)** — edge-функции, ограничения, деплой.
-- **[PWA в Next.js](./pwa.md)** — манифест, Service Workers, офлайн, push.
+- **[PWA](../html-css/pwa.md)** — манифест, Service Worker, офлайн и push; платформенная часть в разделе «Браузер и UI», интеграция с Next.js — в той же статье.
 - **[Next.js как монолит](./monolith-direct-db.md)** — прямое обращение к базе данных без отдельного API.
