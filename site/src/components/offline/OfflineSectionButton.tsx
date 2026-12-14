@@ -1,4 +1,10 @@
-import { DownloadSimple, X } from "@phosphor-icons/react";
+import {
+  ArrowsClockwise,
+  CircleNotch,
+  CloudArrowDown,
+  CloudCheck,
+  X,
+} from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { readCachedAuthUser } from "../../lib/auth-cache";
 import { withBase } from "../../lib/urls";
@@ -6,7 +12,6 @@ import { activateOfflineAccess } from "../../lib/offline/access";
 import {
   downloadSection,
   isOfflineSupported,
-  type DownloadProgress,
   type OfflineDownloadError,
 } from "../../lib/offline/download";
 import {
@@ -23,7 +28,6 @@ import {
   type SavedSection,
 } from "../../lib/offline/meta";
 import { verifyOfflineSession } from "../../lib/offline/session";
-import { ProgressBar } from "../ui/ProgressBar";
 
 interface OfflineSectionButtonProps {
   sectionId: string;
@@ -46,14 +50,17 @@ export function OfflineSectionButton({
   sectionLabel,
 }: OfflineSectionButtonProps) {
   const [status, setStatus] = useState<ButtonStatus>("loading");
+  const [open, setOpen] = useState(false);
   const [manifest, setManifest] = useState<OfflineManifest | null>(null);
   const [saved, setSaved] = useState<SavedSection | null>(null);
   const [diff, setDiff] = useState<SectionDiff | null>(null);
-  const [progress, setProgress] = useState<DownloadProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [nextPath, setNextPath] = useState("/");
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
+  const panelId = `offline-panel-${sectionId}`;
 
   useEffect(() => {
     let cancelled = false;
@@ -147,6 +154,30 @@ export function OfflineSectionButton({
     };
   }, [sectionId]);
 
+  // Поповер ведёт себя как меню: закрывается по клику мимо и по Escape.
+  useEffect(() => {
+    if (!open) return;
+
+    const onPointerDown = (event: MouseEvent) => {
+      if (rootRef.current?.contains(event.target as Node)) return;
+      setOpen(false);
+    };
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      triggerRef.current?.focus();
+    };
+
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
   const startDownload = async () => {
     if (!manifest || !userId) return;
 
@@ -170,7 +201,6 @@ export function OfflineSectionButton({
 
     const controller = new AbortController();
     controllerRef.current = controller;
-    setProgress({ loaded: 0, total: 0, bytesLoaded: 0, bytesTotal: 0 });
     setStatus("downloading");
 
     try {
@@ -179,7 +209,6 @@ export function OfflineSectionButton({
         sectionId,
         manifest,
         signal: controller.signal,
-        onProgress: setProgress,
       });
 
       setSaved(result.section);
@@ -200,7 +229,6 @@ export function OfflineSectionButton({
       }
     } finally {
       controllerRef.current = null;
-      setProgress(null);
     }
   };
 
@@ -208,133 +236,200 @@ export function OfflineSectionButton({
     controllerRef.current?.abort();
   };
 
-  if (status === "loading") {
-    return (
-      <p className="mt-5 text-xs text-text-tertiary">
-        Проверяем офлайн-доступ…
-      </p>
-    );
-  }
-
-  if (status === "unsupported") {
-    return (
-      <p className="mt-5 text-xs text-text-tertiary">
-        Браузер не поддерживает офлайн-режим.
-      </p>
-    );
-  }
-
-  if (status === "dev") {
-    return (
-      <p className="mt-5 text-xs text-text-tertiary">
-        Офлайн проверяется на localhost после{" "}
-        <code>npm run build &amp;&amp; astro preview</code>.
-      </p>
-    );
-  }
-
-  if (status === "guest") {
-    return (
-      <div className="mt-5 flex flex-wrap items-center gap-3">
-        <a
-          className="btn btn-secondary btn-sm"
-          href={`${withBase("/register")}?next=${encodeURIComponent(nextPath)}`}
-        >
-          Войдите, чтобы скачать раздел для офлайна
-        </a>
-        <span className="text-xs text-text-tertiary">
-          {sectionLabel} будет доступен без сети на этом устройстве.
-        </span>
-      </div>
-    );
-  }
-
-  if (status === "downloading") {
-    const loaded = progress?.loaded ?? 0;
-    const total = progress?.total ?? 0;
-    const bytes = progress?.bytesTotal ?? 0;
-
-    return (
-      <div className="mt-5 flex flex-wrap items-center gap-3">
-        <div className="min-w-56 flex-1">
-          <ProgressBar value={loaded} max={Math.max(total, 1)} />
-          <p
-            className="mt-2 text-xs text-text-secondary"
-            aria-live="polite"
-          >
-            {total > 0
-              ? `Сохраняем ${loaded} из ${total} файлов · ${formatBytes(bytes)}`
-              : "Готовим загрузку…"}
-          </p>
-        </div>
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm"
-          onClick={cancelDownload}
-        >
-          <X size={14} weight="bold" />
-          Отменить
-        </button>
-      </div>
-    );
-  }
-
-  if (status === "error") {
-    return (
-      <div className="mt-5 flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm"
-          onClick={startDownload}
-        >
-          <DownloadSimple size={16} weight="bold" />
-          Повторить
-        </button>
-        <p className="auth-error" role="alert">
-          {error}
-        </p>
-      </div>
-    );
-  }
-
-  if (status === "saved" && saved) {
-    return (
-      <div className="mt-5 flex flex-wrap items-center gap-3">
-        <span className="chip">Сохранено · {formatBytes(saved.bytes)}</span>
-        <span className="text-xs text-text-tertiary">
-          {saved.articleCount} статей на этом устройстве
-        </span>
-      </div>
-    );
+  if (status === "unsupported" || status === "dev") {
+    return null;
   }
 
   const section = manifest
     ? findManifestSection(manifest, sectionId)
     : null;
   const isUpdate = status === "update" && diff !== null;
-  const diffText = diff ? describeDiff(diff) : "";
+  const isLoading = status === "loading";
+  const isSavedCopy = status === "saved" || isUpdate;
+
+  const TriggerIcon =
+    status === "downloading"
+      ? CircleNotch
+      : isUpdate
+        ? ArrowsClockwise
+        : isSavedCopy
+          ? CloudCheck
+          : CloudArrowDown;
 
   return (
-    <div className="mt-5 flex flex-wrap items-center gap-3">
+    <div ref={rootRef} className="relative shrink-0">
       <button
+        ref={triggerRef}
         type="button"
-        className="btn btn-primary btn-sm"
-        onClick={startDownload}
-        disabled={!manifest}
+        className={`icon-btn relative ${open ? "icon-btn-solid" : ""}`}
+        aria-label={triggerLabel(status, isUpdate)}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={panelId}
+        disabled={isLoading}
+        onClick={() => setOpen(!open)}
       >
-        <DownloadSimple size={16} weight="bold" />
-        {isUpdate ? "Обновить раздел" : "Скачать для офлайна"}
+        <TriggerIcon
+          size={18}
+          weight="bold"
+          aria-hidden="true"
+          className={
+            status === "downloading" ? "animate-spin motion-reduce:animate-none" : ""
+          }
+        />
+        {isUpdate && (
+          <span className="filter-count" aria-hidden="true">
+            !
+          </span>
+        )}
       </button>
-      {section && (
-        <span className="text-xs text-text-tertiary">
-          {isUpdate
-            ? diffText ||
-              (diff?.coreChanged
-                ? "обновились общие страницы"
-                : "обновились общие файлы")
-            : `≈ ${formatBytes(section.bytes)} · ${section.articleCount} статей`}
-        </span>
+
+      {open && (
+        <div
+          id={panelId}
+          role="dialog"
+          aria-label="Офлайн-доступ"
+          className="dropdown-menu absolute right-0 top-full z-50 mt-2 w-72 max-w-[calc(100vw-2rem)] border-2 border-border bg-surface p-4 text-left"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <p className="eyebrow text-text-secondary">Офлайн-доступ</p>
+            <button
+              type="button"
+              className="-mr-2 -mt-2 inline-flex size-8 items-center justify-center text-text-tertiary transition-colors hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-strong"
+              aria-label="Закрыть"
+              onClick={() => setOpen(false)}
+            >
+              <X size={14} weight="bold" />
+            </button>
+          </div>
+
+          {status === "guest" && (
+            <>
+              <p className="mt-2 text-sm leading-relaxed text-text-secondary">
+                Войдите в аккаунт — раздел «{sectionLabel}» сохранится на этом
+                устройстве и откроется без сети.
+              </p>
+              <a
+                className="btn btn-primary btn-sm mt-4 w-full"
+                href={`${withBase("/register")}?next=${encodeURIComponent(nextPath)}`}
+              >
+                Войти
+              </a>
+            </>
+          )}
+
+          {status === "downloading" && (
+            <>
+              <p
+                className="mt-3 flex items-center gap-2 text-sm text-text-secondary"
+                aria-live="polite"
+              >
+                <CircleNotch
+                  size={16}
+                  weight="bold"
+                  aria-hidden="true"
+                  className="animate-spin motion-reduce:animate-none"
+                />
+                Сохраняем раздел…
+              </p>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm mt-3 w-full"
+                onClick={cancelDownload}
+              >
+                Отменить
+              </button>
+            </>
+          )}
+
+          {status === "error" && (
+            <>
+              <p className="auth-error mt-3" role="alert">
+                {error}
+              </p>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm mt-3 w-full"
+                onClick={startDownload}
+                disabled={!manifest}
+              >
+                <CloudArrowDown size={16} weight="bold" />
+                Повторить
+              </button>
+            </>
+          )}
+
+          {status === "idle" && (
+            <>
+              <p className="mt-2 text-sm leading-relaxed text-text-secondary">
+                Раздел «{sectionLabel}» вместе со всеми статьями сохранится на
+                этом устройстве и откроется без сети.
+              </p>
+              {section && (
+                <p className="mt-2 font-mono text-xs font-bold uppercase tracking-wider text-text-tertiary">
+                  ≈ {formatBytes(section.bytes)}
+                </p>
+              )}
+              <button
+                type="button"
+                className="btn btn-primary btn-sm mt-4 w-full"
+                onClick={startDownload}
+                disabled={!manifest}
+              >
+                <CloudArrowDown size={16} weight="bold" />
+                Скачать для офлайна
+              </button>
+            </>
+          )}
+
+          {isUpdate && (
+            <>
+              <p className="mt-2 text-sm leading-relaxed text-text-secondary">
+                {diff && describeDiff(diff)
+                  ? `Есть обновления: ${describeDiff(diff)}.`
+                  : diff?.coreChanged
+                    ? "Обновились общие страницы теории."
+                    : "Обновились общие файлы интерфейса."}
+              </p>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm mt-4 w-full"
+                onClick={startDownload}
+                disabled={!manifest}
+              >
+                <ArrowsClockwise size={16} weight="bold" />
+                Обновить раздел
+              </button>
+            </>
+          )}
+
+          {status === "saved" && (
+            <>
+              <p className="mt-2 flex items-start gap-2 text-sm leading-relaxed text-text-secondary">
+                <CloudCheck
+                  size={18}
+                  weight="bold"
+                  aria-hidden="true"
+                  className="mt-0.5 shrink-0 text-positive-text"
+                />
+                Копия сохранена на этом устройстве. Раздел откроется без сети.
+              </p>
+              {saved && (
+                <span className="chip mt-3">
+                  Сохранено · {formatBytes(saved.bytes)}
+                </span>
+              )}
+            </>
+          )}
+        </div>
       )}
     </div>
   );
+}
+
+function triggerLabel(status: ButtonStatus, isUpdate: boolean): string {
+  if (status === "downloading") return "Сохраняем раздел для офлайна";
+  if (isUpdate) return "Есть обновление офлайн-копии";
+  if (status === "saved") return "Раздел сохранён для офлайна";
+  return "Офлайн-доступ";
 }

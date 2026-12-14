@@ -3,7 +3,7 @@
   font-style: normal;
   font-weight: 100 800;
   font-display: swap;
-  src: url('../assets/fonts/JetBrainsMono.woff2') format('woff2');
+  src: url('/fonts/JetBrainsMono.woff2') format('woff2');
 }
 
 @tailwind base;
@@ -111,6 +111,12 @@
   --color-pale-yellow-bg-hover: #FDE68A;
   --color-pale-yellow-text-hover: #713F12;
 
+  /* Офлайн-полоса. Это служебное состояние страницы, а не бейдж,
+     поэтому пара цветов живёт отдельно от палитры разделов: поле
+     яркое, текст на нём всегда чёрный. */
+  --color-offline-bg: #FFD34D;
+  --color-offline-text: #000000;
+
   /* Дополнительные маркеры разделов: у каждого свой характер,
      поэтому палитра шире, чем семантика success/danger. */
   --color-pale-cyan-bg: #CFFAFE;
@@ -180,6 +186,11 @@
   --color-pale-yellow-text: #FACC15;
   --color-pale-yellow-bg-hover: #2D2608;
   --color-pale-yellow-text-hover: #FDE047;
+
+  /* Полоса остаётся жёлтой в обеих темах: на чёрной канве она
+     заметнее всего, а приглушать её нельзя. */
+  --color-offline-bg: #FFD34D;
+  --color-offline-text: #000000;
 
   --color-pale-cyan-bg: #062A30;
   --color-pale-cyan-text: #67E8F9;
@@ -288,6 +299,10 @@
     color: var(--color-text);
     overflow-x: hidden;
     overflow-x: clip;
+    /* Офлайн-полоса закреплена у нижней кромки и вынута из потока.
+       Её высоту клиент пишет в переменную, иначе конец документа
+       уезжает под полосу. */
+    padding-bottom: var(--offline-banner-h, 0px);
   }
 
   ::selection {

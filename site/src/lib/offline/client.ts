@@ -2,15 +2,13 @@ import { withBase } from "../urls";
 import {
   activateOfflineAccess,
   clearOfflineData,
-  getActiveUserId,
-  revokeOfflineAccess,
+  revokeOfflineAccess
 } from "./access";
 import {
   AUTH_STATE_EVENT,
   SIGNOUT_EVENT,
   subscribeOfflineChange,
 } from "./events";
-import { getOfflineMeta, listOfflineMetas } from "./meta";
 import { verifyOfflineSession } from "./session";
 
 interface AuthStateDetail {
@@ -114,54 +112,30 @@ async function renderBanner(): Promise<void> {
   const banner = document.querySelector<HTMLElement>("[data-offline-banner]");
   if (!banner) return;
 
+  const text = banner.querySelector<HTMLElement>("[data-offline-banner-text]");
+  if (!text) return;
+
   if (navigator.onLine) {
-    banner.hidden = true;
+    setBannerVisible(banner, false);
     return;
   }
 
-  const text = banner.querySelector<HTMLElement>("[data-offline-banner-text]");
-  const links = banner.querySelector<HTMLElement>("[data-offline-banner-links]");
-  if (!text || !links) return;
-
   try {
-    const activeUserId = await getActiveUserId();
-
-    if (activeUserId) {
-      const meta = await getOfflineMeta(activeUserId);
-      const sections = meta
-        ? Object.values(meta.sections).filter((section) => section.label)
-        : [];
-
-      if (sections.length === 0) {
-        text.textContent = "Вы офлайн. Сохранённых разделов нет.";
-        links.replaceChildren();
-      } else {
-        text.textContent = "Вы офлайн. Доступны сохранённые разделы:";
-        links.replaceChildren(
-          ...sections.map((section) => {
-            const link = document.createElement("a");
-            link.href = section.href;
-            link.className =
-              "font-mono text-xs font-bold uppercase tracking-wider underline decoration-2 underline-offset-4";
-            link.textContent = section.label;
-            return link;
-          }),
-        );
-      }
-    } else {
-      const metas = await listOfflineMetas();
-      const hasCopies = metas.some(
-        (meta) => Object.keys(meta.sections ?? {}).length > 0,
-      );
-
-      text.textContent = hasCopies
-        ? "Вы офлайн. Войдите в аккаунт, чтобы открыть сохранённые разделы."
-        : "Вы офлайн. Сохранённых разделов нет.";
-      links.replaceChildren();
-    }
-
-    banner.hidden = false;
+    text.textContent = "Офлайн-режим";
+    setBannerVisible(banner, true);
   } catch {
-    banner.hidden = true;
+    setBannerVisible(banner, false);
   }
+}
+
+/**
+ * Полоса закреплена снизу и вынута из потока: её высоту отдаём
+ * странице переменной, чтобы конец документа не уезжал под неё.
+ */
+function setBannerVisible(banner: HTMLElement, visible: boolean): void {
+  banner.hidden = !visible;
+  document.documentElement.style.setProperty(
+    "--offline-banner-h",
+    visible ? `${banner.offsetHeight}px` : "0px",
+  );
 }

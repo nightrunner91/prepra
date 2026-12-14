@@ -13,9 +13,18 @@ const PAGES_CACHE_PREFIX = "prepra-offline-pages-v1-";
 const NETWORK_TIMEOUT = 3500;
 
 const BASE_PATH = new URL(self.registration.scope).pathname;
+const FONT_URL = `${BASE_PATH}fonts/JetBrainsMono.woff2`;
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(self.skipWaiting());
+  event.waitUntil(
+    Promise.all([
+      self.skipWaiting(),
+      caches
+        .open(ASSETS_CACHE)
+        .then((cache) => cache.add(new Request(FONT_URL, { cache: "reload" })))
+        .catch(() => {}),
+    ]),
+  );
 });
 
 self.addEventListener("activate", (event) => {
@@ -185,9 +194,10 @@ function offlineStub(meta, hasAccess) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Нет соединения | Prepra</title>
 <style>
+  @font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 100 800; font-display: swap; src: url("${FONT_URL}") format("woff2"); }
   :root { color-scheme: light dark; }
   * { box-sizing: border-box; }
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; background: #f2f2ec; color: #000; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; background: #f2f2ec; color: #000; font-family: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
   .card { width: 100%; max-width: 520px; border: 3px solid #000; background: #fff; padding: 32px; }
   .eyebrow { margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #666; }
   h1 { margin: 0; font-size: 24px; line-height: 1.15; text-transform: uppercase; }

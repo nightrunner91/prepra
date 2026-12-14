@@ -56,6 +56,10 @@ export default {
           'bg-hover': 'var(--color-pale-yellow-bg-hover)',
           'text-hover': 'var(--color-pale-yellow-text-hover)',
         },
+        offline: {
+          bg: 'var(--color-offline-bg)',
+          text: 'var(--color-offline-text)',
+        },
       },
       fontFamily: {
         sans: ['var(--font-sans)'],
