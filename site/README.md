@@ -26,8 +26,9 @@ For full project documentation, setup instructions, and contribution guidelines,
   профиле (`/account`).
 
 Кэш наполняется только явной загрузкой: service worker ничего не кэширует сам.
-Dev-сервер офлайн не поддерживает — проверять через
-`npm run build && npm run preview`.
+`npm run dev` офлайн не поддерживает: dev-сервер отдаёт модули Vite с HMR и
+query-хэшами, их нельзя стабильно скачать в Cache Storage. Локальная проверка —
+`npm run preview:offline` (сборка и `astro preview` на localhost).
 
 ## Skills
 

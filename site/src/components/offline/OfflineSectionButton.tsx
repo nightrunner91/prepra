@@ -227,7 +227,8 @@ export function OfflineSectionButton({
   if (status === "dev") {
     return (
       <p className="mt-5 text-xs text-text-tertiary">
-        Офлайн-скачивание доступно в production-сборке.
+        Офлайн проверяется на localhost после{" "}
+        <code>npm run build &amp;&amp; astro preview</code>.
       </p>
     );
   }
