@@ -383,6 +383,8 @@
 
   code,
   kbd,
+  samp,
+  pre,
   pre code {
     font-family: var(--font-code);
   }
@@ -1066,6 +1068,15 @@
   --tw-prose-hr: var(--color-border);
   --tw-prose-counters: var(--color-text-secondary);
   --tw-prose-bullets: var(--color-text-tertiary);
+}
+
+/* Typography-плагин сбрасывает шрифт у pre code и kbd на inherit,
+   из-за чего код наследовал слэб из --font-mono. Возвращаем моноширинный. */
+.prose pre,
+.prose pre code,
+.prose code,
+.prose kbd {
+  font-family: var(--font-code);
 }
 
 .prose pre {
