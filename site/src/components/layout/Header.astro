@@ -1,12 +1,11 @@
 ---
 import { List, MagnifyingGlass } from "@phosphor-icons/react";
 import { withBase } from "../../lib/urls";
-import HeaderNav from "./HeaderNav.astro";
+import AuthMenu from "../account/AuthMenu.astro";
 import Logo from "./Logo.astro";
 import SearchInput from "./SearchInput.astro";
 import { SearchModal } from "./SearchModal.tsx";
 import { ThemeToggle } from "./ThemeToggle.tsx";
-import AuthMenu from "../account/AuthMenu.astro";
 ---
 
 <header
@@ -14,13 +13,11 @@ import AuthMenu from "../account/AuthMenu.astro";
   class="sticky top-0 z-50 border-b-[3px] border-border bg-canvas"
 >
   <div
-    class="mx-auto flex h-[var(--header-h)] items-center justify-between gap-4 px-6 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:px-12"
+    class="mx-auto flex h-[var(--header-h)] items-center justify-between gap-4 px-6"
   >
-    <a href={withBase("/")} class="logo-link justify-self-start">
+    <a href={withBase("/")} class="logo-link">
       <Logo class="h-9" />
     </a>
-
-    <HeaderNav />
 
     <div class="flex items-center justify-end gap-2">
       <SearchInput />
@@ -38,11 +35,7 @@ import AuthMenu from "../account/AuthMenu.astro";
         <MagnifyingGlass size={18} weight="bold" />
       </button>
 
-      <button
-        id="mobile-menu-btn"
-        class="icon-btn lg:hidden"
-        aria-label="Menu"
-      >
+      <button id="mobile-menu-btn" class="icon-btn lg:hidden" aria-label="Menu">
         <List size={18} weight="bold" />
       </button>
     </div>
