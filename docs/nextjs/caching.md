@@ -1,637 +1,143 @@
 ﻿---
 title: "Кэширование в Next.js: уровни и ревалидация"
 section: nextjs
-description: "Четыре уровня кэша Next.js: Request Memoization, Data Cache, Full Route Cache и Router Cache. Управление через cache, revalidate, tags и router.refresh."
+description: "Четыре уровня кэша Next.js, их время жизни, ревалидация по времени и событию, prefetch в Router Cache и типичные ошибки."
 order: 7
 tags: ["caching", "nextjs", "data-cache", "request-memoization", "full-route-cache", "router-cache"]
 questions:
-  - "Какие четыре уровня кэша есть в Next.js и где каждый из них находится?"
-  - "Чем Data Cache отличается от Request Memoization?"
-  - "Как работает time-based revalidation и в чём смысл stale-while-revalidate?"
-  - "Когда использовать revalidatePath, а когда revalidateTag?"
-  - "Почему после мутации данных может понадобиться router.refresh() на клиенте?"
-  - "Как отключить Full Route Cache для конкретной страницы?"
-  - "Почему персонализированные данные пользователя нельзя кэшировать на сервере?"
-  - "Что происходит с Router Cache при изменении searchParams?"
-  - "Какой уровень кэша срабатывает первым при навигации пользователя?"
+  - "В каком порядке срабатывают четыре уровня кэша при навигации?"
+  - "Зачем нужна Request Memoization, если уже есть Data Cache?"
+  - "Что увидит пользователь в момент истечения next.revalidate?"
+  - "Почему после обновления данных в CMS у части пользователей страница остаётся старой?"
+  - "Когда достаточно revalidateTag, а когда нужен revalidatePath?"
+  - "Как в Next.js 15 изменилось поведение fetch и Router Cache по умолчанию?"
 answers:
-  - "Request Memoization (память Node.js-процесса, один render, дедупликация одинаковых fetch), Data Cache (диск сервера .next/cache/fetch-cache, fetch-ответы, persistent), Full Route Cache (диск .next/server/app, HTML + RSC Payload), Router Cache (память браузера, RSC Payload, сессия до F5 или router.refresh())."
-  - "Request Memoization дедуплицирует одинаковые fetch в рамках одного рендера и живёт только в памяти до конца рендера; Data Cache персистентно хранит fetch-ответы на диске и переживает запросы, управляясь через cache, next.revalidate и next.tags."
-  - "Через next: { revalidate: N } или export const revalidate: когда TTL истёк, пользователь мгновенно получает старые данные из кэша, а в фоне выполняется новый fetch и кэш обновляется. Смысл stale-while-revalidate — пользователь никогда не ждёт запрос к API, но может видеть слегка устаревшие данные."
-  - "revalidatePath — когда данные живут на конкретной странице и известен URL ('/products/123'); revalidateTag — когда одни данные (например, товары) используются на 3+ страницах или приходит webhook из CMS: инвалидирует все fetch с тегом независимо от страницы."
-  - "revalidatePath/revalidateTag очищают серверные кэши (Data Cache, Full Route Cache), но не Router Cache в браузере. Без router.refresh() пользователь продолжит видеть старые данные из клиентского кэша после мутации."
-  - "export const dynamic = 'force-dynamic' или fetch с cache: 'no-store'. Full Route Cache также не используется при наличии cookies(), headers() или searchParams — страница рендерится при каждом запросе."
-  - "Full Route Cache и Data Cache общие для всех пользователей: закэшированный ответ для одного пользователя вернётся другому. Персонализированные данные делают страницу динамической (no-store, force-dynamic) и не кэшируются на сервере."
-  - "Router Cache кэширует по маршруту, а не по searchParams: переход /products?category=electronics → /products?category=clothing находит тот же маршрут в кэше, но раз searchParams изменились, сервер всё равно вызывается и кэш обновляется."
-  - "Router Cache на клиенте: если RSC Payload найден — навигация мгновенная, без запроса к серверу. При промахе запрос идёт на сервер, где проверяется Full Route Cache, а внутри рендера — Request Memoization, затем Data Cache."
+  - "Сначала браузер проверяет Router Cache с RSC payload, затем сервер смотрит Full Route Cache с готовым HTML маршрута. При промахе выполняется рендер, внутри которого Request Memoization убирает дубли запросов, а Data Cache отдаёт сохранённые ответы fetch; результат рендера снова кладут в оба серверных кэша."
+  - "Memoization дедуплицирует одинаковые fetch внутри одного рендера и ничего не хранит между запросами, Data Cache хранит ответы на диске и переживает запросы и деплой. Первая экономит сетевые вызовы внутри страницы, второй убирает обращения к API между пользователями."
+  - "Next.js отдаёт старый ответ из Data Cache и запускает фоновую ревалидацию, поэтому первый запрос после истечения TTL данные не обновляет. Новые данные получит следующий запрос, а если фоновый запрос упадёт, в кэше останется прежний ответ."
+  - "Инвалидация в Route Handler по webhook очищает серверные кэши, но не Router Cache в открытых вкладках. Пользователь увидит свежие данные после перезагрузки страницы, пока же браузер отдаёт сохранённый RSC payload."
+  - "revalidateTag выбирают, когда одни данные используются на нескольких маршрутах или приходят webhook-событием от CMS. revalidatePath подходит, когда устарел один известный маршрут с единственным источником данных."
+  - "В Next.js 15 fetch без опций не кэшируется и выполняется при каждом рендере, а страницы больше не кэшируются в Router Cache по умолчанию. Сохраняются кэш общих layout, скелетоны loading.tsx и история назад/вперёд; сроки настраивает staleTimes."
 ---
 
 # Кэширование в Next.js: уровни и ревалидация
 
-Next.js расширяет нативный `fetch` API, добавляя многоуровневую систему кэширования. Понимание этой системы — ключ к производительности приложений. Этот документ разбирает каждый уровень кэша, их взаимодействие и стратегии управления.
-
-> Этот документ — детальное руководство по кэшированию. Базовые концепты Data Fetching описаны в [Глубокое погружение в Data Fetching](./data-fetching.md).
+После деплоя пользователь открывает каталог и видит цену недельной давности, хотя на сервере данные уже обновились. Ответ мог прийти из памяти рендера, с диска с ответами API, из готового HTML или из памяти браузера. Часть уровней включается без явной настройки, поэтому без понимания их сроков жизни свежесть данных выглядит непредсказуемой.
 
 ## Содержание
 
-1. [4 уровня кэша в Next.js](#4-уровня-кэша-в-nextjs)
-2. [Data Cache](#data-cache)
-3. [Request Memoization](#request-memoization)
+1. [Четыре уровня кэша](#четыре-уровня-кэша)
+2. [Request Memoization](#request-memoization)
+3. [Data Cache](#data-cache)
 4. [Full Route Cache](#full-route-cache)
 5. [Router Cache](#router-cache)
-6. [Взаимодействие всех уровней кэша](#взаимодействие-всех-уровней-кэша)
-7. [Полный цикл кэширования: таймлайн](#полный-цикл-кэширования-таймлайн)
-8. [Ре-валидация кэша](#ре-валидация-кэша)
-9. [Кэширование vs Хранение](#кэширование-vs-хранение)
-10. [Глобальная настройка кэширования](#глобальная-настройка-кэширования)
-11. [Сравнение с Nuxt.js](#сравнение-с-nuxtjs)
-12. [Best Practices](#best-practices)
-13. [Антипаттерны](#антипаттерны)
-14. [Ключевые тезисы для интервью](#ключевые-тезисы-для-интервью)
-15. [Заключение](#заключение)
-16. [Полезные ссылки](#полезные-ссылки)
+6. [Как уровни срабатывают вместе](#как-уровни-срабатывают-вместе)
+7. [Ревалидация](#ревалидация)
+8. [Правила и антипаттерны](#правила-и-антипаттерны)
+9. [Сравнение с Nuxt](#сравнение-с-nuxt)
+10. [Разбор вопросов с собеседований](#разбор-вопросов-с-собеседований)
+11. [Ключевые тезисы для интервью](#ключевые-тезисы-для-интервью)
+12. [Заключение](#заключение)
+13. [Полезные ссылки](#полезные-ссылки)
 
 ---
 
-## 4 уровня кэша в Next.js
+## Четыре уровня кэша
 
-В Next.js есть **4 уровня кэша**, каждый со своим расположением и временем жизни:
+Два кэша живут на сервере и переживают запросы разных пользователей, один существует только внутри одного рендера, четвёртый лежит в памяти браузера. Различаются они тем, кто положил туда данные, что именно лежит и в какой момент запись считается устаревшей.
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│  1. REQUEST MEMOIZATION (Сервер, один render)                   │
-│     └── Где: Память Node.js процесса                           │
-│     └── Время жизни: Один render страницы                      │
-│     └── Что: Дедупликация одинаковых fetch внутри одного render │
-└─────────────────────────────────────────────────────────────────┘
+| Уровень | Где | Что хранит | Сколько живёт | Чем управлять |
+|---------|-----|------------|---------------|---------------|
+| Request Memoization | Память серверного процесса | Промисы одинаковых `fetch` | Один проход рендера | Автоматически, `cache` из React для остальных запросов |
+| Data Cache | Диск сервера | Ответы `fetch` | До ревалидации или инвалидации | `cache`, `next.revalidate`, `next.tags` |
+| Full Route Cache | Диск сервера | HTML и RSC payload маршрута | До ревалидации, инвалидации или деплоя | `dynamic`, `revalidate`, `revalidatePath` |
+| Router Cache | Память браузера | RSC payload сегментов маршрута | Сессия вкладки, сроки задаёт `staleTimes` | Prefetch, `router.refresh()` |
 
-┌─────────────────────────────────────────────────────────────────┐
-│  2. DATA CACHE (Сервер, persistent)                             │
-│     └── Где: Диск сервера (.next/cache/fetch-cache)            │
-│     └── Время жизни: Permanent (пока не инвалидирован)         │
-│     └── Что: Результаты fetch запросов                         │
-│     └── Доступ: Только сервер (Node.js)                        │
-└─────────────────────────────────────────────────────────────────┘
+При клике по ссылке проверки идут от клиента к серверу. Браузер ищет RSC payload в Router Cache, сервер проверяет Full Route Cache, а при промахе выполняет рендер, где Request Memoization убирает дубли запросов, а Data Cache отдаёт сохранённые ответы. Готовый рендер кладут в Full Route Cache, а payload уходит в Router Cache.
 
-┌─────────────────────────────────────────────────────────────────┐
-│  3. FULL ROUTE CACHE (Сервер, persistent)                       │
-│     └── Где: Диск сервера (.next/server/app)                   │
-│     └── Время жизни: Permanent (для статических страниц)       │
-│     └── Что: Готовый HTML + RSC Payload                        │
-│     └── Доступ: Только сервер (Node.js)                        │
-└─────────────────────────────────────────────────────────────────┘
-
-┌─────────────────────────────────────────────────────────────────┐
-│  4. ROUTER CACHE (Клиент, браузер)                              │
-│     └── Где: Память браузера (RAM)                             │
-│     └── Время жизни: Сессия (до F5 или router.refresh())       │
-│     └── Что: RSC Payload посещённых маршрутов                  │
-│     └── Доступ: Только клиент (браузер)                        │
-└─────────────────────────────────────────────────────────────────┘
-```
-
-### Сводная таблица
-
-| Кэш | Где | Что | Duration | Как управлять |
-|-----|-----|-----|----------|---------------|
-| **Data Cache** | Сервер | fetch responses | Permanent / revalidate | `cache`, `next.revalidate`, `next.tags` |
-| **Full Route Cache** | Сервер | HTML + RSC | Permanent | `dynamic`, `revalidate` |
-| **Router Cache** | Клиент | RSC payload | Session | `router.refresh()` |
-| **Request Memoization** | Сервер | Дедупликация fetch | Один render | Автоматически |
-
-## Data Cache
-
-Data Cache — серверный кэш результатов `fetch` запросов. Это основной механизм, который позволяет избегать повторных HTTP-запросов к API.
-
-### Где физически хранится
-
-```
-.next/cache/fetch-cache/
-├── hash-of-url-1.json
-├── hash-of-url-2.json
-└── hash-of-url-3.json
-```
-
-Каждый файл содержит:
-```json
-{
-  "data": { "products": [...] },
-  "timestamp": 1234567890
-}
-```
-
-### Пошаговый процесс
-
-**Что происходит при первом запросе:**
-
-```
-1. Пользователь → GET /products
-   ↓
-2. Next.js получает запрос
-   ↓
-3. Выполняет page.tsx на сервере
-   ↓
-4. Встречает: await fetch('https://api.example.com/products')
-   ↓
-5. Проверяет Data Cache:
-   ┌──────────────────────────────┐
-   │ .next/cache/fetch-cache/     │
-   │ └── hash-of-url.json         │ ← Файл не найден
-   └──────────────────────────────┘
-   ↓
-6. Кэш пуст → делает реальный HTTP запрос к API
-   ↓
-7. Получает response: { products: [...] }
-   ↓
-8. Сохраняет в Data Cache:
-   ┌──────────────────────────────┐
-   │ .next/cache/fetch-cache/     │
-   │ └── hash-of-url.json         │ ← Создан файл с данными
-   │     {                         │
-   │       "data": {...},          │
-   │       "timestamp": 1234567890 │
-   │     }                         │
-   └──────────────────────────────┘
-   ↓
-9. Рендерит HTML с данными
-   ↓
-10. Отправляет HTML клиенту
-```
-
-**Что происходит при повторном запросе (кэш найден):**
-
-```
-1. Пользователь → GET /products
-   ↓
-2. Next.js получает запрос
-   ↓
-3. Выполняет page.tsx на сервере
-   ↓
-4. Встречает: await fetch('https://api.example.com/products')
-   ↓
-5. Проверяет Data Cache:
-   ┌──────────────────────────────┐
-   │ .next/cache/fetch-cache/     │
-   │ └── hash-of-url.json         │ ← Файл найден!
-   └──────────────────────────────┘
-   ↓
-6. Проверяет срок действия:
-   - Если cache: 'force-cache' → используем кэш (бессрочно)
-   - Если next: { revalidate: 60 } → проверяем timestamp
-     - Если прошло < 60 сек → используем кэш
-     - Если прошло >= 60 сек → делаем новый запрос (фоновая ревалидация)
-   ↓
-7. Кэш валиден → читаем данные из файла
-   ↓
-8. НЕ делаем HTTP запрос к API (экономия ресурсов)
-   ↓
-9. Рендерит HTML с кэшированными данными
-   ↓
-10. Отправляет HTML клиенту
-```
-
-### Сценарии поведения
-
-**Сценарий 1: Data Cache (force-cache)**
-
-```tsx
-const data = await fetch('https://api.example.com/data').then(r => r.json())
-```
-
-```
-Первый запрос:
-  1. Проверка Data Cache → не найден
-  2. Реальный HTTP запрос к API
-  3. Сохранение в Data Cache (навсегда)
-  4. Возврат данных
-
-Второй запрос (через день):
-  1. Проверка Data Cache → найден
-  2. Чтение из файла .next/cache/fetch-cache/hash.json
-  3. Возврат кэшированных данных (HTTP запрос НЕ делается)
-  
-Результат: мгновенный ответ, нет нагрузки на API
-```
-
-**Сценарий 2: Data Cache с revalidate**
-
-```tsx
-const data = await fetch('https://api.example.com/data', {
-  next: { revalidate: 60 }
-}).then(r => r.json())
-```
-
-```
-Первый запрос (T=0):
-  1. Проверка Data Cache → не найден
-  2. Реальный HTTP запрос к API
-  3. Сохранение в Data Cache с timestamp
-  4. Возврат данных
-
-Второй запрос (T=30сек):
-  1. Проверка Data Cache → найден
-  2. Проверка timestamp: прошло 30сек < 60сек → валиден
-  3. Возврат кэшированных данных
-
-Третий запрос (T=61сек):
-  1. Проверка Data Cache → найден
-  2. Проверка timestamp: прошло 61сек >= 60сек → устарел
-  3. Возврат кэшированных данных (пользователь видит старые)
-  4. Фоновая ревалидация:
-     - Реальный HTTP запрос к API
-     - Обновление Data Cache
-     - Следующий запрос получит новые данные
-     
-Результат: пользователь всегда видит данные (старые или новые),
-           нет задержки на запрос к API
-```
-
-**Сценарий 3: no-store (без кэша)**
-
-```tsx
-const data = await fetch('https://api.example.com/data', {
-  cache: 'no-store'
-}).then(r => r.json())
-```
-
-```
-Каждый запрос:
-  1. Проверка Data Cache → пропускается (no-store)
-  2. Реальный HTTP запрос к API
-  3. Возврат данных (кэш НЕ сохраняется)
-  
-Результат: всегда актуальные данные, нагрузка на API
-```
+Описанная модель относится к проектам без флага `cacheComponents`. В Next.js 16 с Cache Components часть кэша описывают директивой `'use cache'` и профилями `cacheLife`, а поведение `fetch` остаётся прежним.
 
 ## Request Memoization
 
-В React-приложениях компоненты часто композируются из независимых частей. Каждый компонент может запрашивать данные, которые ему нужны, не зная о соседях:
-
-```tsx
-// app/dashboard/page.tsx
-import { UserStats } from './UserStats'
-import { UserAvatar } from './UserAvatar'
-
-export default async function Dashboard({ params }: { params: { id: string } }) {
-  return (
-    <div>
-      <UserStats userId={params.id} />
-      <UserAvatar userId={params.id} />
-    </div>
-  )
-}
-
-// app/dashboard/UserStats.tsx
-async function getUser(id: string) {
-  return fetch(`https://api.example.com/users/${id}`).then(r => r.json())
-}
-
-export async function UserStats({ userId }: { userId: string }) {
-  const user = await getUser(userId)
-  return <div>Постов: {user.postsCount}</div>
-}
-
-// app/dashboard/UserAvatar.tsx
-async function getUser(id: string) {
-  return fetch(`https://api.example.com/users/${id}`).then(r => r.json())
-}
-
-export async function UserAvatar({ userId }: { userId: string }) {
-  const user = await getUser(userId)
-  return <img src={user.avatarUrl} />
-}
-```
-
-**Без memoization:** 2 HTTP-запроса к одному URL (каждый компонент делает свой запрос).
-
-**С memoization:** 1 HTTP-запрос. Next.js видит одинаковый URL и возвращает тот же Promise.
-
-### Почему это не ошибка программиста
-
-Передача данных через props потребовала бы изменения архитектуры:
-
-```tsx
-// Альтернатива без memoization — родитель загружает данные
-export default async function Dashboard({ params }: { params: { id: string } }) {
-  const user = await getUser(params.id) // Родитель загружает
-  
-  return (
-    <div>
-      <UserStats user={user} /> {/* Передаём через props */}
-      <UserAvatar user={user} /> {/* Передаём через props */}
-    </div>
-  )
-}
-```
-
-**Проблемы этого подхода:**
-- Родитель должен знать, какие данные нужны детям
-- Компоненты теряют самостоятельность (не переиспользовать в другом месте)
-- Нарушается принцип "каждый компонент загружает свои данные"
-
-### Реальные сценарии
-
-**Сценарий 1: Layout и Page**
+Страница профиля состоит из layout с шапкой и самой страницы. Шапке нужен текущий пользователь, странице тоже, и обе части независимы:
 
 ```tsx
 // app/layout.tsx
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const user = await getCurrentUser() // Запрос #1 (для навигации)
-  
-  return (
-    <html>
-      <body>
-        <Header user={user} />
-        {children}
-      </body>
-    </html>
-  )
+  const user = await getUser()
+  return <Shell user={user}>{children}</Shell>
 }
 
 // app/profile/page.tsx
 export default async function ProfilePage() {
-  const user = await getCurrentUser() // Запрос #2 (тот же URL)
-  
+  const user = await getUser() // тот же URL внутри того же рендера
   return <Profile user={user} />
 }
 ```
 
-Layout не знает, какая страница внутри него. Страница не знает, что layout уже загрузил пользователя. Memoization предотвращает дублирование без изменения архитектуры.
+Обычный HTTP-запрос здесь ушёл бы дважды. Next.js запоминает промис `fetch` по паре «URL и опции» на время одного прохода рендера: первый вызов идёт в сеть, второй получает тот же промис и ждёт его результата. Когда рендер завершён и ответ отправлен, записи очищаются.
 
-**Сценарий 2: Вложенные компоненты**
+Благодаря этому компоненты могут сами запрашивать свои данные, не зная о соседях, а родителю не нужно собирать всё в одном месте и раздавать через props. Layout не знает, какая страница внутри, страница не знает, что layout уже загрузил пользователя, и обе получают данные без дублирующего запроса.
 
-```tsx
-// app/product/page.tsx
-export default async function ProductPage({ params }: { params: { id: string } }) {
-  const product = await getProduct(params.id)
-  
-  return (
-    <div>
-      <ProductHeader product={product} />
-      <ProductDetails productId={params.id} />
-    </div>
-  )
-}
+Между запросами этот кэш ничего не хранит: если компоненту понадобятся данные в другом рендере, он обратится к Data Cache или к источнику. Дедупликация работает только для `GET` и только внутри дерева компонентов, поэтому в Route Handlers её нет.
 
-// app/product/ProductDetails.tsx
-export async function ProductDetails({ productId }: { productId: string }) {
-  const product = await getProduct(productId) // Тот же URL
-  
-  return (
-    <div>
-      <p>{product.description}</p>
-      <ProductReviews productId={productId} />
-    </div>
-  )
-}
+Для запросов без `fetch` (Prisma, Drizzle, GraphQL-клиент) функцию оборачивают в `cache` из React:
+
+```ts
+import { cache } from 'react'
+import { db } from '@/lib/db'
+
+export const getUser = cache((id: string) =>
+  db.user.findUnique({ where: { id } })
+)
 ```
 
-`ProductDetails` может использоваться на других страницах без `product` в props. Компонент самозависимый.
+`cache` даёт ту же дедупликацию в пределах одного запроса. Хранилищем данных он не становится и на следующий запрос не сохраняется.
 
-### Когда это действительно ошибка
+## Data Cache
 
-```tsx
-// ❌ Дублирование в одном компоненте — бессмысленно
-export default async function Page() {
-  const user1 = await fetch('/api/me').then(r => r.json())
-  const user2 = await fetch('/api/me').then(r => r.json())
-  
-  return <div>{user1.name}</div>
-}
+Data Cache — серверный кэш ответов `fetch`, который переживает отдельные запросы и деплой. Next.js раскладывает ответы по файлам на диске и находит их по ключу, собранному из URL и опций запроса.
+
+```ts
+await fetch(url, { cache: 'force-cache' })
+await fetch(url, { cache: 'no-store' })
+await fetch(url, { next: { revalidate: 60 } })
+await fetch(url, { next: { revalidate: 3600, tags: ['products'] } })
 ```
 
-Memoization спасает от этого, но лучше просто не писать так.
+`force-cache` включает кэш без срока: ответ лежит на диске, пока его не инвалидируют, и переживает новый деплой. `no-store` кэш не использует и не пополняет. `revalidate` задаёт TTL в секундах, `tags` навешивают метки, по которым потом проходит `revalidateTag`.
 
-### Как это работает
+В Next.js 15 и новее запрос без опций не кэшируется, то есть ведёт себя как `no-store`. Кэширование включают явно, поэтому видно прямо в коде, какие запросы переиспользуют ответ.
 
-```
-Рендер страницы:
-  UserStats: getUser('1')  →  fetch('.../users/1')  →  Promise A
-  UserAvatar: getUser('1') →  Проверка memoization  →  Возврат Promise A (тот же)
+### Как работает `revalidate`
 
-Результат: только ОДИН HTTP запрос, оба компонента получают данные
-```
+Пока TTL не истёк, ответ берётся с диска, и запрос до API не доходит. На первом обращении после истечения Next.js отдаёт старый ответ и запускает ревалидацию в фоне. При `revalidate: 60` запрос на тридцатой секунде получит данные из кэша, а на шестьдесят первой — те же старые данные без задержки на API. Параллельно уйдёт новый запрос, и его результат заменит запись. Следующий пользователь увидит свежие данные. Если фоновая ревалидация упадёт, в кэше останется прежний ответ, и ошибка не дойдёт до пользователя.
 
-**Где хранится:** В памяти Node.js процесса, только на время одного render.
+Такое поведение называют stale-while-revalidate. Время ответа остаётся стабильным, а платой становится окно, в котором данные отстают от источника на время одного запроса.
 
-> **Важно:** Request Memoization работает только для одинаковых `fetch` вызовов с одинаковыми URL и опциями. Если URL отличается — это разные запросы.
+Кэш можно вешать не только на `fetch`. Для запросов к базе через ORM есть `unstable_cache` с теми же `revalidate` и `tags`, а в Next.js 16 с Cache Components — директива `'use cache'` с `cacheLife`.
 
 ## Full Route Cache
 
-Для статических страниц Next.js кэширует **весь HTML + RSC Payload**:
+Статический маршрут Next.js рендерит при сборке и сохраняет результат на диск: готовый HTML и RSC payload. При следующем запросе сервер отдаёт файл и не выполняет `page.tsx`: ни компоненты, ни `fetch` внутри них не запускаются. На этом держится скорость статики, и на этом же работает ISR.
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│  .next/server/app/                                           │
-│  ├── products/                                               │
-│  │   ├── page_client-reference-manifest.js                  │
-│  │   └── page.html  ← Готовый HTML страницы                 │
-│  │   └── page.rsc   ← RSC Payload (сериализованный tree)    │
-│  └── blog/                                                   │
-│      └── page.html                                           │
-│      └── page.rsc                                            │
-└─────────────────────────────────────────────────────────────┘
-```
+Заготовить заранее можно только то, что не зависит от запроса. Маршрут выпадает из Full Route Cache, если внутри используются `cookies()`, `headers()` или `searchParams`, если хотя бы один `fetch` идёт с `cache: 'no-store'`, либо если страница явно помечена `export const dynamic = 'force-dynamic'`. В этих случаях HTML собирается под конкретный запрос при каждом обращении.
 
-**Что происходит:**
+`force-dynamic` отключает не только Full Route Cache: он равносилен `no-store` для всех `fetch` на маршруте, поэтому Data Cache там тоже не работает. Если нужен динамический рендер с закэшированными данными, ограничиваются динамическим API: страница собирается по запросу, а `fetch` с `force-cache` продолжает отдавать сохранённые ответы.
 
-```
-1. Build time или первый запрос (для ISR)
-   ↓
-2. Next.js рендерит страницу полностью
-   ↓
-3. Сохраняет:
-   - HTML → .next/server/app/products/page.html
-   - RSC Payload → .next/server/app/products/page.rsc
-   ↓
-4. При следующем запросе:
-   - Читает готовый HTML с диска
-   - НЕ выполняет page.tsx заново
-   - НЕ делает fetch запросы
-   - Отправляет готовый HTML
-```
+`export const revalidate = 3600` оставляет маршрут статическим, но пересобирает его по таймеру. Самый маленький `revalidate` среди layout и page задаёт частоту для всего маршрута, поэтому страница с коротким TTL тянет за собой пересборку общих layout.
 
-**Когда используется:**
-- Статические страницы (нет `cookies()`, `headers()`, `searchParams`)
-- ISR страницы (после revalidation)
-
-**Когда НЕ используется:**
-- Динамические страницы (есть `cookies()`, `headers()`)
-- `fetch` с `cache: 'no-store'`
-- `export const dynamic = 'force-dynamic'`
-
-```tsx
-// Отключить Full Route Cache для конкретной страницы
-export const dynamic = 'force-dynamic'
-
-export default async function Page() {
-  const data = await fetch('https://api.example.com/data', {
-    cache: 'no-store'
-  }).then(r => r.json())
-  
-  return <div>{data.value}</div>
-}
-```
+Запись исчезает при `revalidatePath`, при ревалидации данных, от которых зависит рендер, и при новом деплое. Data Cache деплой переживает, Full Route Cache — нет: после выката статика собирается заново.
 
 ## Router Cache
 
-Router Cache — **клиентский кэш** RSC Payload в браузере. Включён **по умолчанию**, не требует настройки.
+Router Cache — кэш RSC payload в памяти браузера, разложенный по сегментам маршрута: layout, loading, page. Он принадлежит вкладке, у каждого пользователя свой и полностью очищается при перезагрузке страницы. В документации его же называют client cache.
 
-### Что кэшируется
+В Next.js 15 поведение по умолчанию изменилось: страницы больше не кэшируются, и при переходе на маршрут клиент запрашивает свежий payload. Из кэша берутся общий layout и скелетоны `loading.tsx`, поэтому навигация не перерисовывает шапку и не показывает пустой экран. Переходы назад и вперёд поднимают страницу из кэша целиком, чтобы сохранить позицию скролла и состояние компонентов.
 
-При навигации по сайту Next.js сохраняет RSC Payload (сериализованный React tree) каждого посещённого маршрута в памяти браузера:
+Записи появляются двумя способами: после посещения маршрута и после prefetch. `<Link>`, попавший во viewport, в production подгружает маршрут заранее: статический целиком, динамический до первой границы `loading.tsx`, если такой файл есть. Полная запись статики живёт пять минут, а у динамики без `loading.tsx` её не появляется вовсе. `prefetch={true}` загружает динамический маршрут полностью и даёт ему тот же срок, а `experimental.staleTimes` в конфиге меняет оба значения. Prefetch отключают через `prefetch={false}`, и тогда маршрут загрузится только по клику.
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│  Браузер (Память)                                            │
-│                                                              │
-│  Router Cache:                                               │
-│  ┌────────────────────────────────────────────────────────┐ │
-│  │  / → RSC Payload (сериализованный React tree)          │ │
-│  │  /products → RSC Payload                               │ │
-│  │  /products/123 → RSC Payload                           │ │
-│  └────────────────────────────────────────────────────────┘ │
-│                                                              │
-│  Время жизни: до F5 или router.refresh()                    │
-└─────────────────────────────────────────────────────────────┘
-```
-
-### Включён по умолчанию
-
-Router Cache работает **автоматически** для всех навигаций через `<Link>` или `router.push()`. Никакой конфигурации не требуется.
-
-### Время жизни
-
-| Событие | Что происходит |
-|---------|----------------|
-| **F5 / Ctrl+R** | Router Cache очищается полностью |
-| **router.refresh()** | Router Cache очищается, данные перезагружаются |
-| **Закрытие вкладки** | Кэш теряется (это память браузера, не диск) |
-| **Переход по прямой ссылке** | Кэш не используется (новый entry point) |
-
-### Когда Router Cache используется
-
-**Сценарий 1: Возврат на посещённую страницу**
-
-```
-1. Пользователь на /products
-   ↓
-2. Кликает на /products/123 → загружается, сохраняется в Router Cache
-   ↓
-3. Возвращается назад на /products/123
-   ↓
-4. Router Cache: найден → мгновенная навигация (нет запроса к серверу)
-```
-
-**Сценарий 2: Навигация через `<Link>` с prefetch**
-
-```tsx
-import Link from 'next/link'
-
-export function Navigation() {
-  return (
-    <Link href="/products">Товары</Link>
-  )
-}
-```
-
-Когда ссылка появляется в viewport, Next.js **автоматически prefetch** RSC Payload и сохраняет в Router Cache. При клике — мгновенная навигация.
-
-### Статические vs динамические страницы
-
-**Статические страницы** (кэшируются в Full Route Cache):
-
-```
-1. Пользователь кликает на /about
-   ↓
-2. Router Cache: не найден
-   ↓
-3. Запрос к серверу → Full Route Cache: найден
-   ↓
-4. Сервер возвращает готовый RSC Payload (без выполнения page.tsx)
-   ↓
-5. Сохраняется в Router Cache
-```
-
-**Динамические страницы** (с `cookies()`, `headers()`, `no-store`):
-
-```
-1. Пользователь кликает на /profile
-   ↓
-2. Router Cache: не найден
-   ↓
-3. Запрос к серверу → Full Route Cache: пропущен
-   ↓
-4. Сервер выполняет page.tsx, делает fetch с no-store
-   ↓
-5. Возвращает RSC Payload
-   ↓
-6. Сохраняется в Router Cache (но только для этой сессии)
-```
-
-> **Важно:** Router Cache работает одинаково для статических и динамических страниц. Разница в том, что динамические страницы не кэшируются на сервере (Full Route Cache), но всё равно кэшируются в браузере после первого посещения.
-
-### Prefetching и Router Cache
-
-**App Router (Next.js 13+):**
-
-Next.js автоматически prefetch ссылки, которые появляются в viewport (в production mode):
-
-```tsx
-// Когда ссылка появляется на экране, Next.js prefetch RSC Payload
-<Link href="/products/123">Товар 123</Link>
-
-// При клике — мгновенная навигация из Router Cache
-```
-
-**Как это работает:**
-
-```
-1. Пользователь скроллит страницу
-   ↓
-2. Ссылка /products/123 появляется в viewport
-   ↓
-3. Next.js автоматически prefetch RSC Payload
-   ↓
-4. Сохраняется в Router Cache
-   ↓
-5. При клике — мгновенная навигация (нет запроса к серверу)
-```
-
-**Pages Router (старое поведение):**
-
-В Pages Router prefetch происходит **только при наведении мыши** или фокусе на ссылку:
-
-```tsx
-// Pages Router: prefetch только при hover/focus
-<Link href="/products/123">Товар 123</Link>
-```
-
-> **RSC Payload** — это сериализованное представление React Server Components tree, которое сервер отправляет клиенту. Содержит структуру компонентов, их props и результаты серверных fetch запросов. Клиент использует RSC Payload для гидратации и рендеринга без повторного выполнения серверного кода.
-
-**Отключить prefetch:**
-
-```tsx
-<Link href="/products/123" prefetch={false}>
-  Товар 123
-</Link>
-```
-
-> **Важно:** Prefetch в viewport работает только в production mode. В development mode prefetch происходит только при наведении, чтобы избежать лишней нагрузки на сервер при разработке.
-
-### Как очистить Router Cache
-
-Router Cache нужно очищать, когда:
-- Данные изменились через мутацию (Server Actions)
-- Данные обновляются в реальном времени
-- Важно видеть актуальное состояние (админ-панели, дашборды)
-
-Router Cache НЕ мешает, когда:
-- Контент статический и редко меняется
-- Пользователь сам обновляет страницу (F5)
-- Данные персонализированы и не кэшируются на сервере
-
-**Способ 1: router.refresh()**
+Когда данные изменились в обход текущей вкладки, устаревший payload убирают вручную:
 
 ```tsx
 'use client'
@@ -640,792 +146,117 @@ import { useRouter } from 'next/navigation'
 
 export function RefreshButton() {
   const router = useRouter()
-
-  return (
-    <button onClick={() => {
-      router.refresh()
-    }}>
-      Обновить данные
-    </button>
-  )
+  return <button onClick={() => router.refresh()}>Обновить</button>
 }
 ```
 
-**Способ 2: После мутаций (Server Actions)**
+`router.refresh()` очищает Router Cache для текущего маршрута и заново запрашивает его, сохраняя состояние клиентских компонентов и прокрутку. Серверные кэши он не трогает: если в Full Route Cache лежит готовый HTML, повторный рендер вернёт тот же результат. Поэтому refresh помогает, когда данные поменялись снаружи — webhook обновил CMS, другой пользователь изменил запись, — но не заменяет инвалидацию, если устарел сам серверный кэш.
 
-```tsx
-'use server'
+## Как уровни срабатывают вместе
 
-import { revalidatePath } from 'next/cache'
+При `next build` Next.js собирает статический маршрут `/catalog`: выполняет `page.tsx`, наполняет Data Cache ответом API и сохраняет HTML и RSC payload в Full Route Cache. Первый посетитель получает готовый HTML, а браузер кладёт payload в Router Cache.
 
-export async function updateItem(formData: FormData) {
-  await db.item.update({ /* ... */ })
-  revalidatePath('/items')
-}
+Второй посетитель через пять минут получает тот же HTML из Full Route Cache: `page.tsx` не выполняется, `fetch` не вызывается. Первый посетитель при возврате на `/catalog` обходится Router Cache и не обращается к серверу вовсе. Через час истекает `revalidate`, и следующий запрос получает старую версию страницы, пока в фоне идёт пересборка с новым обращением к API. Страница, которой не было при сборке (динамический сегмент, не перечисленный в `generateStaticParams`), проходит тот же путь начиная с первого запроса.
 
-// На клиенте
-'use client'
-import { useRouter } from 'next/navigation'
+Кэши связаны в одну сторону. Инвалидация Data Cache влечёт пересборку Full Route Cache, потому что рендер зависит от данных. Обратное неверно: маршрут можно сделать динамическим и оставить закэшированные `fetch`. Router Cache не зависит от серверных кэшей: очистка одного не очищает другой, а пользователь с открытой вкладкой может держать payload, которого на сервере уже нет.
 
-export function UpdateForm() {
-  const router = useRouter()
-  
-  return (
-    <form action={async (formData) => {
-      await updateItem(formData)
-      router.refresh() // Очищает Router Cache
-    }}>
-      {/* ... */}
-    </form>
-  )
-}
-```
+В dev-режиме кэши работают иначе: страницы рендерятся по запросу, а TTL и prefetch ведут себя не как в production. Проверять поведение кэша стоит на `next build && next start`.
 
-**Способ 3: router.push() с replace**
+## Ревалидация
 
-```tsx
-'use client'
+Обновить устаревшие данные можно двумя путями: дождаться истечения TTL или инвалидировать запись по событию.
 
-import { useRouter } from 'next/navigation'
+### По времени
 
-export function DeleteButton() {
-  const router = useRouter()
+Срок задают в `next.revalidate` у `fetch` или в `export const revalidate` у сегмента маршрута. Первый вариант точнее: отдельный запрос получает свой TTL, остальные остаются как были. Второй удобен, когда данные приходят не через `fetch` или когда нужен общий срок на страницу.
 
-  const handleDelete = async () => {
-    await deleteItem()
-    router.push('/items') // Переход на страницу (обновит Router Cache)
-  }
+Такой вариант подходит для каталога, списка статей, курсов валют: данные меняются предсказуемо, а задержка в минуту не влияет на решение пользователя. Если источник умеет сообщать об изменениях, TTL остаётся страховкой, а основную работу делает инвалидация по событию.
 
-  return <button onClick={handleDelete}>Удалить</button>
-}
-```
+### По событию
 
-### Когда Router Cache может мешать
-
-**Проблема: Данные не обновляются после мутации**
-
-```tsx
-// ❌ Плохо: после мутации пользователь видит старые данные
-'use server'
-
-export async function updateItem(formData: FormData) {
-  await db.item.update({ /* ... */ })
-  revalidatePath('/items') // Очищает серверные кэши
-  // Но Router Cache в браузере остаётся!
-}
-
-// ✅ Хорошо: очищаем Router Cache на клиенте
-'use client'
-import { useRouter } from 'next/navigation'
-
-export function UpdateForm() {
-  const router = useRouter()
-  
-  return (
-    <form action={async (formData) => {
-      await updateItem(formData)
-      router.refresh() // Очищает Router Cache
-    }}>
-      {/* ... */}
-    </form>
-  )
-}
-```
-
-**Проблема: Пользователь видит устаревшие данные**
-
-Если пользователь долго находится на сайте, Router Cache может содержать устаревшие данные. Решение:
-
-```tsx
-'use client'
-
-import { useEffect } from 'react'
-import { useRouter } from 'next/navigation'
-
-export function AutoRefresh() {
-  const router = useRouter()
-
-  useEffect(() => {
-    // Обновляем данные каждые 5 минут
-    const interval = setInterval(() => {
-      router.refresh()
-    }, 5 * 60 * 1000)
-
-    return () => clearInterval(interval)
-  }, [router])
-
-  return null
-}
-```
-
-### Router Cache и searchParams
-
-Router Cache **не кэширует** разные searchParams как разные страницы:
-
-```tsx
-// app/products/page.tsx
-export default function ProductsPage({
-  searchParams
-}: {
-  searchParams: { category?: string }
-}) {
-  // /products?category=electronics
-  // /products?category=clothing
-  
-  return <ProductList category={searchParams.category} />
-}
-```
-
-**Что происходит:**
-
-```
-1. Пользователь на /products?category=electronics
-   ↓
-2. Переходит на /products?category=clothing
-   ↓
-3. Router Cache: /products → найден (тот же маршрут)
-   ↓
-4. Но searchParams изменились → сервер всё равно вызывается
-   ↓
-5. Router Cache обновляется для новых searchParams
-```
-
-> **Важно:** Router Cache кэширует по маршруту, но при изменении searchParams сервер всё равно вызывается для получения новых данных.
-
-### Отличие от Full Route Cache
-
-| Аспект | Router Cache | Full Route Cache |
-|--------|--------------|------------------|
-| **Где** | Браузер (клиент) | Сервер (диск) |
-| **Что** | RSC Payload | HTML + RSC Payload |
-| **Когда** | При навигации | При build / первом запросе |
-| **Время жизни** | Сессия (до F5) | Permanent (для статических) |
-| **Для кого** | Один пользователь | Все пользователи |
-| **Как очистить** | `router.refresh()` | `revalidatePath()` |
-
-### Сценарии использования
-
-**Когда Router Cache полезен:**
-- Частая навигация между страницами (dashboard, admin panel)
-- Возврат на ранее посещённые страницы (кнопка "назад")
-- Prefetching ссылок для мгновенной навигации
-
-**Когда Router Cache может мешать:**
-- Данные часто меняются (real-time приложения)
-- После мутаций (нужен `router.refresh()`)
-- Персонализированный контент (нужен `no-store` на сервере)
-
-## Взаимодействие всех уровней кэша
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                        ЗАПРОС К СЕРВЕРУ                          │
-│                                                                  │
-│  1. Router Cache (Клиент)                                       │
-│     └── Если найден → используется (нет запроса к серверу)      │
-│     └── Если не найден → запрос к серверу                       │
-└─────────────────────────────────────────────────────────────────┘
-                              ↓
-┌─────────────────────────────────────────────────────────────────┐
-│                        СЕРВЕР                                    │
-│                                                                  │
-│  2. Full Route Cache                                            │
-│     └── Если найден → возвращается готовый HTML                 │
-│     └── Если не найден → выполняется page.tsx                   │
-│                                                                  │
-│  3. Request Memoization (внутри одного render)                  │
-│     └── Дедупликация одинаковых fetch                           │
-│                                                                  │
-│  4. Data Cache                                                  │
-│     └── Если найден и валиден → используются кэшированные данные│
-│     └── Если не найден или устарел → реальный HTTP запрос       │
-│     └── Результат сохраняется в Data Cache                      │
-└─────────────────────────────────────────────────────────────────┘
-                              ↓
-┌─────────────────────────────────────────────────────────────────┐
-│                        ОТВЕТ КЛИЕНТУ                             │
-│                                                                  │
-│  5. Сохранение в Router Cache                                   │
-│     └── RSC Payload сохраняется для будущих навигаций           │
-└─────────────────────────────────────────────────────────────────┘
-```
-
-## Полный цикл кэширования: таймлайн
-
-```tsx
-// app/products/page.tsx
-export const revalidate = 3600
-
-export default async function ProductsPage() {
-  const products = await fetch('https://api.example.com/products', {
-    next: { 
-      revalidate: 3600,
-      tags: ['products']
-    }
-  }).then(r => r.json())
-
-  return <ProductList products={products} />
-}
-```
-
-**Таймлайн:**
-
-```
-T=0:     Первый запрос
-         ↓
-         Full Route Cache: пуст → выполняется page.tsx
-         Data Cache: пуст → реальный fetch к API
-         ↓
-         Результат:
-         - Full Route Cache: сохранён HTML + RSC
-         - Data Cache: сохранён response от API
-         - Router Cache: сохранён RSC Payload
-         
-T=1мин:  Второй запрос (тот же пользователь)
-         ↓
-         Router Cache: найден → используется (нет запроса к серверу)
-         
-T=5мин:  Новый пользователь → GET /products
-         ↓
-         Full Route Cache: найден → возвращается готовый HTML
-         (page.tsx НЕ выполняется, fetch НЕ делается)
-         
-T=1час:  Прошёл revalidate=3600
-         ↓
-         Full Route Cache: устарел
-         ↓
-         Запрос → выполняется page.tsx
-         ↓
-         Data Cache: устарел (прошло 3600 сек)
-         ↓
-         Реальный fetch к API → новые данные
-         ↓
-         Обновление:
-         - Full Route Cache: обновлён
-         - Data Cache: обновлён
-         
-T=1час+1мин:  Server Action: revalidateTag('products')
-         ↓
-         Data Cache: инвалидирован (независимо от TTL)
-         Full Route Cache: инвалидирован
-         ↓
-         Следующий запрос → реальный fetch → новые данные
-```
-
-## Ре-валидация кэша
-
-Ре-валидация — процесс обновления кэшированных данных до истечения их срока жизни. Next.js предоставляет два механизма: по таймеру (автоматически) и по событию (вручную).
-
-### Time-based revalidation
-
-**Что это:** Автоматическое обновление кэша через заданный интервал времени (в секундах). Когда кэш устаревает, Next.js возвращает старые данные пользователю, а в фоне делает новый запрос и обновляет кэш. Следующий пользователь получит уже свежие данные.
-
-**Когда применять:**
-- Данные меняются предсказуемо и не критично к задержке (каталог товаров, список статей, курсы валют)
-- Нет возможности отслеживать изменения на стороне источника данных
-- Хочется снизить нагрузку на API, жертвуя актуальностью на секунды/минуты
-
-**Как применять:**
-
-```tsx
-// Вариант 1: через опцию fetch
-export default async function ProductsPage() {
-  const products = await fetch('https://api.example.com/products', {
-    next: { revalidate: 60 }
-  }).then(r => r.json())
-
-  return <ProductList products={products} />
-}
-
-// Вариант 2: через segment config (применяется ко всем fetch на странице)
-export const revalidate = 60
-
-export default async function ProductsPage() {
-  const products = await fetch('https://api.example.com/products').then(r => r.json())
-  return <ProductList products={products} />
-}
-```
-
-```
-T=0:     Первый запрос → реальный fetch → кэш сохранён
-T=30:    Второй запрос → кэш валиден (30 < 60) → возврат из кэша
-T=61:    Третий запрос → кэш устарел (61 >= 60):
-         1. Пользователь получает СТАРЫЕ данные из кэша (мгновенно)
-         2. В фоне → реальный fetch к API → обновление кэша
-         3. Следующий запрос получит НОВЫЕ данные
-```
-
-> **Важно:** Time-based revalidation работает по принципу **stale-while-revalidate** — пользователь никогда не ждёт запрос к API, но может получить слегка устаревшие данные.
-
-### On-demand revalidation
-
-**Что это:** Ручная инвалидация кэша по событию. Вы сами решаете, когда данные устарели — например, после создания, обновления или удаления записи в БД. Кэш удаляется немедленно, и следующий запрос получит свежие данные.
-
-**Когда применять:**
-- Данные меняются через пользовательские действия (CRUD-операции в админке)
-- Актуальность данных критична (цены, наличие, статусы заказов)
-- Есть webhook или событие от CMS/источника данных
-- Нужно обновить кэш сразу после публикации статьи/товара
-
-**Как применять:**
-
-```tsx
-// app/actions/revalidate.ts
-'use server'
-
-import { revalidatePath } from 'next/cache'
-import { revalidateTag } from 'next/cache'
-
-export async function revalidateProducts() {
-  revalidatePath('/products')
-}
-
-export async function revalidateProductsByTag() {
-  revalidateTag('products')
-}
-```
-
-#### revalidatePath
-
-**Что это:** Инвалидирует Data Cache и Full Route Cache для конкретного URL-пути. Все кэшированные данные и отрендеренный HTML для этого пути удаляются.
-
-**Когда применять:**
-- Простая структура данных — одна страница = один источник данных
-- CRUD-операции, где чётко известно, какая страница устарела
-- Нужно обновить конкретный маршрут после мутации
-
-**Как применять:**
-
-```tsx
-// app/actions/update-product.ts
-'use server'
-
-import { revalidatePath } from 'next/cache'
-
-export async function updateProduct(formData: FormData) {
-  const id = formData.get('id') as string
-  const name = formData.get('name') as string
-
-  await db.product.update({
-    where: { id },
-    data: { name },
-  })
-
-  revalidatePath('/products')
-  revalidatePath(`/products/${id}`)
-}
-```
-
-```
-revalidatePath('/products')       → инвалидирует /products
-revalidatePath('/products/123')   → инвалидирует /products/123
-revalidatePath('/', 'layout')     → инвалидирует корневой layout и все вложенные страницы
-```
-
-> **Важно:** `revalidatePath` инвалидирует Full Route Cache и Data Cache для указанного пути, но **не очищает Router Cache** в браузере пользователя. Для этого нужен `router.refresh()` на клиенте.
-
-#### revalidateTag
-
-**Что это:** Инвалидирует Data Cache для всех `fetch`-запросов, помеченных указанным тегом. Работает независимо от того, на каких страницах используются эти запросы — один тег может объединять данные с разных маршрутов.
-
-**Когда применять:**
-- Одни и те же данные используются на нескольких страницах (товары на главной, в каталоге, в рекомендациях)
-- Сложные зависимости — один тег объединяет несколько fetch с разных источников
-- Нужна гранулярная инвалидация по логическим группам данных, а не по URL
-- Данные обновляются через webhook (CMS прислал событие «статья опубликована»)
-
-**Как применять:**
-
-```tsx
-// app/products/page.tsx — помечаем кэш тегом
-export default async function ProductsPage() {
-  const products = await fetch('https://api.example.com/products', {
-    next: { tags: ['products'] }
-  }).then(r => r.json())
-
-  return <ProductList products={products} />
-}
-
-// app/home/page.tsx — те же данные, тот же тег
-export default async function HomePage() {
-  const featured = await fetch('https://api.example.com/products?featured=true', {
-    next: { tags: ['products'] }
-  }).then(r => r.json())
-
-  return <FeaturedProducts products={featured} />
-}
-
-// app/actions/update-product.ts — инвалидируем по тегу
-'use server'
-
-import { revalidateTag } from 'next/cache'
-
-export async function updateProduct(formData: FormData) {
-  await db.product.update({ /* ... */ })
-
-  revalidateTag('products')
-}
-```
-
-```
-revalidateTag('products')  → инвалидирует ВСЕ fetch с тегом 'products'
-                             независимо от страницы: /products, /home, /recommendations
-```
-
-> **Совет:** Один fetch может иметь несколько тегов: `next: { tags: ['products', 'homepage'] }`. Это позволяет инвалидировать данные разными событиями.
-
-### revalidatePath vs revalidateTag
-
-| Аспект | revalidatePath | revalidateTag |
-|--------|---------------|---------------|
-| **Что инвалидирует** | Конкретные пути URL | Все fetch с указанным тегом |
-| **Гранулярность** | По маршруту | По логической группе данных |
-| **Связь с источником** | Привязана к URL страницы | Привязана к данным, а не к странице |
-| **Масштаб** | Один или несколько путей | Все страницы, где используется тег |
-| **Использование** | Простые CRUD | Сложные зависимости данных |
-| **Пример** | `revalidatePath('/products')` | `revalidateTag('products')` |
-
-```tsx
-// revalidatePath — инвалидирует все страницы по пути
-revalidatePath('/products')
-revalidatePath('/products/123')
-
-// revalidateTag — инвалидирует все fetch с тегом
-// Независимо от того, на какой странице они используются
-revalidateTag('products')
-```
-
-**Когда что выбрать:**
-
-```
-Данные живут на одной странице?
-  → revalidatePath('/products')
-
-Одни данные используются на 3+ страницах?
-  → revalidateTag('products')
-
-Нужна точечная инвалидация конкретного товара?
-  → revalidatePath('/products/123')
-
-Webhook от CMS говорит «обнови всё связанное с товарами»?
-  → revalidateTag('products')
-```
-
-## Кэширование vs Хранение
-
-В Next.js есть два уровня работы с данными:
-
-### Data Cache (кэширование данных)
-
-```
-┌─────────────────────────────────────────────────────────┐
-│                   Data Cache                              │
-│                                                           │
-│  fetch(url, { cache: 'force-cache' })                    │
-│  fetch(url, { next: { revalidate: 60 } })                │
-│                                                           │
-│  Где: Сервер (persistent across requests)                 │
-│  Что: Результат fetch запросов                            │
-│  Когда: При build и runtime                               │
-│  Как работает: Кэширует response от fetch                  │
-└─────────────────────────────────────────────────────────┘
-```
-
-### Request Memoization (мемоизация запросов)
-
-```tsx
-async function getUser(id: string) {
-  return fetch(`https://api.example.com/users/${id}`).then(r => r.json())
-}
-
-export default async function Page() {
-  const [user1, user2] = await Promise.all([
-    getUser('1'),
-    getUser('1'),
-  ])
-
-  return <div>{user1.name}</div>
-}
-```
-
-### Full Route Cache
-
-```
-┌─────────────────────────────────────────────────────────┐
-│                  Full Route Cache                         │
-│                                                           │
-│  Кэширует: HTML + RSC Payload целиком                    │
-│  Где: Сервер                                              │
-│  Когда: При build (статические страницы)                  │
-│  Как отключить:                                           │
-│    - cookies() / headers() в серверном компоненте         │
-│    - fetch с cache: 'no-store'                            │
-│    - export const dynamic = 'force-dynamic'               │
-└─────────────────────────────────────────────────────────┘
-```
-
-### Router Cache (клиентский)
-
-```
-┌─────────────────────────────────────────────────────────┐
-│                  Router Cache (Браузер)                   │
-│                                                           │
-│  Кэширует: RSC Payload visited routes                    │
-│  Где: Клиент (браузер)                                   │
-│  Когда: При навигации                                     │
-│  Duration: Сессия (до обновления страницы)                │
-│  Как очистить: router.refresh()                          │
-└─────────────────────────────────────────────────────────┘
-```
-
-## Глобальная настройка кэширования
-
-```tsx
-// next.config.js
-module.exports = {
-  experimental: {
-    // В Next.js 15+ fetch по умолчанию не кэшируется при build
-    // Для кэширования нужно явно указывать cache: 'force-cache'
-    // или next: { revalidate: ... }
-  }
-}
-```
-
-> **Важно:** В Next.js 15+ поведение по умолчанию изменилось. `fetch` больше **не кэшируется** по умолчанию при `build`. Для кэширования нужно явно указывать `cache: 'force-cache'` или `next: { revalidate: ... }`.
-
-## Сравнение с Nuxt.js
-
-> **Nuxt:** В Nuxt кэширование работает иначе. `useFetch` автоматически кэширует данные в **payload** (передаётся с SSR). На клиенте данные восстанавливаются из payload без повторного запроса. Для HTTP-кэширования используется `useFetch(url, { $fetch: { headers: { 'Cache-Control': '...' } } })` или Nitro caching rules в `nuxt.config.ts`. Нет встроенного Data Cache как в Next.js — кэширование делегируется CDN/браузеру или серверным middleware.
-
-**Next.js:**
-
-```tsx
-// Кэш по умолчанию (force-cache)
-const data = await fetch('/api/data').then(r => r.json())
-
-// Без кэша
-const data = await fetch('/api/data', { cache: 'no-store' }).then(r => r.json())
-
-// Кэш с revalidation
-const data = await fetch('/api/data', { next: { revalidate: 60 } }).then(r => r.json())
-
-// On-demand revalidation
-revalidatePath('/data')
-revalidateTag('data')
-```
-
-**Nuxt:**
+`revalidatePath` и `revalidateTag` вызывают в Server Action или Route Handler. Обе функции чистят Data Cache и Full Route Cache, разница в том, что именно считается устаревшим:
 
 ```ts
-// useFetch автоматически кэширует в payload (SSR → клиент)
-const { data } = await useFetch('/api/data')
+// app/actions/posts.ts
+'use server'
 
-// Без кэша (каждый раз новый запрос)
-const { data } = await useFetch('/api/data', { 
-  $fetch: { headers: { 'Cache-Control': 'no-store' } } 
-})
+import { revalidateTag } from 'next/cache'
 
-// Серверное кэширование через routeRules (nuxt.config.ts)
-export default defineNuxtConfig({
-  routeRules: {
-    '/api/data': { swr: true },
-    '/blog/**': { isr: 3600 },
-    '/static/**': { static: true },
-  }
-})
-
-// Обновление данных на клиенте
-await refreshNuxtData('data-key')
-```
-
-**Ключевые отличия:**
-- Next.js имеет **Data Cache** — серверный кэш fetch-запросов с granular control
-- Nuxt кэширует данные в **payload** (передаётся с SSR) и делегирует HTTP-кэширование Nitro
-- Next.js: `revalidatePath` / `revalidateTag` для on-demand revalidation
-- Nuxt: `refreshNuxtData()` для клиентского обновления, `routeRules.isr` для серверного
-
-> **Nuxt:** В Nuxt нет прямого аналога `revalidatePath` / `revalidateTag`. Для обновления данных используется: 1) `refreshNuxtData()` — принудительно перезагружает данные на клиенте; 2) `clearNuxtData()` — очищает кэш; 3) Nitro caching rules (`routeRules` в `nuxt.config.ts`) для серверного кэширования с `swr`, `static`, `isr`. ISR в Nuxt настраивается через `routeRules: { '/blog/**': { isr: 3600 } }`.
-
-## Best Practices
-
-### 1. Выбирай стратегию кэширования осознанно
-
-```tsx
-// Статические данные — кэшируем навсегда
-const features = await fetch('https://api.example.com/features', {
-  cache: 'force-cache',
-}).then(r => r.json())
-
-// Динамические данные — без кэша
-const user = await fetch('https://api.example.com/me', {
-  cache: 'no-store',
-  headers: { Authorization: `Bearer ${token}` },
-}).then(r => r.json())
-
-// Редко меняющиеся данные — с revalidate
-const products = await fetch('https://api.example.com/products', {
-  next: { revalidate: 3600 },
-}).then(r => r.json())
-```
-
-### 2. Используй теги для гранулярной инвалидации
-
-```tsx
-// Страница товаров
-const products = await fetch('/api/products', {
-  next: { tags: ['products'] }
-}).then(r => r.json())
-
-// Страница рекомендаций (использует те же данные)
-const recommendations = await fetch('/api/products?featured=true', {
-  next: { tags: ['products'] }
-}).then(r => r.json())
-
-// При обновлении — инвалидируем все сразу
-revalidateTag('products')
-```
-
-### 3. Разделяй статический и динамический контент
-
-```tsx
-import { Suspense } from 'react'
-
-export default async function HomePage() {
-  return (
-    <div>
-      {/* Статический — кэшируется */}
-      <HeroSection />
-
-      {/* Динамический — без кэша */}
-      <Suspense fallback={<FeedSkeleton />}>
-        <UserFeed />
-      </Suspense>
-    </div>
-  )
+export async function publishPost(id: string) {
+  await db.post.update({ where: { id }, data: { published: true } })
+  revalidateTag('posts')
 }
 ```
 
-### 4. Очищай Router Cache после мутаций
+`revalidateTag('posts')` удаляет все записи, помеченные этим тегом, на каком бы маршруте они ни использовались. Чтобы метка появилась, `fetch` должен быть кэшируемым и нести `next: { tags: ['posts'] }`. `revalidatePath('/posts')` работает по адресу: чистит сегменты ниже указанного пути, включая вложенные страницы.
 
-```tsx
-'use client'
+| | `revalidatePath` | `revalidateTag` |
+|---|---|---|
+| Объект инвалидации | Маршрут и его сегменты | Все `fetch` с тегом |
+| Привязка | К URL | К данным |
+| Когда выбирать | Один известный маршрут, один источник данных | Данные живут на нескольких страницах или приходят из webhook |
+| Пример | `revalidatePath('/products/123')` | `revalidateTag('products')` |
 
-import { useRouter } from 'next/navigation'
+Если товар показывается в каталоге, на главной и в блоке рекомендаций, инвалидация по тегу обновит все три места одним вызовом. Если у страницы ровно один источник и адрес известен из формы, хватает `revalidatePath`.
 
-export function DeleteButton({ id }: { id: string }) {
-  const router = useRouter()
+## Правила и антипаттерны
 
-  const handleDelete = async () => {
-    await deleteItem(id)
-    router.refresh()
-  }
+### `revalidate: 0` вместо `no-store`
 
-  return <button onClick={handleDelete}>Удалить</button>
-}
-```
+Нулевой TTL не даёт кэша: запись считается устаревшей сразу, и маршрут рендерится по запросу. Для отказа от кэширования это работает, но читается хуже `cache: 'no-store'`, потому что выглядит как настройка срока, а не как выключенный кэш.
 
-## Антипаттерны
+### Персональные данные в общем кэше
 
-### 1. revalidate: 0
+Data Cache и Full Route Cache общие для всех пользователей. Статический маршрут профиля собирается один раз, и его HTML с данными одного пользователя уйдёт другому. `cookies()` переводит маршрут в динамический рендер, но и тогда персональные ответы не кладут в кэш: записи лежат на общем диске и переживают выход пользователя из системы. Кэшировать имеет смысл данные, одинаковые для всех.
 
-```tsx
-// ❌ Бессмысленно — кэш сразу невалиден
-const data = await fetch('/api/data', {
-  next: { revalidate: 0 }
-}).then(r => r.json())
+### Слишком широкий тег
 
-// ✅ Используй no-store для динамических данных
-const data = await fetch('/api/data', {
-  cache: 'no-store'
-}).then(r => r.json())
+Тег `data` на всех запросах приложения означает, что любая мутация инвалидирует весь кэш. Метки стоит привязывать к сущностям и проверять, что один тег объединяет данные, которые действительно устаревают вместе.
 
-// ✅ Или revalidate с разумным TTL
-const data = await fetch('/api/data', {
-  next: { revalidate: 60 }
-}).then(r => r.json())
-```
+### router.refresh() вместо инвалидации
 
-### 2. Забывать про Router Cache
+Refresh перерисовывает маршрут, но не чистит серверные кэши. Если HTML лежит в Full Route Cache, клиент получит тот же самый результат, просто лишним запросом. Обратная ошибка тоже встречается: инвалидация в Route Handler по webhook не обновляет открытые вкладки, потому что обработчик не привязан к маршруту пользователя, и здесь без refresh или перезагрузки не обойтись.
 
-```tsx
-// ❌ После мутации данные не обновятся из-за Router Cache
-export async function updateItem(formData: FormData) {
-  await db.item.update({ /* ... */ })
-  revalidatePath('/items')
-  // Пользователь может не увидеть изменения!
-}
+## Сравнение с Nuxt
 
-// ✅ Добавь router.refresh() на клиенте
-'use client'
-import { useRouter } from 'next/navigation'
+В Nuxt данные при серверном рендере сериализуются в payload внутри HTML и восстанавливаются на клиенте без повторного запроса. `useFetch` и `useAsyncData` дедуплицируют вызовы по ключу, а кэш между запросами задают правилами Nitro в `routeRules` (`swr`, `isr`, `static`) или внешним хранилищем.
 
-export function UpdateForm() {
-  const router = useRouter()
-  
-  return (
-    <form action={async (formData) => {
-      await updateItem(formData)
-      router.refresh()
-    }}>
-      {/* ... */}
-    </form>
-  )
-}
-```
+Отдельного серверного кэша ответов с TTL и тегами, как Data Cache, в Nuxt нет. Инвалидация тоже устроена иначе: `refreshNuxtData` и `clearNuxtData` работают на клиенте, а серверный кэш маршрутов сбрасывают очисткой хранилища Nitro или перезапуском. Next.js даёт теги и `revalidatePath` из коробки, но требует явно включать кэш для каждого `fetch`.
 
-### 3. Кэшировать данные пользователя
+## Разбор вопросов с собеседований
 
-```tsx
-// ❌ Данные пользователя в кэше — другие пользователи увидят чужие данные
-export default async function ProfilePage() {
-  const user = await fetch('https://api.example.com/me').then(r => r.json())
-  return <div>{user.name}</div>
-}
+### Почему одинаковый fetch выполнился дважды
 
-// ✅ Всегда no-store для данных конкретного пользователя
-export default async function ProfilePage() {
-  const token = cookies().get('auth-token')?.value
-  const user = await fetch('https://api.example.com/me', {
-    cache: 'no-store',
-    headers: { Authorization: `Bearer ${token}` },
-  }).then(r => r.json())
-  return <div>{user.name}</div>
-}
-```
+Поверхностный ответ объясняет это отсутствием кэша. На деле memoization сравнивает URL и опции: если второй вызов отличается заголовком, телом или параметром, это другой запрос. Второй случай — выход за пределы одного рендера: после ответа записи очищаются, и новый запрос страницы снова идёт в сеть. Третий — обращение к базе без `fetch`, которое React не дедуплицирует, пока функция не обёрнута в `cache`.
 
-### 4. Один тег для всех данных
+### revalidatePath не обновил страницу у пользователя
 
-```tsx
-// ❌ Слишком широкий тег — инвалидирует всё
-revalidateTag('data')
+Типичный ответ — «нужно вызвать `router.refresh()`». Сначала стоит уточнить, откуда пришла инвалидация. Из Server Action Next.js инвалидирует и Router Cache для затронутого маршрута, и новый payload приходит вместе с ответом действия. Из Route Handler, например по webhook, серверные кэши чистятся, а открытые вкладки продолжают держать старый payload: обработчик не знает, какие маршруты у пользователя активны. Здесь и нужен refresh, перезагрузка или переход, после которого запись в Router Cache истечёт.
 
-// ✅ Гранулярные теги
-revalidateTag('products')
-revalidateTag('categories')
-revalidateTag('user-profile')
-```
+### Можно ли включить force-cache для страницы профиля
+
+Ответ «да, достаточно передать токен в `fetch`» пропускает кэш HTML: если маршрут не читает `cookies()` или `headers()`, он соберётся статически, и разметка профиля достанется всем. С `cookies()` маршрут рендерится по запросу, но персональные ответы всё равно не кэшируют: они лежат на общем диске и переживают выход из системы. Для таких страниц оставляют `no-store`, а кэшируют общие части интерфейса.
 
 ## Ключевые тезисы для интервью
 
-- Next.js имеет четыре уровня кэша: Request Memoization, Data Cache, Full Route Cache и Router Cache, каждый со своим местом хранения и временем жизни.
-- Request Memoization дедуплицирует одинаковые fetch-запросы внутри одного рендера, хранясь в памяти Node.js только на время render.
-- Data Cache сохраняет результаты fetch на диске сервера, позволяя избегать повторных HTTP-запросов между разными запросами пользователей.
-- Full Route Cache хранит готовый HTML + RSC Payload для статических страниц, возвращаясь без повторного выполнения page.tsx.
-- Router Cache находится в памяти браузера и ускоряет навигацию между посещёнными маршрутами, живя до F5 или router.refresh().
-- Time-based revalidation обновляет кэш по таймеру по модели stale-while-revalidate: пользователь получает старые данные мгновенно, а фоновый запрос обновляет кэш.
-- On-demand revalidation через revalidatePath или revalidateTag позволяет сбрасывать кэш по событию, например после CRUD-операций.
-- revalidatePath инвалидирует кэш по URL, а revalidateTag — по логической группе данных независимо от страницы.
-- revalidatePath и revalidateTag очищают серверные кэши, но не Router Cache в браузере; для этого нужен router.refresh().
-- Статические данные кэшируются навсегда, динамические данные пользователя должны использовать cache: 'no-store', а редко меняющиеся — next.revalidate.
-- Использование широких тегов вроде 'data' и revalidate: 0 усложняет инвалидацию и ведёт к неожиданному поведению.
+- Четыре уровня кэша проверяются в порядке от клиента к серверу: Router Cache, Full Route Cache, затем Request Memoization и Data Cache внутри рендера.
+- Request Memoization дедуплицирует одинаковые `fetch` в одном рендере и ничего не хранит между запросами; для ORM есть `cache` из React.
+- Data Cache хранит ответы `fetch` на диске, переживает деплой, управляется через `cache`, `next.revalidate` и `next.tags`; в Next.js 15 `fetch` без опций в него не попадает.
+- Full Route Cache хранит HTML и RSC payload статического маршрута, сбрасывается деплоем и отключается динамическими API, `no-store` или `force-dynamic`.
+- Router Cache живёт в памяти браузера: layout и скелетоны переиспользуются, страницы с Next.js 15 по умолчанию не кэшируются, история назад/вперёд восстанавливается из кэша.
+- `revalidate` работает по модели stale-while-revalidate, а `revalidatePath` и `revalidateTag` чистят кэш сразу и в Server Action доходят до Router Cache.
+- Персональные данные нельзя кэшировать ни в Data Cache, ни в Full Route Cache: оба общие для всех пользователей.
 
 ## Заключение
 
-Кэширование в Next.js — это многоуровневая система, где каждый уровень решает свою задачу: от дедупликации запросов внутри одного рендера до ускорения навигации в браузере. Понимание разницы между Data Cache, Full Route Cache и Router Cache позволяет выбирать правильную стратегию для статических, динамических и персонализированных данных. Time-based и on-demand ревалидация дают гибкость в управлении актуальностью контента. Главное — не забывать очищать Router Cache после мутаций и не кэшировать данные конкретного пользователя на сервере. Попробуйте явно задать cache и revalidate в своих fetch-запросах и проверьте, какие кэши участвуют в каждом сценарии.
+Кэширование в Next.js складывается из четырёх механизмов с разными сроками жизни: дедупликации внутри рендера, ответов `fetch` на диске, готового HTML маршрута и payload в браузере. Серверные кэши ускоряют всех пользователей, клиентский ускоряет переходы внутри вкладки, и очистка одного не затрагивает остальные. Таймер подходит для данных, меняющихся предсказуемо, а теги и пути — для событий вроде публикации или webhook. Персональные данные остаются вне общего кэша, а поведение проверяют сборкой, потому что dev-режим кэширует иначе.
 
 ## Полезные ссылки
 
-- [Caching in Next.js](https://nextjs.org/docs/app/building-your-application/caching)
-- [Data Fetching and Caching](https://nextjs.org/docs/app/building-your-application/data-fetching/fetching-caching-and-revalidating)
-- [Server Actions and Mutations](https://nextjs.org/docs/app/building-your-application/data-fetching/server-actions-and-mutations)
-- [Routing: Linking and Navigating](https://nextjs.org/docs/app/building-your-application/routing/linking-and-navigating)
+- [Caching in Next.js (previous model)](https://nextjs.org/docs/app/guides/caching-without-cache-components)
+- [fetch API reference](https://nextjs.org/docs/app/api-reference/functions/fetch)
+- [revalidatePath](https://nextjs.org/docs/app/api-reference/functions/revalidatePath)
+- [revalidateTag](https://nextjs.org/docs/app/api-reference/functions/revalidateTag)
+- [staleTimes](https://nextjs.org/docs/app/api-reference/config/next-config-js/staleTimes)
+- [useRouter](https://nextjs.org/docs/app/api-reference/functions/use-router)
+- [Nuxt Data Fetching](https://nuxt.com/docs/getting-started/data-fetching)

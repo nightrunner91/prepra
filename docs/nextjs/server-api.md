@@ -1,32 +1,30 @@
 ﻿---
 title: "Next.js Server API: headers, cookies, cache"
 section: nextjs
-description: "Обзор серверных API Next.js App Router: чтение заголовков и cookies, навигация, инвалидация кэша и клиентские хуки. Разбираем синтаксис и ограничения."
+description: "Как next/headers, next/navigation и next/cache читают запрос, управляют редиректами и сбрасывают кэш. Почему часть API включает динамический рендеринг."
 order: 8
 tags: ["nextjs", "next-headers", "next-navigation", "next-cache", "cookies", "server-components"]
 questions:
-  - "Какие API входят в next/headers и для чего они используются"
-  - "Чем отличается headers() от cookies() по возможностям записи"
-  - "Почему redirect нельзя вызывать внутри try/catch"
-  - "Какие методы доступны у useRouter в Client Components"
-  - "Чем revalidatePath отличается от revalidateTag"
-  - "Какие API делают маршрут динамическим"
-  - "Где можно изменять cookies: в Server Component или Server Action"
-  - "Как работает draftMode и зачем нужен режим черновика"
+  - "Какие функции входят в next/headers и как они влияют на рендеринг маршрута"
+  - "Почему redirect и notFound нельзя вызывать внутри try/catch"
+  - "Чем revalidatePath отличается от revalidateTag и как выбрать профиль revalidateTag"
+  - "Почему запись cookies запрещена в Server Components"
+  - "Как draftMode обходит кэширование и какой cookie он использует"
+  - "Когда useSearchParams требует Suspense boundary"
+  - "Какие API переводят маршрут в динамический рендеринг, а какие нет"
 answers:
-  - "В next/headers входят headers() для чтения HTTP-заголовков, cookies() для работы с cookies и draftMode() для управления режимом черновика при предпросмотре неопубликованного контента из CMS. Все три работают только на сервере и делают маршрут динамическим."
-  - "headers() возвращает read-only объект — доступны только чтение (get, has, entries), нет методов set/delete; cookies() в Server Components тоже только читается, но в Server Functions и Route Handlers можно писать через set/delete с опциями httpOnly, maxAge, sameSite."
-  - "redirect() не возвращает управление, а бросает ошибку NEXT_REDIRECT, которую обрабатывает Next.js на верхнем уровне. Внутри try/catch она будет перехвачена как обычная ошибка, и редирект не сработает."
-  - "useRouter в Client Components даёт push (навигация с добавлением в историю), replace (без добавления), refresh (обновление текущей страницы), prefetch (предзагрузка маршрута), back и forward. Для обычной навигации предпочтительнее <Link>."
-  - "revalidatePath инвалидирует кэш конкретного пути (revalidatePath('/blog/post-1') или с типом 'page'/'layout'); revalidateTag — все fetch-данные, помеченные тегом через next: { tags }. Оба работают только в Server Functions и Route Handlers."
-  - "headers(), cookies(), draftMode() и использование searchParams в page-компонентах автоматически отключают статическую генерацию. Страница рендерится при каждом запросе вместо кэширования."
-  - "В Server Components cookies можно только читать — вызов set() приведёт к ошибке. Писать (set/delete) можно только в Server Functions и Route Handlers."
-  - "draftMode() работает через cookie __prerender_bypass, который генерируется при каждом next build, и при включении обходит кэширование. Нужен для предпросмотра неопубликованного контента из CMS: draft.enable() вызывается в Route Handler, а isEnabled проверяет статус."
+  - "В next/headers входят headers() для чтения HTTP-заголовков, cookies() для чтения и записи cookies и draftMode() для управления режимом черновика. Все три асинхронные и читают данные запроса, поэтому их вызов в page или layout переводит маршрут в динамический рендеринг, если не включены Cache Components."
+  - "Обе функции прерывают рендеринг, выбрасывая специальную ошибку: NEXT_REDIRECT у redirect() и NEXT_HTTP_ERROR_FALLBACK;404 у notFound(). Блок catch перехватит её как обычную ошибку, поэтому вызов оставляют вне try или пропускают ошибку дальше через unstable_rethrow()."
+  - "revalidatePath инвалидирует конкретный URL или route file страницы или layout, а revalidateTag помечает устаревшими все данные с указанным тегом на любых страницах. У revalidateTag обязателен профиль: 'max' отдаёт stale-ответ и обновляет данные в фоне, а { expire: 0 } заставляет следующий запрос ждать свежие данные."
+  - "Cookies меняют заголовок Set-Cookie исходящего ответа, а Server Component рендерится в поток ответа, где заголовки уже нельзя менять. Читать cookies в Server Component можно, записывать и удалять их разрешено только в Server Functions и Route Handlers."
+  - "draftMode() выставляет cookie __prerender_bypass, значение которого заново генерируется при каждом next build. Пока режим включён, области 'use cache' пересчитываются на каждом запросе и не сохраняют результат в кэш."
+  - "При пререндеринге статической страницы вызов useSearchParams() переводит клиентское дерево до ближайшего Suspense boundary в клиентский рендеринг. В production сборка статической страницы без Suspense падает, поэтому компонент с хуком оборачивают в Suspense."
+  - "Без Cache Components динамический рендеринг включают headers(), cookies(), draftMode() и чтение searchParams в page. Клиентские хуки useSearchParams() и usePathname() не переводят серверный маршрут в динамический режим, а useSearchParams() влияет только на клиентский пререндер через Suspense."
 ---
 
 # Next.js Server API: headers, cookies, cache
 
-Next.js App Router предоставляет набор серверных и клиентских API для работы с запросом, навигацией и кэшированием. Правильный выбор между `headers()`, `cookies()`, `redirect()` и хуками `useRouter()` определяет архитектуру страницы и её производительность. В статье разберём синтаксис, примеры и ограничения каждой функции, а также соберём их в сводную таблицу.
+Страница профиля показывает имя пользователя из cookie, и после добавления `cookies()` в layout её перестаёт отдавать статический кэш. Так проявляется граница между данными, известными на этапе сборки, и данными конкретного запроса. Пакет `next/headers` открывает вторые: заголовки, cookies и режим черновика. Все функции пакета асинхронные с Next.js 15 и работают только на сервере.
 
 ## Содержание
 
@@ -37,76 +35,53 @@ Next.js App Router предоставляет набор серверных и �
 5. [Сводная таблица](#сводная-таблица)
 6. [Лучшие практики](#лучшие-практики)
 7. [Динамический рендеринг](#динамический-рендеринг)
-8. [Ключевые тезисы для интервью](#ключевые-тезисы-для-интервью)
-9. [Заключение](#заключение)
-10. [Полезные ссылки](#полезные-ссылки)
+8. [Разбор вопросов с собеседований](#разбор-вопросов-с-собеседований)
+9. [Ключевые тезисы для интервью](#ключевые-тезисы-для-интервью)
+10. [Заключение](#заключение)
+11. [Полезные ссылки](#полезные-ссылки)
 
 ---
 
 ## next/headers
 
+`next/headers` даёт доступ к данным входящего запроса на сервере. Без Cache Components любой вызов из этого пакета в `layout` или `page` переводит маршрут в динамический рендеринг. С Cache Components вызов вне `<Suspense>` не даёт маршруту пререндериться, а внутри `<Suspense>` на запросе стримится только его поддерево.
+
 ### headers()
 
-**Назначение:** Чтение HTTP заголовков входящего запроса в Server Components.
+Заголовок `user-agent` или `authorization` нужен серверному компоненту, чтобы выбрать разметку или передать токен во внутренний API. Функция `headers()` возвращает read-only объект Web Headers, поэтому чтение идёт стандартными методами `get()`, `has()`, `entries()`, `keys()`, `values()` и `forEach()`.
 
-**Импорт:**
-```tsx
-import { headers } from 'next/headers'
-```
-
-**Пример использования:**
 ```tsx
 import { headers } from 'next/headers'
 
 export default async function Page() {
   const headersList = await headers()
   const userAgent = headersList.get('user-agent')
-  const authorization = headersList.get('authorization')
-  
-  return <div>User Agent: {userAgent}</div>
+
+  return <p>Клиент: {userAgent}</p>
 }
 ```
 
-**Важно:**
-- Асинхронная функция (начиная с Next.js 15)
-- Возвращает **read-only** объект Headers
-- Нельзя изменять заголовки (нет методов `set` или `delete`)
-- Использование делает маршрут динамическим (отключает статическую генерацию)
-
-**Доступные методы:**
-- `get(name)` - получить значение заголовка
-- `has(name)` - проверить наличие заголовка
-- `entries()` - итератор всех пар ключ/значение
-- `keys()` - итератор ключей
-- `values()` - итератор значений
-- `forEach()` - выполнить функцию для каждой пары
-
----
+Методов `set()` и `delete()` у объекта нет: входящий запрос уже сформирован клиентом. Значение `authorization` тоже приходит от клиента, поэтому доверять ему без проверки нельзя, если перед приложением нет прокси, который перезаписывает этот заголовок.
 
 ### cookies()
 
-**Назначение:** Чтение и запись HTTP cookies в Server Components, Server Functions и Route Handlers.
+Cookies хранят тему интерфейса или сессию, и компоненту нужно их прочитать. В Server Component доступно только чтение, а запись и удаление разрешены в Server Functions и Route Handlers. Причина в HTTP: установка cookie меняет заголовок `Set-Cookie` исходящего ответа, а Server Component рендерится в уже начатый поток, где заголовки менять поздно.
 
-**Импорт:**
-```tsx
-import { cookies } from 'next/headers'
-```
-
-**Примеры:**
-
-#### Чтение cookie:
 ```tsx
 import { cookies } from 'next/headers'
 
 export default async function Page() {
   const cookieStore = await cookies()
   const theme = cookieStore.get('theme')
-  
-  return <div>Current theme: {theme?.value}</div>
+
+  return <p>Тема: {theme?.value}</p>
 }
 ```
 
-#### Запись cookie (только в Server Functions или Route Handlers):
+Объект `cookieStore` даёт методы `get()`, `getAll()`, `has()`, `set()` и `delete()`. В Server Component вызовы `set()` и `delete()` завершатся ошибкой, поэтому запись переносят в Server Action или Route Handler.
+
+Когда пользователь переключает тему, обработчик формы вызывает Server Action. В Server Function метод `set()` добавляет `Set-Cookie` в ответ и может сразу вернуть обновлённый UI.
+
 ```tsx
 'use server'
 
@@ -114,77 +89,21 @@ import { cookies } from 'next/headers'
 
 export async function setTheme(theme: string) {
   const cookieStore = await cookies()
-  cookieStore.set('theme', theme, { 
-    secure: true,
+  cookieStore.set('theme', theme, {
     httpOnly: true,
-    maxAge: 60 * 60 * 24 * 30 // 30 дней
+    secure: true,
+    sameSite: 'lax',
+    maxAge: 60 * 60 * 24 * 30,
   })
 }
 ```
 
-#### Удаление cookie:
-```tsx
-'use server'
-
-import { cookies } from 'next/headers'
-
-export async function deleteTheme() {
-  const cookieStore = await cookies()
-  cookieStore.delete('theme')
-}
-```
-
-**Важно:**
-- Асинхронная функция (начиная с Next.js 15)
-- В Server Components можно только **читать** cookies
-- В Server Functions и Route Handlers можно **читать и писать**
-- Использование делает маршрут динамическим
-
-**Доступные методы:**
-- `get(name)` - получить cookie по имени
-- `getAll()` - получить все cookies
-- `has(name)` - проверить наличие cookie
-- `set(name, value, options)` - установить cookie
-- `delete(name)` - удалить cookie
-
-**Опции при установке cookie:**
-- `expires` - дата истечения
-- `maxAge` - время жизни в секундах
-- `domain` - домен
-- `path` - путь (по умолчанию `/`)
-- `secure` - только HTTPS
-- `httpOnly` - недоступна для JavaScript
-- `sameSite` - контроль кросс-доменных запросов (`lax`, `strict`, `none`)
-
----
+Опции передаются браузеру вместе с cookie. `httpOnly` скрывает значение от JavaScript на клиенте, `secure` разрешает cookie только по HTTPS, `sameSite` ограничивает кросс-сайтовые запросы, `maxAge` задаёт срок жизни в секундах, а `path` по умолчанию равен `/`. Удаление выполняют через `cookieStore.delete(name)` в тех же местах, где разрешена запись; метод работает только на том же домене и протоколе, где cookie была установлена.
 
 ### draftMode()
 
-**Назначение:** Управление режимом черновика для предпросмотра неопубликованного контента из CMS.
+Редактор CMS хочет видеть неопубликованную статью до релиза, а обычные посетители не должны получать её из кэша. Режим черновика включается cookie `__prerender_bypass`, значение которого заново генерируется при каждом `next build`, поэтому подобрать его нельзя. В Server Component проверяют признак `isEnabled`, а меняют режим только в Route Handler.
 
-**Импорт:**
-```tsx
-import { draftMode } from 'next/headers'
-```
-
-**Примеры:**
-
-#### Проверка статуса:
-```tsx
-import { draftMode } from 'next/headers'
-
-export default async function Page() {
-  const { isEnabled } = await draftMode()
-  
-  return (
-    <div>
-      Draft Mode is {isEnabled ? 'Enabled' : 'Disabled'}
-    </div>
-  )
-}
-```
-
-#### Включение режима (в Route Handler):
 ```tsx
 import { draftMode } from 'next/headers'
 
@@ -195,220 +114,99 @@ export async function GET() {
 }
 ```
 
-#### Выключение режима:
-```tsx
-import { draftMode } from 'next/headers'
-
-export async function GET() {
-  const draft = await draftMode()
-  draft.disable()
-  return new Response('Draft mode disabled')
-}
-```
-
-**Важно:**
-- Асинхронная функция (начиная с Next.js 15)
-- Работает через cookie `__prerender_bypass`
-- При включении обходит кэширование
-- Новое значение cookie генерируется при каждом `next build`
-
----
+Метод `enable()` ставит cookie, а `disable()` удаляет её. Пока режим включён, код внутри директивы `'use cache'` пересчитывается на каждом запросе и не пишет результат в кэш, поэтому предпросмотр не застревает в старых данных. Внутри caching-директив доступно только чтение `isEnabled`; вызывать там `cookies()` и `headers()` нельзя.
 
 ## next/navigation
 
+Функции навигации из `next/navigation` прерывают рендер текущего сегмента, а не возвращают JSX или Response. Next.js ловит специальную ошибку на границе и превращает её в редирект или 404. Клиентские хуки работают иначе: они читают URL и вызывают переходы уже после загрузки страницы.
+
 ### redirect()
 
-**Назначение:** Перенаправление пользователя на другой URL.
+Пользователь открыл страницу поста, которого нет, и его нужно отправить на вход. Вызов `redirect('/login')` завершает рендер и выбрасывает ошибку `NEXT_REDIRECT`; TypeScript знает, что функция возвращает `never`, поэтому `return` не нужен.
 
-**Импорт:**
-```tsx
-import { redirect } from 'next/navigation'
-```
-
-**Пример:**
 ```tsx
 import { redirect } from 'next/navigation'
 
-export default async function Page({ params }) {
+export default async function PostPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const data = await fetchData(id)
-  
-  if (!data) {
-    redirect('/login')
-  }
-  
-  return <div>{data.title}</div>
+  const post = await getPost(id)
+
+  if (!post) redirect('/login')
+  return <article>{post.title}</article>
 }
 ```
 
-**Параметры:**
-```tsx
-redirect(path: string, type?: 'replace' | 'push')
-```
+Ошибку `NEXT_REDIRECT` перехватывает любой `try/catch` на пути вызова, и редирект не срабатывает. Вызывай `redirect()` вне `try` или пропускай ошибку дальше через `unstable_rethrow()`. Второй аргумент задаёт тип перехода: `'replace'` по умолчанию заменяет запись в истории, `'push'` добавляет новую (он же используется по умолчанию в Server Actions); в Server Components аргумент не влияет ни на что.
 
-**Важно:**
-- Бросает ошибку `NEXT_REDIRECT` - вызывайте **вне** блока `try/catch`
-- В Server Actions использует 303 redirect
-- В остальных случаях использует 307 redirect
-- Поддерживает абсолютные URL для внешних ссылок
-- В Client Components работает только при рендеринге, не в обработчиках событий
-
-**Альтернатива:** `permanentRedirect()` для 308 redirect
-
----
+В Server Action с JavaScript переход выполняется на клиенте, а при прогрессивном улучшении формы сервер отвечает 303. В остальных случаях `redirect()` отвечает 307, а `permanentRedirect()` отвечает 308. Функция работает при рендеринге в Server и Client Components, в Server Functions и Route Handlers, но не в клиентских обработчиках событий: там нужен `useRouter()`. Абсолютные URL разрешены, поэтому редирект может вести на внешний сайт.
 
 ### notFound()
 
-**Назначение:** Отображение страницы 404 (not-found).
+Когда ресурса нет, пользователю нужен 404 и страница `not-found.tsx`. Функция `notFound()` выбрасывает `NEXT_HTTP_ERROR_FALLBACK;404`, рендерит ближайший файл `not-found.tsx` и добавляет `<meta name="robots" content="noindex" />`, чтобы поисковики не индексировали ответ.
 
-**Импорт:**
-```tsx
-import { notFound } from 'next/navigation'
-```
-
-**Пример:**
 ```tsx
 import { notFound } from 'next/navigation'
 
-export default async function Page({ params }) {
-  const { id } = await params
-  const user = await fetchUser(id)
-  
-  if (!user) {
-    notFound()
-  }
-  
-  return <div>{user.name}</div>
+export default async function PostPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params
+  const post = await getPost(slug)
+
+  if (!post) notFound()
+  return <article>{post.title}</article>
 }
 ```
 
-**Важно:**
-- Бросает ошибку `NEXT_HTTP_ERROR_FALLBACK;404`
-- Автоматически добавляет `<meta name="robots" content="noindex" />`
-- Рендерит файл `not-found.tsx` в текущем сегменте маршрута
-- Не требует `return` благодаря TypeScript типу `never`
-
----
+Функция доступна в Server Components, Server Functions и Route Handlers; в Client Components её не вызывают. Как и у `redirect()`, общий `try/catch` подавляет выброшенную ошибку, и 404 не показывается. Тип `never` позволяет обойтись без `return` и сохраняет сужение `post` после проверки.
 
 ### useRouter()
 
-**Назначение:** Программная навигация в Client Components.
+В обработчике клика `redirect()` не работает: рендер уже завершён, бросать ошибку негде. Для перехода из события нужен `useRouter()` в Client Component.
 
-**Импорт:**
-```tsx
-import { useRouter } from 'next/navigation'
-```
-
-**Пример:**
 ```tsx
 'use client'
 
 import { useRouter } from 'next/navigation'
 
-export default function Page() {
+export function GoDashboard() {
   const router = useRouter()
-  
   return (
-    <button onClick={() => router.push('/dashboard')}>
-      Go to Dashboard
+    <button onClick={() => router.push('/dashboard', { scroll: false })}>
+      В дашборд
     </button>
   )
 }
 ```
 
-**Доступные методы:**
-- `push(href, options)` - навигация с добавлением в историю
-- `replace(href, options)` - навигация без добавления в историю
-- `refresh()` - обновление текущей страницы
-- `prefetch(href)` - предварительная загрузка маршрута
-- `back()` - назад
-- `forward()` - вперед
-
-**Важно:**
-- Работает только в Client Components
-- Для навигации предпочитайте `<Link>` компонент
-- Опция `scroll: false` отключает прокрутку вверх
-
----
+Метод `push()` добавляет запись в историю, `replace()` заменяет текущую, `refresh()` заново запрашивает серверные компоненты текущего маршрута и очищает клиентский кэш, но не трогает серверный. `prefetch()` загружает маршрут заранее, `back()` и `forward()` ходят по истории. Опция `scroll: false` сохраняет позицию прокрутки, а по умолчанию переход прокручивает страницу наверх. Для обычных ссылок используй `<Link>`: он префетчит маршрут при появлении в зоне видимости и даёт семантичный якорь.
 
 ## next/cache
 
+После сохранения поста данные изменились в базе, а страницы продолжают отдавать старый HTML и ответы `fetch` из кэша. Пакет `next/cache` даёт две функции для ручной инвалидации: одна работает по пути, другая по тегам данных. Обе вызываются только в Server Functions и Route Handlers.
+
 ### revalidatePath()
 
-**Назначение:** Инвалидация кэшированных данных для конкретного пути.
+Сигнатура функции: `revalidatePath(path, type?)`. Без `type` аргумент задаёт конкретный URL, например `/blog/post-1`. С `type: 'page'` или `'layout'` путь указывает на файл маршрута внутри `app`, например `/blog/[slug]`; для динамических сегментов `type` обязателен, иначе вызов ничего не сделает. Если страница лежит в route group, группу включают в путь. При rewrites нужен destination path, а не адрес из адресной строки.
 
-**Импорт:**
-```tsx
-import { revalidatePath } from 'next/cache'
-```
-
-**Примеры:**
-
-#### Инвалидация конкретной страницы:
-```tsx
-import { revalidatePath } from 'next/cache'
-
-revalidatePath('/blog/post-1')
-```
-
-#### Инвалидация всех страниц с динамическим сегментом:
-```tsx
-import { revalidatePath } from 'next/cache'
-
-revalidatePath('/blog/[slug]', 'page')
-```
-
-#### Инвалидация layout:
-```tsx
-import { revalidatePath } from 'next/cache'
-
-revalidatePath('/blog/[slug]', 'layout')
-```
-
-#### Использование в Server Action:
-```tsx
+```ts
 'use server'
 
 import { revalidatePath } from 'next/cache'
 
-export async function updatePost() {
-  await savePost()
-  revalidatePath('/blog')
+export async function updatePost(id: string) {
+  await savePost(id)
+  revalidatePath(`/blog/${id}`)
 }
 ```
 
-**Параметры:**
-```tsx
-revalidatePath(path: string, type?: 'page' | 'layout')
-```
-
-**Важно:**
-- Работает только в Server Functions и Route Handlers
-- При использовании с rewrites указывайте destination path
-- Инвалидация происходит при следующем посещении пути
-
----
+В Server Function `revalidatePath` сразу обновляет UI, если пользователь открыт на этом пути. В Route Handler путь только помечается для ревалидации: данные пересчитаются при следующем посещении. Другие страницы, которые используют те же данные с тегом, останутся со старым кэшем, поэтому для них нужен `revalidateTag()`.
 
 ### revalidateTag()
 
-**Назначение:** Инвалидация кэшированных данных по тегам.
+Тег навешивают на данные при загрузке: `fetch(url, { next: { tags: ['posts'] } })`, а в функциях с директивой `'use cache'` через `cacheTag('posts')`. Инвалидация по тегу затрагивает все страницы, где эти данные используются, независимо от того, на каком маршруте они отрисованы.
 
-**Импорт:**
-```tsx
-import { revalidateTag } from 'next/cache'
-```
+В Next.js 16 второй аргумент `revalidateTag()` обязателен. Он задаёт окно, в течение которого можно отдавать устаревшие данные. Значение `'max'` включает stale-while-revalidate: первый запрос после инвалидации получает старый ответ и запускает фоновое обновление, свежие данные увидит следующий запрос. Объект `{ expire: 0 }` убирает это окно, и следующий запрос блокируется до пересчёта.
 
-**Пример:**
-
-#### Добавление тега к fetch:
-```tsx
-const posts = await fetch('https://api.example.com/posts', {
-  next: { tags: ['posts'] }
-})
-```
-
-#### Инвалидация по тегу:
-```tsx
+```ts
 'use server'
 
 import { revalidateTag } from 'next/cache'
@@ -419,202 +217,146 @@ export async function addPost() {
 }
 ```
 
-**Параметры:**
-```tsx
-revalidateTag(tag: string, profile?: string | { expire?: number })
-```
-
-**Важно:**
-- Рекомендуется использовать `profile: 'max'` для stale-while-revalidate
-- Инвалидирует данные во всех страницах, использующих этот тег
-- Работает только в Server Functions и Route Handlers
-
----
+Если вебхук вызывает Route Handler и данные нужны свежими немедленно, передавай `{ expire: 0 }`. В Server Action для немедленного истечения тега с обновлением клиентского UI есть `updateTag('posts')`: он не отдаёт stale-ответ. Одноаргументный вызов `revalidateTag('posts')` устарел и ведёт себя как `{ expire: 0 }`.
 
 ## Клиентские хуки
 
+Во время клиентской навигации меняется URL, и компонентам в браузере нужно на это реагировать. Хуки `usePathname()` и `useSearchParams()` читают части адреса, а `useRouter()` меняет его программно. Все они требуют директивы `'use client'`; в Server Component путь и query хуками не читают, а `searchParams` там приходит пропом страницы.
+
 ### usePathname()
 
-**Назначение:** Получение текущего пути URL в Client Components.
+Компоненту навигации нужно подсветить активный пункт меню. `usePathname()` возвращает текущий путь без query string и обновляет компонент при каждом переходе.
 
 ```tsx
 'use client'
 
 import { usePathname } from 'next/navigation'
 
-export default function Page() {
+export function Breadcrumb() {
   const pathname = usePathname()
-  return <div>Current path: {pathname}</div>
+  return <p>Текущий путь: {pathname}</p>
 }
 ```
 
----
+Компонент загружается один раз и перерисовывается при переходах, повторного запроса к серверу не происходит. При rewrites путь в браузере может отличаться от пути пререндера, и тогда `usePathname()` даёт hydration mismatch; значение в таком случае читают после монтирования. С Cache Components и неизвестным динамическим параметром хуку может понадобиться `<Suspense>`.
 
 ### useSearchParams()
 
-**Назначение:** Получение параметров поиска (query string) в Client Components.
+Строка поиска хранит запрос `?q=...`, и компоненту поиска нужно прочитать его на клиенте. `useSearchParams()` возвращает read-only `URLSearchParams` с методами `get()`, `getAll()`, `has()`, `keys()`, `values()`, `entries()`, `forEach()` и `toString()`.
 
 ```tsx
 'use client'
 
 import { useSearchParams } from 'next/navigation'
 
-export default function Page() {
+export function SearchBar() {
   const searchParams = useSearchParams()
-  const query = searchParams.get('q')
-  
-  return <div>Search: {query}</div>
+  return <p>Поиск: {searchParams.get('q')}</p>
 }
 ```
 
-**Важно:** Вызывает клиентский рендеринг до ближайшего Suspense boundary
-
----
+При пререндеринге статической страницы компонент не может получить query заранее, поэтому Next.js переводит клиентское дерево до ближайшего `<Suspense>` в клиентский рендеринг. В начальный HTML попадает фолбэк, а строка поиска подставляется после гидратации. В production статическая страница без `<Suspense>` вокруг такого компонента падает на сборке, хотя в development ошибки может не быть из-за рендера по запросу. Если значение нужно серверному компоненту, его читают из пропа `searchParams` страницы и передают ниже пропсами.
 
 ## Сводная таблица
 
 | API | Импорт | Где работает | Назначение |
 |-----|--------|--------------|------------|
-| `headers()` | `next/headers` | Server Components | Чтение HTTP заголовков |
-| `cookies()` | `next/headers` | Server Components, Server Functions | Работа с cookies |
-| `draftMode()` | `next/headers` | Server Components, Route Handlers | Управление режимом черновика |
-| `redirect()` | `next/navigation` | Server/Client Components, Server Actions | Перенаправление |
-| `notFound()` | `next/navigation` | Server/Client Components | Отображение 404 |
+| `headers()` | `next/headers` | Server Components | Чтение HTTP-заголовков запроса |
+| `cookies()` | `next/headers` | Server Components (чтение), Server Functions и Route Handlers (чтение и запись) | Работа с cookies |
+| `draftMode()` | `next/headers` | Server Components (`isEnabled`), Route Handlers (`enable`/`disable`) | Режим черновика |
+| `redirect()` | `next/navigation` | Server и Client Components при рендеринге, Server Functions, Route Handlers | Перенаправление |
+| `notFound()` | `next/navigation` | Server Components, Server Functions, Route Handlers | Страница 404 |
 | `useRouter()` | `next/navigation` | Client Components | Программная навигация |
 | `usePathname()` | `next/navigation` | Client Components | Текущий путь |
 | `useSearchParams()` | `next/navigation` | Client Components | Параметры поиска |
 | `revalidatePath()` | `next/cache` | Server Functions, Route Handlers | Инвалидация кэша по пути |
-| `revalidateTag()` | `next/cache` | Server Functions, Route Handlers | Инвалидация кэша по тегам |
-
----
+| `revalidateTag()` | `next/cache` | Server Functions, Route Handlers | Инвалидация кэша по тегу |
 
 ## Лучшие практики
 
-### 1. Работа с cookies
+Ошибки обычно возникают на стыке границ: запись там, где разрешено только чтение, или перехват служебной ошибки общим `catch`. Несколько правил помогают не наткнуться на них.
+
+### Не смешивать чтение и запись cookies
+
+В Server Component читай `cookies()` и передавай значение в разметку. Переключатель или форма, которым нужно изменить cookie, вызывают Server Action либо Route Handler; там `cookieStore.set()` и `delete()` работают. Если от cookie зависят кэшированные данные, после изменения вызови `revalidatePath()` или `revalidateTag()`, иначе пользователь останется на старом рендере.
+
+### Не ловить служебные ошибки навигации
+
+Общий `try/catch` вокруг загрузки данных поймает и `NEXT_REDIRECT`, и `NEXT_HTTP_ERROR_FALLBACK;404`. Ограничь `try` только запросом и обработай ошибку загрузки, а решение о редиректе или 404 принимай после блока.
 
 ```tsx
-// ✅ Правильно: чтение в Server Component
-export default async function Page() {
-  const cookieStore = await cookies()
-  const theme = cookieStore.get('theme')
-  return <div>{theme?.value}</div>
-}
+import { redirect } from 'next/navigation'
 
-// ✅ Правильно: запись в Server Action
-'use server'
-export async function updateTheme(theme: string) {
-  const cookieStore = await cookies()
-  cookieStore.set('theme', theme)
-}
-
-// ❌ Неправильно: попытка записи в Server Component
-export default async function Page() {
-  const cookieStore = await cookies()
-  cookieStore.set('theme', 'dark') // Ошибка!
-}
-```
-
-### 2. Обработка ошибок с redirect
-
-```tsx
-// ✅ Правильно: redirect вне try/catch
-export default async function Page({ params }) {
+export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  
+  let post: Post | null = null
+
   try {
-    const data = await fetchData(id)
-    if (!data) redirect('/not-found')
-    return <div>{data.title}</div>
-  } catch (error) {
-    // Обработка других ошибок
-    console.error(error)
-    return <div>Error occurred</div>
+    post = await fetchPost(id)
+  } catch {
+    return <p>Не удалось загрузить пост</p>
   }
-}
 
-// ❌ Неправильно: redirect внутри try/catch
-export default async function Page({ params }) {
-  const { id } = await params
-  
-  try {
-    const data = await fetchData(id)
-    if (!data) redirect('/not-found') // Будет пойман!
-  } catch (error) {
-    // redirect бросает ошибку, которая будет поймана здесь
-  }
+  if (!post) redirect('/not-found')
+  return <article>{post.title}</article>
 }
 ```
 
-### 3. Комбинирование revalidatePath и revalidateTag
+`redirect()` вызывается вне `try`, поэтому его ошибка уходит наверх и превращается в редирект. Если без `try` не обойтись, первым действием в `catch` вызывай экспериментальную `unstable_rethrow(error)` или пропускай ошибку с `digest`, начинающимся с `NEXT_`, дальше.
 
-```tsx
-'use server'
+### Согласовывать путь и тег после мутации
 
-import { revalidatePath, revalidateTag } from 'next/cache'
-
-export async function updatePost(id: string) {
-  await savePost(id)
-  
-  // Инвалидация конкретной страницы
-  revalidatePath(`/blog/${id}`)
-  
-  // Инвалидация всех страниц с постами
-  revalidateTag('posts', 'max')
-}
-```
-
-### 4. Использование headers для авторизации
-
-```tsx
-import { headers } from 'next/headers'
-
-export default async function Page() {
-  const headersList = await headers()
-  const authorization = headersList.get('authorization')
-  
-  const res = await fetch('https://api.example.com/user', {
-    headers: { authorization }
-  })
-  
-  const user = await res.json()
-  return <div>{user.name}</div>
-}
-```
-
----
+После обновления поста одной инвалидации мало, если данные показываются и в списке, и в карточке. `revalidatePath()` обновляет конкретную страницу, `revalidateTag()` помечает устаревшими все страницы с тем же тегом. В Server Action сочетание `revalidatePath('/blog')` и `revalidateTag('posts', 'max')` поддерживает и список, и карточки в согласованном состоянии.
 
 ## Динамический рендеринг
 
-Использование следующих API автоматически делает маршрут динамическим:
-- `headers()`
-- `cookies()`
-- `draftMode()`
-- `searchParams` в page components
+Без Cache Components маршрут становится динамическим, когда код читает данные, которых нет на этапе сборки: `headers()`, `cookies()`, `draftMode()` или проп `searchParams` в `page`. Next.js рендерит такой маршрут на каждый запрос и не кладёт готовый HTML в Full Route Cache. Функция `connection()` из `next/server` делает то же самое явно, если нужно дождаться входящего запроса.
 
-Это означает, что страница будет рендериться при каждом запросе, а не кэшироваться статически.
+С Cache Components приложение собирает оболочку заранее, а request-time API внутри `<Suspense>` стримят только своё поддерево на запросе. Вызов `headers()` или `cookies()` вне `<Suspense>` не даёт маршруту пререндериться и приводит к ошибке сборки. `usePathname()` и `useSearchParams()` работают в браузере и сами по себе не включают серверный динамический рендеринг. `useSearchParams()` требует `<Suspense>` при пререндеринге статической страницы, а `usePathname()` может попросить его с Cache Components на неизвестном динамическом параметре.
 
----
+## Разбор вопросов с собеседований
+
+### Почему редирект ломается внутри try/catch
+
+Вопрос: «Страница вызывает `redirect()` внутри `try`, но пользователь остаётся на месте. Почему?»
+
+Типичная ошибка: считать, что `redirect()` возвращает объект ответа или что помогает конструкция `return redirect()`. Функция ничего не возвращает: она бросает исключение `NEXT_REDIRECT`, которое нужно вывести за пределы `try`. Блок `catch` перехватывает его первым и превращает в обычную ошибку, поэтому Next.js не видит сигнал о редиректе. Вызывай `redirect()` после блока или используй `unstable_rethrow()` в начале `catch`.
+
+### Почему нельзя записать cookie в Server Component
+
+Вопрос: «Компонент делает `const store = await cookies(); store.set('theme', 'dark')` и падает. В чём причина и куда перенести код?»
+
+Типичная ошибка: объяснять запрет только тем, что функция асинхронная, или советовать обернуть запись в `useEffect`. Запись меняет заголовок `Set-Cookie` ответа, а Server Component может рендериться после начала стриминга, когда заголовки уже отправлены. Чтение работает, потому что cookie приходят в запросе. Запись и удаление выполняют в Server Function или Route Handler, а затем при необходимости инвалидируют кэш через `revalidatePath()` или `revalidateTag()`.
+
+### Почему revalidateTag не обновляет другую страницу
+
+Вопрос: «После `revalidatePath('/blog')` карточка поста на `/dashboard` показывает старые данные. Что не так?»
+
+Типичная ошибка: думать, что `revalidatePath` инвалидирует все данные, из которых построена страница, или что `revalidateTag` мгновенно обновляет всех пользователей. `revalidatePath` затрагивает только указанный путь, а `/dashboard` продолжает читать кэш своих `fetch` с тегом `posts`. `revalidateTag('posts', 'max')` помечает данные устаревшими, но ревалидация запускается при следующем запросе к ним, и первый посетитель ещё получает stale-ответ. Если нужна свежесть немедленно, выбирай `{ expire: 0 }` или `updateTag()` в Server Action.
 
 ## Ключевые тезисы для интервью
 
-- `headers()` из `next/headers` возвращает read-only объект HTTP-заголовков и делает маршрут динамическим.
-- `cookies()` позволяет читать в Server Components, а записывать — только в Server Functions и Route Handlers.
-- `draftMode()` управляет режимом черновика через cookie `__prerender_bypass` и обходит кэширование.
-- `redirect()` бросает ошибку `NEXT_REDIRECT`, поэтому его нельзя вызывать внутри `try/catch`.
-- `notFound()` прерывает рендеринг и автоматически отображает `not-found.tsx` с `noindex`.
-- `useRouter()` работает только в Client Components и предоставляет методы `push`, `replace`, `refresh`, `prefetch`, `back`, `forward`.
-- `useSearchParams()` и `usePathname()` возвращают клиентские данные URL и требуют ближайшего Suspense boundary.
-- `revalidatePath()` инвалидирует кэш по конкретному пути или layout, а `revalidateTag()` — по тегам fetch.
-- `headers()`, `cookies()`, `draftMode()` и `searchParams` в page-компонентах автоматически переключают маршрут в динамический рендеринг.
-- Для cookies важно разделять чтение в Server Components и запись в Server Actions, иначе возникнет ошибка.
+- `headers()` возвращает read-only Web Headers и вместе с `cookies()` и `draftMode()` читает данные запроса, переводя маршрут в динамический рендеринг.
+- `cookies()` читается в Server Components, а `set()` и `delete()` работают только в Server Functions и Route Handlers, потому что меняют `Set-Cookie` ответа.
+- `draftMode()` управляет cookie `__prerender_bypass`, значение которого меняется при каждом `next build`; в режиме черновика caching-директивы не сохраняют результат.
+- `redirect()` и `notFound()` прерывают рендер специальными ошибками, поэтому их вызовы держат вне `try/catch`.
+- `useRouter()` работает только в Client Components; `useSearchParams()` при пререндеринге требует `<Suspense>`, а `usePathname()` обычно обходится без него.
+- `revalidatePath()` инвалидирует конкретный путь или layout, `revalidateTag()` помечает по тегу все зависимые страницы; профиль `'max'` даёт stale-while-revalidate, `{ expire: 0 }` требует свежие данные сразу.
+- Без Cache Components `headers()`, `cookies()`, `draftMode()` и `searchParams` в `page` включают динамический рендеринг; с Cache Components их вызов должен находиться внутри `<Suspense>`.
 
 ## Заключение
 
-Next.js App Router даёт чёткое разделение между серверными и клиентскими API: `headers()`, `cookies()` и `draftMode()` работают на сервере, а `useRouter()`, `usePathname()` и `useSearchParams()` — только в клиентских компонентах. Понимание этих границ помогает избежать ошибок при записи cookies и вызове `redirect()`. Правильное использование `revalidatePath()` и `revalidateTag()` позволяет эффективно управлять кэшем без лишнего рендеринга. Попробуйте перенести запись cookies из Server Components в Server Actions и проверьте, какие маршруты становятся динамическими.
+`next/headers` даёт доступ к заголовкам, cookies и режиму черновика только на сервере; cookies читаются в Server Components, а меняются в Server Functions и Route Handlers. `redirect()` и `notFound()` прерывают рендер через исключения, поэтому их вызовы держат вне общего `try/catch`, а `useRouter()` закрывает навигацию из клиентских обработчиков. `revalidatePath()` обновляет выбранный путь, `revalidateTag()` помечает устаревшими все данные с тегом, и профиль определяет, получит ли пользователь stale-ответ или будет ждать свежие данные. Request-time API переводят маршрут в динамический рендеринг, а с Cache Components требуют `<Suspense>`, чтобы остальная часть страницы могла пререндериться.
 
 ## Полезные ссылки
 
 - [Официальная документация Next.js](https://nextjs.org/docs)
-- [Server Components](https://nextjs.org/docs/app/getting-started/server-and-client-components)
+- [Server and Client Components](https://nextjs.org/docs/app/getting-started/server-and-client-components)
 - [Caching](https://nextjs.org/docs/app/getting-started/caching)
-- [Server Actions](https://nextjs.org/docs/app/getting-started/mutating-data)
+- [Mutating Data](https://nextjs.org/docs/app/getting-started/mutating-data)
+- [headers](https://nextjs.org/docs/app/api-reference/functions/headers)
+- [cookies](https://nextjs.org/docs/app/api-reference/functions/cookies)
+- [draftMode](https://nextjs.org/docs/app/api-reference/functions/draft-mode)
+- [redirect](https://nextjs.org/docs/app/api-reference/functions/redirect)
+- [notFound](https://nextjs.org/docs/app/api-reference/functions/not-found)
+- [revalidateTag](https://nextjs.org/docs/app/api-reference/functions/revalidateTag)

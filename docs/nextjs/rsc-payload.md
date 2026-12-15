@@ -1,505 +1,269 @@
 ﻿---
 title: "RSC Payload в Next.js"
 section: nextjs
-description: "RSC Payload — сериализованный поток данных, который React Server Components отправляют с сервера. Разбираем формат, кэширование, преимущества и ограничения."
+description: "Как RSC Payload описывает дерево Server Components, проходит двойной рендеринг, кэшируется и используется для гидратации в Next.js."
 order: 10
-tags: ["rsc-payload", "react-server-components", "nextjs", "streaming", "hydration", "router-cache"]
+tags: ["rsc-payload", "react-server-components", "flight", "nextjs", "hydration", "streaming"]
 questions:
-  - "Чем RSC Payload отличается от HTML и JSON"
-  - "Какие данные содержит RSC Payload"
-  - "Как Next.js использует двойной рендеринг RSC и SSR"
-  - "Где и как кэшируется RSC Payload"
-  - "Как управлять кэшем через revalidate и router.refresh"
-  - "Почему серверные компоненты не имеют доступа к браузерным API"
-  - "Как работает селективная гидратация клиентских компонентов"
-  - "Как отлаживать RSC Payload в DevTools"
+  - "Чем RSC Payload отличается от HTML и обычного JSON?"
+  - "Какие данные и теги содержит RSC Payload?"
+  - "Как Next.js сочетает RSC Render и SSR Render при первом запросе?"
+  - "Где хранится RSC Payload и как его инвалидировать?"
+  - "Почему Server Components не работают с состоянием и браузерными API?"
+  - "Как селективная гидратация уменьшает объём клиентского JavaScript?"
+  - "Как найти RSC Payload и отличить его от HTML в DevTools?"
 answers:
-  - "RSC Payload — сериализованный поток на основе тегов, содержащий React-дерево, результаты async-операций, инструкции гидратации и ссылки на чанки. В отличие от HTML он компактнее и поддерживает селективную гидратацию, а в отличие от обычного JSON несёт не только данные, но и структуру UI-дерева."
-  - "Сериализованное дерево React-элементов, результаты async/await-операций (данные из БД и API), инструкции по гидратации клиентских компонентов и ссылки на чанки клиентского JS. Теги формата: $ — элемент, $L — ссылка на клиентский компонент, I — инструкция импорта."
-  - "RSC Render создаёт RSC Payload на сервере, а SSR Render превращает его в HTML для первого ответа. Браузер получает HTML + RSC Payload, используя последний для гидратации и последующих навигаций."
-  - "RSC Payload кэшируется на четырёх уровнях: Full Route Cache на сервере (HTML + RSC), HTTP-заголовки Cache-Control на CDN/Edge, Cache API и Memory в браузере, Router Cache на клиенте при навигации и prefetch."
-  - "На сервере — export const revalidate, next: { revalidate, tags } и on-demand ревалидация через revalidatePath/revalidateTag. На клиенте — router.refresh() запрашивает новый RSC Payload и сбрасывает Router Cache."
-  - "Серверные компоненты выполняются на сервере, где нет window, localStorage и других браузерных API. Они не могут хранить состояние (useState) и обработчики событий — это ответственность клиентских компонентов."
-  - "RSC Payload разделяет серверные компоненты (уже выполнены, не требуют JS) и клиентские (требуют гидратации). Гидрируется только то, что реально нужно, поэтому объём JavaScript на клиенте меньше."
-  - "В Network tab RSC Payload виден как document-запрос размером ~5-20KB. Заголовки rsc и next-router-prefetch, проверяемые в middleware, помогают отлаживать, отдаёт ли сервер RSC-поток и происходит ли prefetch."
+  - "RSC Payload — сериализованное описание отрендеренного дерева Server Components вместе с пропсами и ссылками на клиентские модули. HTML нужен для первого кадра, а payload используется для согласования дерева при гидратации и заменяет HTML при клиентских переходах; обычный JSON хранит только данные, без структуры UI и ссылок на компоненты."
+  - "В поток входят уже выполненные Server Components, результаты async-операций, пропсы и плейсхолдеры Client Components, а также метаданные их модулей. Строки начинаются с hex-идентификатора и тега: $ — React-элемент, $L — ленивая ссылка на чанк, I — запись импорта клиентского модуля."
+  - "Сначала React Flight выполняет Server Components и создаёт RSC Payload, затем React DOM по этому payload и коду Client Components собирает HTML для первого ответа. HTML встраивает payload в inline-скрипты, поэтому браузер показывает разметку сразу, а после загрузки JS гидрирует клиентские компоненты."
+  - "Готовый статический маршрут лежит в Full Route Cache на сервере вместе с HTML и RSC Payload, а пререндеренный ответ может кэшировать CDN по Cache-Control. В браузере Router Cache в памяти хранит payload сегментов для переходов и prefetch; инвалидируют его через revalidatePath, revalidateTag, updateTag или router.refresh(), помня, что refresh не очищает серверные кэши."
+  - "Server Components выполняются в серверном окружении, где нет DOM, window и localStorage, а состояние, эффекты и обработчики событий требуют клиентского рантайма. Интерактивную часть выносят в компонент с директивой use client, который получает сериализуемые пропсы из payload."
+  - "В payload Server Components уже превращены в готовые элементы, поэтому их код не попадает в браузер и не гидрируется. React загружает JS и гидрирует только границы Client Components, каждая из которых обновляется независимо; остальная разметка остаётся статичной."
+  - "При первой загрузке ищи в HTML фрагменты self.__next_f.push с чанками payload, а при клиентском переходе — fetch-запрос с заголовком RSC: 1 и ответом text/x-component. Заголовок Next-Router-Prefetch: 1 показывает, что запрос сделан для prefetch, а не для уже начатой навигации."
 ---
 
 # RSC Payload в Next.js
 
-RSC Payload — это формат данных, который React Server Components передают с сервера на клиент вместо обычного JSON или чистого HTML. Понимание его структуры помогает разобраться, как Next.js рендерит страницы, кэширует данные и сокращает объём JavaScript на клиенте. В статье разберём формат потока, механизм двойного рендеринга, уровни кэширования, практические примеры и ограничения серверных компонентов.
+Страница на Next.js приходит в браузер двумя разными представлениями: HTML рисует первый кадр, а RSC Payload описывает дерево React для гидратации и последующих переходов. Формат этого потока определяет, какие данные попадают на клиент, почему Server Components не требуют JavaScript и где кэшируется результат рендера.
 
 ## Содержание
 
 1. [Что такое RSC Payload](#что-такое-rsc-payload)
-2. [Механизм работы](#механизм-работы)
-3. [Кэширование RSC Payload](#кэширование-rsc-payload)
-4. [Преимущества RSC Payload](#преимущества-rsc-payload)
-5. [Ограничения](#ограничения)
-6. [Практические примеры](#практические-примеры)
-7. [Отладка RSC Payload](#отладка-rsc-payload)
-8. [Сравнение с альтернативами](#сравнение-с-альтернативами)
-9. [Ключевые тезисы для интервью](#ключевые-тезисы-для-интервью)
-10. [Заключение](#заключение)
-11. [Полезные ссылки](#полезные-ссылки)
+2. [Формат потока](#формат-потока)
+3. [Двойной рендеринг RSC и SSR](#двойной-рендеринг-rsc-и-ssr)
+4. [Гидратация и клиентские границы](#гидратация-и-клиентские-границы)
+5. [Streaming и Suspense](#streaming-и-suspense)
+6. [Кэширование RSC Payload](#кэширование-rsc-payload)
+7. [Ограничения](#ограничения)
+8. [Практический пример](#практический-пример)
+9. [Отладка RSC Payload](#отладка-rsc-payload)
+10. [Сравнение с альтернативами](#сравнение-с-альтернативами)
+11. [Разбор вопросов с собеседований](#разбор-вопросов-с-собеседований)
+12. [Ключевые тезисы для интервью](#ключевые-тезисы-для-интервью)
+13. [Заключение](#заключение)
+14. [Полезные ссылки](#полезные-ссылки)
 
 ---
 
 ## Что такое RSC Payload
 
-**RSC Payload** — это сериализованный поток данных, который React Server Components отправляют с сервера клиенту. Это не HTML и не JSON в привычном смысле, а специальный бинарный формат, содержащий:
+RSC Payload — сериализованное представление отрендеренного дерева React Server Components. Его создаёт рендерер React Flight на сервере: он выполняет серверные компоненты, дожидается асинхронных данных и записывает результат в поток. Вместо готовой HTML-разметки payload описывает элементы, их пропсы и границы клиентских компонентов.
 
-- Сериализованное дерево React-элементов
-- Результаты `async`/`await` операций (данные из БД, API и т.д.)
-- Инструкции по гидратации клиентских компонентов
-- Ссылки на чанки (chunks) клиентского JavaScript
+Payload нужен в двух сценариях. При первой загрузке он встраивается в HTML и помогает React согласовать серверное и клиентское деревья. При клиентском переходе Next.js запрашивает только новый payload, без HTML, и роутер обновляет страницу, не перезагружая вкладку. Формат также называют протоколом Flight.
 
-## Механизм работы
+## Формат потока
 
-### 1. Серверный рендеринг
+Формат Flight — текстовый поток строк, разделённых переводом строки. Каждая строка начинается с шестнадцатеричного ID чанка и двоеточия; чанк содержит модель элемента, запись импорта или служебное сообщение. Получатель читает строки по мере поступления и связывает ссылки по ID. Упрощённый пример для страницы с заголовком, абзацем и клиентской кнопкой:
 
-```
-┌─────────────────────────────────────────────────┐
-│                   СЕРВЕР                         │
-│                                                  │
-│  1. Запрос от клиента (URL)                      │
-│  2. Выполнение Server Components                 │
-│  3. Fetch данных, запросы к БД                   │
-│  4. Сериализация в RSC Payload                   │
-│  5. Отправка клиенту                             │
-└─────────────────────────────────────────────────┘
+```text
+0:["$","div",null,{"children":[["$","h1",null,{"children":"Hello"}],["$","p",null,{"children":"World"}]]}]
+1:I["./src/LikeButton.js",["static/chunks/like.js"],"default"]
+2:["$","$L1",null,{"postId":"42"}]
 ```
 
-### 2. Формат RSC Payload
+Строка `0:` — результат серверного рендера. Тег `$` открывает кортеж React-элемента `["$", тип, key, пропсы]`, причём результат вложенного Server Component уже раскрыт в дереве. Строка `1:` с тегом `I` регистрирует клиентский модуль и его чанки, а `$L1` во второй модели ссылается на этот чанк как на ленивый компонент. React загружает модуль, когда доходит до плейсхолдера, и гидрирует его с переданными пропсами.
 
-RSC Payload использует **поточный формат** на основе тегов:
+Асинхронные части работают по той же схеме чанков. Если результат `await` готов к сериализации, он попадает в элемент сразу. Если компонент ещё ждёт данные, модель ссылается на будущий чанк через `$@<id>`, и его содержимое приходит отдельной строкой позже. Именно поэтому поток можно читать инкрементально, не дожидаясь завершения всего рендера.
 
-```
-// Пример упрощённой структуры RSC Payload
-0:["$","div",null,{"children":[["$","h1",null,{"children":"Hello"}],"$","p",null,{"children":"World"}]}]
-1:I{"id":"./src/ClientComponent.js","chunks":["chunk1.js"],"name":"default"}
-2:["$","$L1",null,{"data":"..."}]
-```
+## Двойной рендеринг RSC и SSR
 
-**Теги:**
-- `0:`, `1:`, `2:` — ID элементов дерева
-- `$` — React-элемент
-- `$L` — ссылка на клиентский компонент (Lazy)
-- `$S` — ссылка на серверный компонент
-- `I` — инструкция по импорту клиентского модуля
+Первый запрос должен показать разметку до загрузки клиентского JavaScript, поэтому Next.js выполняет на сервере два прохода:
 
-### 3. Процесс загрузки
+1. **RSC Render** — React Flight выполняет Server Components и создаёт RSC Payload. Client Components здесь представлены ссылками на модули и пропсами.
+2. **SSR Render** — React DOM использует payload и модули Client Components, чтобы собрать HTML для первого ответа.
 
-```
-Клиент → Запрос → Сервер
-                         ↓
-                  RSC Payload (поток)
-                         ↓
-         ┌───────────────┴───────────────┐
-         ↓                               ↓
-    Серверные компоненты         Клиентские компоненты
-    (уже выполнены)              (требуют гидратации)
-         ↓                               ↓
-         └───────────────┬───────────────┘
-                         ↓
-              HTML + RSC Payload в браузере
-                         ↓
-                   Гидратация React
-```
+Готовый HTML встраивает RSC Payload в inline-скрипты вида `self.__next_f.push(...)` — те же данные уходят в браузер вместе с разметкой. Браузер сразу рисует HTML, затем загружает JavaScript клиентских компонентов и гидрирует их, сверяя дерево с payload. Для статического маршрута оба результата создаются заранее и попадают в Full Route Cache, для динамического — на каждый запрос.
 
-### 4. Двойной рендеринг
+При клиентском переходе второй этап не нужен. Роутер запрашивает RSC Payload нового маршрута, обновляет дерево на клиенте и загружает недостающие чанки Client Components. Правила композиции компонентов на этой границе разобраны в статье [Композиция серверных и клиентских компонентов](./server-client-composition.md).
 
-Next.js использует **два рендера**:
+## Гидратация и клиентские границы
 
-1. **RSC Render** — создаёт RSC Payload (сервер)
-2. **SSR Render** — преобразует RSC Payload в HTML (сервер)
+Server Components не попадают в клиентский бандл: их результат уже лежит в RSC Payload готовыми элементами. В браузере React гидрирует только границы Client Components, для которых в payload есть ссылка `$L` и запись импорта `I`. HTML клиентского компонента тоже приходит с сервера, но обработчики событий и состояние появляются только после загрузки его JS и гидратации.
 
-```javascript
-// Упрощённо
-const rscPayload = await renderToReadableStream(<App />);
-const html = await renderToReadableStream(rscPayload); // SSR
-```
+Такая схема сокращает клиентский JavaScript: код серверных компонентов, тяжёлые зависимости и полные объекты данных остаются на сервере. В payload для клиентского компонента имеет смысл передавать только нужные поля, например `post.likes` вместо всего объекта `post`. Серверный JSX, переданный в `children` клиентской обёртки, также приходит готовым результатом и повторно не выполняется в браузере.
 
-## Кэширование RSC Payload
+## Streaming и Suspense
 
-### Где кэшируется?
+Медленный запрос к базе не должен задерживать весь первый экран. Если обернуть асинхронный компонент в `Suspense`, сервер отправит оболочку и fallback сразу, а содержимое досылает отдельными чанками, когда данные готовы:
 
-| Уровень | Механизм | Время жизни |
-|---------|----------|-------------|
-| **Сервер** | Full Route Cache | До ревалидации |
-| **CDN/Edge** | HTTP Cache Headers | Контролируется `Cache-Control` |
-| **Клиент** | Browser Cache API | До очистки кэша |
-| **Клиент** | Memory Cache | До перезагрузки страницы |
-
-### Как кэшируется?
-
-#### 1. Full Route Cache (серверный)
-
-```javascript
-// next.config.js
-module.exports = {
-  experimental: {
-    // Включено по умолчанию в Next.js 14+
-  }
-}
-
-// Отключение кэша для конкретного маршрута
-export const dynamic = 'force-dynamic';
-export const revalidate = 0; // или false
-```
-
-**Что кэшируется:**
-- RSC Payload
-- Рендеренный HTML
-- Результаты `fetch` запросов (без `cache: 'no-store'`)
-
-#### 2. Клиентский кэш (Router Cache)
-
-```javascript
-// Next.js кэширует RSC Payload в браузере
-// при навигации между страницами
-
-// Кэш хранится в:
-// - sessionStorage (для back/forward навигации)
-// - Memory (для prefetch)
-```
-
-**Механизм Router Cache:**
-
-```
-1. Пользователь переходит на /about
-2. RSC Payload загружается с сервера
-3. RSC Payload сохраняется в Router Cache
-4. Пользователь переходит на /contact
-5. Пользователь возвращается на /about
-6. RSC Payload берётся из кэша (без запроса к серверу)
-```
-
-#### 3. Prefetching
-
-```javascript
-import Link from 'next/link';
-
-// При hover или viewport — prefetch
-<Link href="/about">About</Link>
-
-// Явный prefetch
-<Link href="/about" prefetch={true}>About</Link>
-
-// Без prefetch
-<Link href="/about" prefetch={false}>About</Link>
-```
-
-**Что происходит при prefetch:**
-1. Загружается RSC Payload (не HTML)
-2. Сохраняется в Router Cache
-3. При навигации — мгновенный переход
-
-### Управление кэшем
-
-#### Серверные компоненты
-
-```javascript
-// app/page.js
-export const revalidate = 60; // Реvalидация каждые 60 секунд
-
-export default async function Page() {
-  const data = await fetch('https://api.example.com/data', {
-    next: { 
-      revalidate: 3600, // Кэш на 1 час
-      tags: ['data'] // Тег для on-demand revalidation
-    }
-  });
-  
-  return <div>{/* ... */}</div>;
-}
-```
-
-#### On-Demand Revalidation
-
-```javascript
-// app/api/revalidate/route.js
-import { revalidatePath, revalidateTag } from 'next/cache';
-
-export async function POST(request) {
-  // Реvalидация по пути
-  revalidatePath('/about');
-  
-  // Реvalидация по тегу
-  revalidateTag('data');
-  
-  return Response.json({ revalidated: true });
-}
-```
-
-#### Клиентские компоненты
-
-```javascript
-'use client';
-import { useRouter } from 'next/navigation';
-
-export default function ClientComponent() {
-  const router = useRouter();
-  
-  const handleUpdate = async () => {
-    // Обновление данных
-    await fetchData();
-    
-    // Принудительная реvalидация RSC Payload
-    router.refresh(); // Запрашивает новый RSC Payload
-    
-    // Очистка Router Cache
-    router.refresh(); // Сбрасывает кэш
-  };
-  
-  return <button onClick={handleUpdate}>Обновить</button>;
-}
-```
-
-## Преимущества RSC Payload
-
-### 1. Меньший размер
-
-```
-Традиционный SSR:  HTML + JSON данные + JS бандл
-RSC Payload:       HTML + RSC Payload (компактный бинарный формат)
-```
-
-**Пример:**
-- Обычный JSON: `{"user":{"name":"John","age":30}}`
-- RSC Payload: `0:["$","div",null,{"children":"John"}]` (только UI-дерево)
-
-### 2. Streaming
-
-```javascript
-// Сервер может отправлять RSC Payload по частям
-import { Suspense } from 'react';
+```tsx
+import { Suspense } from 'react'
 
 export default function Page() {
   return (
-    <Suspense fallback={<Loading />}>
-      <SlowComponent /> {/* Будет отправлен, когда будет готов */}
-    </Suspense>
-  );
+    <main>
+      <h1>Каталог</h1>
+      <Suspense fallback={<p>Загрузка...</p>}>
+        <SlowProducts />
+      </Suspense>
+    </main>
+  )
 }
 ```
 
-### 3. Селективная гидратация
+`SlowProducts` остаётся асинхронным Server Component. В потоке на его месте сначала стоит fallback, а после завершения запроса приходит строка с результатом. HTML и RSC Payload стримятся параллельно: пользователь видит каркас страницы, может взаимодействовать с готовыми частями, а React заменяет fallback, когда приходит соответствующий чанк. Файл `loading.tsx` включает такую же границу на уровне сегмента маршрута.
 
-```
-RSC Payload содержит:
-- Серверные компоненты (уже выполнены, не требуют JS)
-- Клиентские компоненты (требуют гидратации)
+## Кэширование RSC Payload
 
-Результат: Меньше JS на клиенте
+### Full Route Cache и CDN
+
+Статический маршрут Next.js пререндерит при сборке и кладёт на диск два результата: HTML и RSC Payload. Full Route Cache отдаёт их без повторного выполнения компонентов и `fetch`. Рядом работает HTTP-кэш: CDN или edge может сохранить готовый ответ по заголовкам `Cache-Control`, и тогда payload получают все пользователи без обращения к серверу приложения.
+
+Payload не хранится в этом кэше отдельно от HTML — это артефакты одного пререндера. Маршрут перестаёт быть статическим, если читает `cookies()`, `headers()`, `searchParams` или содержит `cache: 'no-store'` либо `dynamic = 'force-dynamic'`. Подробнее уровни серверного кэша разобраны в статье [Кэширование в Next.js](./caching.md).
+
+### Router Cache и prefetch
+
+Router Cache — кэш RSC Payload в памяти браузера, разложенный по сегментам маршрута: layout, loading, page. Он принадлежит вкладке, очищается при перезагрузке страницы и не использует Browser Cache API или sessionStorage. В Next.js 15+ страницы по умолчанию не кэшируются, но общие layout и скелетоны переиспользуются, а переходы назад и вперёд восстанавливаются из кэша.
+
+Записи появляются после посещения маршрута и после prefetch. В production `<Link>` начинает загрузку, когда попадает в viewport: статический маршрут загружается целиком, динамический — до ближайшей границы `loading.tsx`, если она есть. `prefetch={true}` загружает динамический маршрут полностью, `prefetch={false}` отключает prefetch; в dev-режиме автоматический prefetch выключен. Загруженный заранее payload уже лежит в Router Cache, поэтому клик открывает страницу без ожидания сети.
+
+### Инвалидация
+
+На сервере срок задаёт `export const revalidate` у сегмента или `next: { revalidate, tags }` у `fetch`. В Next.js 15+ `fetch` без опций не кэшируется, поэтому кэш данных включают явно. Событийная инвалидация очищает и Data Cache, и Full Route Cache, после чего следующий запрос рендерит свежий payload:
+
+```ts
+// app/api/revalidate/route.ts
+import { revalidateTag } from 'next/cache'
+
+export async function POST() {
+  revalidateTag('products', { expire: 0 })
+  return Response.json({ revalidated: true })
+}
 ```
+
+`revalidateTag` помечает данные с тегом на всех маршрутах, `revalidatePath` обновляет конкретный путь. В Next.js 16 второй аргумент `revalidateTag` обязателен: `'max'` допускает фоновое обновление, `{ expire: 0 }` требует свежие данные сразу. В Server Action для немедленного обновления интерфейса есть `updateTag`.
+
+Клиентский Router Cache очищает `router.refresh()`: он заново запрашивает payload текущего маршрута и сохраняет состояние клиентских компонентов и позицию скролла.
+
+```tsx
+'use client'
+
+import { useRouter } from 'next/navigation'
+
+export function RefreshButton() {
+  const router = useRouter()
+  return <button onClick={() => router.refresh()}>Обновить</button>
+}
+```
+
+Refresh не трогает серверные кэши. Если HTML и payload уже лежат в Full Route Cache, сервер вернёт тот же результат; если инвалидация пришла из webhook в Route Handler, открытые вкладки продолжают держать старый payload до refresh или перезагрузки.
 
 ## Ограничения
 
-### 1. Нет доступа к браузерным API
+### Нет браузерных API и состояния
 
-```javascript
-// Server Component — НЕЛЬЗЯ
-'use server';
+Server Components выполняются в серверном окружении без DOM, `window`, `localStorage` и `navigator`. Хуки вроде `useState` и `useEffect` и обработчики событий требуют клиентского рантайма с состоянием и доступом к DOM. Компонент, которому это нужно, помечают директивой `'use client'` и получают данные через пропсы.
 
-export default function ServerComponent() {
-  // ❌ Ошибка
-  const width = window.innerWidth;
-  localStorage.setItem('key', 'value');
-  
-  return <div>...</div>;
-}
-```
+Директива `'use server'` к этому ограничению отношения не имеет: она нужна для Server Functions и Server Actions, а не для объявления Server Component. В App Router серверным компонент становится по умолчанию, без директивы.
 
-### 2. Нет интерактивности
+### Пропсы должны сериализоваться
 
-```javascript
-// Server Component — НЕЛЬЗЯ
-'use server';
+Через границу сервер-клиент передаются строки, числа, массивы, объекты, `Date`, `Map`, `Set`, `BigInt` и типизированные массивы. Обычную функцию, экземпляр класса или локальный `Symbol` передать нельзя. Исключение — Server Action, которую React превращает в ссылку на серверный вызов.
 
-export default function ServerComponent() {
-  // ❌ Не работает
-  const [count, setCount] = useState(0);
-  
-  return <button onClick={() => setCount(count + 1)}>{count}</button>;
-}
-```
+### Компонент не хранит состояние между запросами
 
-### 3. Кэш может устаревать
+Рендер Server Component — это вызов функции на сервере, а не долгоживущий экземпляр в браузере. Изменяемые данные и мутации выполняют в Server Actions или Route Handlers, а после записи инвалидируют кэш. Подробнее ограничения границы описаны в статье [Композиция серверных и клиентских компонентов](./server-client-composition.md).
 
-```javascript
-// Проблема: данные в кэше устарели
-// Решение: использовать revalidate или on-demand revalidation
+## Практический пример
 
-export const revalidate = 60; // или
-revalidateTag('my-data');
-```
+Страница поста получает запись на сервере и отдаёт интерактивной кнопке только начальное число лайков:
 
-## Практические примеры
+```tsx
+// app/posts/[id]/page.tsx — Server Component
+import LikeButton from './like-button'
+import { getPost } from '@/lib/posts'
 
-### Пример 1: Базовое использование
+export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  const post = await getPost(id)
 
-```javascript
-// app/page.js (Server Component по умолчанию)
-export default async function Page() {
-  const data = await fetch('https://api.example.com/posts');
-  const posts = await data.json();
-  
-  return (
-    <ul>
-      {posts.map(post => (
-        <li key={post.id}>{post.title}</li>
-      ))}
-    </ul>
-  );
-}
-```
-
-**Что происходит:**
-1. Сервер выполняет `fetch`
-2. Создаёт RSC Payload с данными
-3. Отправляет клиенту
-4. Клиент рендерит HTML
-
-### Пример 2: Клиентский компонент в Server Component
-
-```javascript
-// app/page.js
-import LikeButton from './LikeButton'; // Клиентский компонент
-
-export default async function Page() {
-  const post = await getPost();
-  
   return (
     <article>
       <h1>{post.title}</h1>
-      <p>{post.content}</p>
-      <LikeButton postId={post.id} /> {/* Гидратируется на клиенте */}
+      <LikeButton initialLikes={post.likes} />
     </article>
-  );
-}
-
-// app/LikeButton.js
-'use client';
-
-export default function LikeButton({ postId }) {
-  const [liked, setLiked] = useState(false);
-  
-  return (
-    <button onClick={() => setLiked(!liked)}>
-      {liked ? '❤️' : '🤍'}
-    </button>
-  );
+  )
 }
 ```
 
-### Пример 3: Управление кэшем
+В RSC Payload заголовок поста попадёт готовым элементом, а `LikeButton` — ссылкой на клиентский модуль с пропсом `initialLikes`. Код `getPost` и остальные поля поста в браузер не уходят.
 
-```javascript
-// app/products/page.js
-export const revalidate = 3600; // 1 час
+```tsx
+// app/posts/[id]/like-button.tsx
+'use client'
 
-export default async function ProductsPage() {
-  const products = await fetch('https://api.example.com/products', {
-    next: { 
-      revalidate: 3600,
-      tags: ['products']
-    }
-  }).then(res => res.json());
-  
-  return (
-    <ul>
-      {products.map(product => (
-        <li key={product.id}>{product.name}</li>
-      ))}
-    </ul>
-  );
-}
+import { useState } from 'react'
 
-// app/api/revalidate-products/route.js
-import { revalidateTag } from 'next/cache';
-
-export async function POST() {
-  revalidateTag('products');
-  return Response.json({ revalidated: true });
+export default function LikeButton({ initialLikes }: { initialLikes: number }) {
+  const [likes, setLikes] = useState(initialLikes)
+  return <button onClick={() => setLikes((n) => n + 1)}>{likes} лайков</button>
 }
 ```
+
+Кнопка получает HTML с сервера и гидрируется в браузере: только для неё загружается `useState` и обработчик клика. Если нужно отправить лайк на сервер, `LikeButton` вызывает переданный Server Action, а не обычную функцию в пропсах.
 
 ## Отладка RSC Payload
 
-### Chrome DevTools
+### Первая загрузка и клиентские переходы
 
-```javascript
-// В Network tab можно увидеть:
-// - RSC Payload (тип: document, размер: ~5-20KB)
-// - HTML (тип: document)
-// - JS чанки (тип: script)
+При первой загрузке RSC Payload не приходит отдельным запросом: он встроен в HTML-документ как вызовы `self.__next_f.push(...)`. Найти его можно поиском по `__next_f` в исходнике страницы или в ответе HTML в Network tab.
 
-// В Performance tab:
-// - Время выполнения Server Components
-// - Время гидратации
+При клиентском переходе Next.js запрашивает payload через fetch. В Network tab такой запрос виден в категории Fetch/XHR: он идёт на тот же URL, содержит заголовок `RSC: 1` и возвращает `Content-Type: text/x-component` с построчными чанками `0:...`, `1:I[...]`. Prefetch-запрос дополнительно помечен `Next-Router-Prefetch: 1`. Если сервер отдал `text/html`, произошла полная загрузка документа или промежуточный прокси потерял заголовок `RSC`, и тогда клиентский роутер не получил потокового ответа.
+
+В DevTools можно проверить и сырой ответ вручную на production-сборке:
+
+```bash
+curl -s http://localhost:3000/posts/1 \
+  -H 'RSC: 1' \
+  -H 'Next-Router-Prefetch: 1'
 ```
 
-### Логирование
+Ответ начинается со строк чанков и не содержит `<html>`. В браузерном Performance tab время выполнения Server Components не видно: там доступны ожидание ответа сервера и время гидратации, а серверное время смотрят в логах приложения или заголовке `Server-Timing`.
 
-```javascript
-// Middleware для логирования RSC Payload
-export function middleware(request) {
-  const response = NextResponse.next();
-  
-  console.log('RSC Payload headers:', {
-    'rsc': request.headers.get('rsc'),
-    'next-router-prefetch': request.headers.get('next-router-prefetch'),
-  });
-  
-  return response;
-}
-```
+### Логирование заголовков
+
+В middleware или Proxy полезно логировать `request.headers.get('rsc')` и `request.headers.get('next-router-prefetch')`. Заголовок `rsc` означает запрос payload вместо HTML, а `next-router-prefetch` отделяет спекулятивную предзагрузку от перехода пользователя. Это помогает отличить prefetch, навигацию и полную перезагрузку страницы в логах сервера.
 
 ## Сравнение с альтернативами
 
-| Подход | Размер | Streaming | Селективная гидратация |
-|--------|--------|-----------|------------------------|
-| **RSC Payload** | Минимальный | ✅ | ✅ |
-| **SSR (HTML)** | Большой | ✅ | ❌ |
-| **CSR (JSON)** | Средний | ❌ | ❌ |
-| **Static (HTML)** | Большой | ❌ | ❌ |
+| Подход | Первый ответ браузеру | Клиентский JS | Гидратация | Streaming |
+|---|---|---|---|---|
+| **RSC + HTML** | HTML и встроенный RSC Payload | Только Client Components | Границы Client Components | Да |
+| **Классический SSR** | HTML, данные и JS приложения | Всё дерево | Всё дерево | Да |
+| **CSR** | Пустой HTML и JS-бандл | Всё приложение | После загрузки и запроса данных | Нет |
+| **SSG** | Готовый HTML | Зависит от приложения | Если React-приложение, всё дерево | Нет |
+
+На первом запросе ответ с RSC может быть больше чистого HTML из-за встроенного payload. Выигрыш появляется на клиенте: код Server Components не попадает в бандл, гидрируются только интерактивные границы, а при переходах забирается лишь payload без повторной отправки HTML.
+
+## Разбор вопросов с собеседований
+
+### RSC Payload — это просто JSON с данными для гидратации?
+
+Поверхностный ответ сводит payload к сериализованным пропсам и данным API. На деле Flight передаёт структуру React-дерева: типы элементов, позиции Client Components, ссылки на их модули и чанки, а данные встроены в элементы и отложенные чанки. Обычный JSON не описывает границы гидратации и не умеет ссылаться на будущие строки потока.
+
+### router.refresh() очищает серверный кэш?
+
+Частая ошибка — считать refresh заменой ревалидации. `router.refresh()` работает с Router Cache в браузере: он заново запрашивает payload текущего маршрута и обновляет клиентское дерево. Серверные Full Route Cache и Data Cache при этом не инвалидируются; для них нужны `revalidateTag`, `revalidatePath` или `updateTag` из Server Action.
 
 ## Ключевые тезисы для интервью
 
-- RSC Payload — сериализованный поток, который React Server Components отправляют с сервера клиенту, а не HTML или JSON.
-- Формат потока содержит сериализованное дерево React-элементов, результаты асинхронных операций, инструкции по гидратации и ссылки на JS-чанки.
-- Next.js использует двойной рендеринг: RSC Render создаёт Payload, SSR Render превращает его в HTML.
-- RSC Payload кэшируется на сервере (Full Route Cache), CDN/Edge (HTTP-заголовки), в браузере (Cache API, Memory) и Router Cache.
-- Кэшем управляют через `revalidate`, `revalidateTag`, `revalidatePath` и `router.refresh()`.
-- Серверные компоненты не имеют доступа к браузерным API и не могут хранить состояние или обработчики событий.
-- RSC Payload уменьшает размер передаваемых данных, поддерживает streaming и селективную гидратацию клиентских компонентов.
-- Prefetch загружает RSC Payload заранее и сохраняет его в Router Cache для мгновенной навигации.
-- В DevTools RSC Payload виден как document-запрос, а заголовки `rsc` и `next-router-prefetch` помогают отлаживать навигацию.
+- RSC Payload — потоковое описание отрендеренного дерева Server Components; HTML рисует первый кадр, а payload используется для гидратации и клиентских переходов.
+- Формат Flight передаёт строки с hex-ID и тегами: `$` — элемент, `$L` — ленивая ссылка на клиентский чанк, `I` — метаданные импорта; результаты Server Components уже раскрыты в дереве.
+- Next.js выполняет RSC Render для payload и SSR Render для HTML по этому payload и коду Client Components, затем встраивает payload в HTML; при переходах браузер получает только payload.
+- Гидрируются только границы Client Components, а Server Components остаются готовой разметкой и не попадают в клиентский JavaScript.
+- `Suspense` делит дерево на чанки: оболочка и fallback приходят раньше, медленная часть досылается позже.
+- Full Route Cache хранит HTML и payload статического маршрута на сервере, Router Cache держит payload сегментов в памяти вкладки, а prefetch наполняет его заранее.
+- `revalidate`, `revalidateTag` и `revalidatePath` очищают серверные кэши, а `router.refresh()` перезапрашивает payload текущего маршрута, не отменяя серверный кэш.
 
 ## Заключение
 
-**RSC Payload** — это ключевой механизм React Server Components, который:
-
-1. **Экономит трафик** — передаёт только необходимые данные
-2. **Ускоряет загрузку** — поддерживает streaming
-3. **Уменьшает JS бандл** — серверные компоненты не требуют JS на клиенте
-4. **Умное кэширование** — многоуровневая система кэширования
-5. **Гибкость** — комбинация серверных и клиентских компонентов
-
-**Когда использовать:**
-- ✅ Данные доступны на сервере (БД, API)
-- ✅ Нужна SEO-оптимизация
-- ✅ Важна скорость загрузки
-- ✅ Есть статический контент
-
-**Когда НЕ использовать:**
-- ❌ Полностью интерактивные приложения (SPA)
-- ❌ Данные только на клиенте (localStorage, Web APIs)
-- ❌ Частые обновления в реальном времени
+RSC Payload связывает серверный рендер и клиентское дерево React: HTML показывает страницу сразу, а payload согласует её без выполнения кода Server Components в браузере. Формат Flight хранит элементы, результаты асинхронных операций и ссылки на клиентские модули, поэтому по дереву передаются только нужные пропсы и гидрируются отдельные границы. Streaming доставляет медленные части по мере готовности, а кэширование распределяет готовый payload между сервером и Router Cache. Ошибки чаще возникают из-за смешения серверных и клиентских ограничений или ожидания, что `router.refresh()` очистит серверный кэш.
 
 ## Полезные ссылки
 
-- [React Server Components](https://react.dev/reference/react-server)
-- [Next.js Rendering: Server Components](https://nextjs.org/docs/app/building-your-application/rendering/server-components)
-- [Next.js Caching](https://nextjs.org/docs/app/building-your-application/caching)
+- [React Server Components](https://react.dev/reference/rsc/server-components)
+- [use client](https://react.dev/reference/rsc/use-client)
+- [Next.js: Server and Client Components](https://nextjs.org/docs/app/getting-started/server-and-client-components)
+- [Next.js: Linking and Navigating](https://nextjs.org/docs/app/getting-started/linking-and-navigating)
+- [Next.js: Caching (previous model)](https://nextjs.org/docs/app/guides/caching-without-cache-components)
 - [Next.js Link Component](https://nextjs.org/docs/app/api-reference/components/link)

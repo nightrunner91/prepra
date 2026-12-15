@@ -1,1146 +1,236 @@
 ﻿---
 title: "Оптимизация производительности в Next.js"
 section: nextjs
-description: "Разбираем встроенные механизмы оптимизации Next.js: next/link, next/image, next/font, next/script, рендеринг, кэширование, code splitting и SEO."
+description: "Встроенные механизмы Next.js для скорости: навигация, изображения, шрифты, скрипты, метаданные, динамические импорты, анализ бандла и Edge Runtime."
 order: 9
-tags: ["nextjs", "next-link", "next-image", "next-font", "dynamic-imports", "caching"]
+tags: ["performance", "nextjs", "next-image", "next-font", "dynamic-imports", "bundle-analysis"]
 questions:
-  - "Как работает prefetching в `next/link` и как его контролировать"
-  - "Какие пропсы `next/image` обязательны и зачем нужен `priority`"
-  - "В чём преимущества `next/font` перед обычным подключением шрифтов"
-  - "Какие стратегии загрузки есть у `next/script` и когда их применять"
-  - "Как выбрать между SSG, SSR и ISR в Next.js"
-  - "Как работают Data Cache, Router Cache и Full Route Cache"
-  - "Как генерировать метаданные страниц и sitemap в App Router"
-  - "Когда стоит использовать `dynamic()` и `ssr: false`"
-  - "Зачем нужен `@next/bundle-analyzer` и Edge Runtime"
+  - "Как `next/link` выбирает объём prefetch и что меняет `prefetch={false}`?"
+  - "Какие пропсы `next/image` обязательны, зачем размеры и как пометить LCP-изображение в Next.js 16?"
+  - "Что `next/font` делает на этапе сборки и почему браузер не обращается к Google Fonts?"
+  - "Чем стратегии `beforeInteractive`, `afterInteractive` и `lazyOnload` в `next/script` отличаются и где размещать первую?"
+  - "Когда `dynamic()` и `ssr: false` оправданы и как найти компоненты, которые стоит вынести из основного бандла?"
+  - "Как Metadata API и `app/sitemap.ts` формируют SEO-разметку и что наследуется между сегментами?"
+  - "Какие уровни кэша учитывает оптимизация рендеринга и чем управляют `revalidate` и теги?"
 answers:
-  - "Link prefetchит страницы автоматически при попадании в viewport (только в production build) и при hover/touch, загружая код и данные заранее. Отключить можно через prefetch={false} для тяжёлых или редко посещаемых страниц, либо сделать условным — prefetch={user?.isAuthenticated}."
-  - "Обязательны src, alt, width и height — явные размеры предотвращают layout shift (CLS). priority включает приоритетную загрузку для above-the-fold изображений, а остальные загружаются лениво."
-  - "next/font самостоятельно хостит шрифты (нет внешних запросов к Google Fonts), делает preload/preconnect, загружает только нужные subsets и не вызывает layout shift за счёт правильного display."
-  - "beforeInteractive — критичные скрипты до гидратации (аналитика, security); afterInteractive (по умолчанию) — большинство скриптов после гидратации; lazyOnload — некритичные, когда браузер в idle (чат-виджеты, соцсети); worker — экспериментально, в web worker."
-  - "SSG — контент меняется редко (блоги, документация): максимальная производительность, генерируется при сборке; SSR — динамические персонализированные данные на каждый запрос; ISR — контент меняется периодически и обновляется в фоне без пересборки."
-  - "Data Cache кэширует fetch-ответы на сервере с управлением через next.revalidate и next.tags; Full Route Cache — готовый HTML + RSC Payload для статических страниц на диске; Router Cache — RSC Payload в браузере для мгновенной навигации, очищается router.refresh(). Валидация — через revalidatePath и revalidateTag."
-  - "export const metadata (статические) или generateMetadata({ params }) (динамические) возвращают title, description, openGraph, robots и canonical; sitemap генерируется через app/sitemap.ts, возвращающий MetadataRoute.Sitemap, а robots.txt — через app/robots.ts."
-  - "dynamic(() => import(...)) — для больших (>50KB) или редко используемых компонентов, чтобы загружать их отдельным чанком по требованию. ssr: false — только для компонентов, завязанных на браузерные API (window, localStorage, карты), потому что теряется SEO."
-  - "@next/bundle-analyzer при ANALYZE=true npm run build показывает размеры бандлов — помогает найти большие модули и решить, что выносить в динамические импорты. Edge Runtime ускоряет ответ за счёт выполнения на CDN-узлах, но не подходит для тяжёлых вычислений и Node.js API."
+  - "В production `<Link>` начинает prefetch, когда ссылка попадает в viewport: статический маршрут загружается целиком, динамический — до ближайшей границы `loading.tsx`. `prefetch={false}` отключает prefetch и в viewport, и при наведении; если данные устарели к моменту наведения, Next.js повторяет запрос."
+  - "Обязательны `src` и `alt`, а `width` и `height` нужны везде, кроме `fill` и статического импорта: размеры задают пропорции и резервируют место, чтобы не было layout shift. В Next.js 16 `priority` устарел: для LCP-изображения ставят `preload`, а если нужно только отключить ленивую загрузку — `loading=\"eager\"`."
+  - "`next/font` скачивает CSS и файлы шрифтов на этапе сборки и раздаёт их со своего домена, поэтому браузер не отправляет запросы в Google. Subsets и `preload` ограничивают загрузку нужными символами, а автоматический fallback с подогнанными метриками снижает сдвиг макета."
+  - "`beforeInteractive` встраивается в начальный HTML до кода Next.js и годится только для критичных скриптов в корневом layout; `afterInteractive` по умолчанию загружает аналитику и тег-менеджеры после начала гидратации; `lazyOnload` откладывает чаты и соцвиджеты до простоя браузера. Стратегия `worker` экспериментальна и в App Router не работает."
+  - "`dynamic(() => import(...))` выносит тяжёлый компонент или библиотеку в отдельный чанк и загружает его по требованию; `ssr: false` нужен для кода, которому нужны `window` или `localStorage`, и допустим только в клиентском компоненте. Найти кандидатов помогает `npx next analyze` в Next.js 16.1+ или `@next/bundle-analyzer` для Webpack."
+  - "Статический `metadata` подходит для значений, известных на этапе сборки, а `generateMetadata({ params })` читает параметры маршрута и данные; оба экспорта доступны только в серверных компонентах. Дочерний сегмент переопределяет поля родителя, но вложенные объекты вроде `openGraph` заменяются целиком, а `app/sitemap.ts` отдаёт `MetadataRoute.Sitemap`, который для больших сайтов разбивают через `generateSitemaps`."
+  - "Рендеринг выбирается по чтению динамических API и кэшу `fetch`: `force-static` или `revalidate` дают SSG и ISR, а `cookies()` и `headers()` переводят маршрут в динамику. Инвалидация по тегу или пути очищает Data Cache и Full Route Cache, но Router Cache в открытых вкладках обновляется не всегда."
 ---
 
 # Оптимизация производительности в Next.js
 
-Производительность современных приложений во многом определяется на уровне фреймворка: от способа загрузки скриптов и изображений до стратегии рендеринга. Next.js поставляется с набором встроенных инструментов — `next/link`, `next/image`, `next/font`, `next/script`, кэшированием и динамическими импортами — которые позволяют ускорить приложение без самописных решений. В статье разберём, как эти механизмы работают, когда их стоит применять и на что обращать внимание при подготовке к собеседованию.
+Страница с тяжёлой картой, большим hero-изображением и чат-виджетом может отдавать HTML за доли секунды и всё равно тормозить у пользователя: браузер долго загружает шрифты, изображения и сторонний JavaScript. Next.js закрывает часть этих проблем встроенными компонентами и соглашениями App Router. Каждый механизм экономит запросы, байты или время ожидания, поэтому выбор зависит от того, что именно тормозит страницу.
 
 ## Содержание
 
-1. [next/link — Оптимизация навигации](#nextlink--оптимизация-навигации)
-2. [next/image — Оптимизация изображений](#nextimage--оптимизация-изображений)
-3. [next/font — Оптимизация шрифтов](#nextfont--оптимизация-шрифтов)
-4. [next/script — Оптимизация скриптов](#nextscript--оптимизация-скриптов)
-5. [Оптимизация рендеринга](#оптимизация-рендеринга)
-6. [Кэширование в Next.js](#кэширование-в-nextjs)
-7. [Metadata API — SEO оптимизация](#metadata-api--seo-оптимизация)
-8. [Sitemap — Карта сайта для SEO](#sitemap--карта-сайта-для-seo)
-9. [Dynamic Imports — Code Splitting](#dynamic-imports--code-splitting)
-10. [Оптимизация third-party библиотек](#оптимизация-third-party-библиотек)
-11. [Bundle Analysis](#bundle-analysis)
-12. [Edge Runtime](#edge-runtime)
-13. [Дополнительные оптимизации](#дополнительные-оптимизации)
-14. [Чек-лист оптимизации](#чек-лист-оптимизации)
-15. [Ключевые тезисы для интервью](#ключевые-тезисы-для-интервью)
-16. [Заключение](#заключение)
-17. [Полезные ссылки](#полезные-ссылки)
+1. [Навигация и Link](#навигация-и-link)
+2. [Изображения](#изображения)
+3. [Шрифты](#шрифты)
+4. [Скрипты сторонних сервисов](#скрипты-сторонних-сервисов)
+5. [Рендеринг и кэширование](#рендеринг-и-кэширование)
+6. [Метаданные и SEO](#метаданные-и-seo)
+7. [Динамические импорты](#динамические-импорты)
+8. [Размер бандла](#размер-бандла)
+9. [Edge Runtime](#edge-runtime)
+10. [Измерение и приоритеты](#измерение-и-приоритеты)
+11. [Разбор вопросов с собеседований](#разбор-вопросов-с-собеседований)
+12. [Ключевые тезисы для интервью](#ключевые-тезисы-для-интервью)
+13. [Заключение](#заключение)
+14. [Полезные ссылки](#полезные-ссылки)
 
 ---
 
-## next/link — Оптимизация навигации
+## Навигация и Link
 
-### Как работает Link
+`<Link>` заменяет `<a>` для внутренних переходов: компонент делает клиентскую навигацию без полной перезагрузки и заранее загружает код маршрута и RSC Payload. С Next.js 13 он сам рендерит `<a>`, поэтому вложенный тег или обёртка вокруг него не нужны: атрибуты вроде `className`, `target` и `download` передаются напрямую.
 
-Компонент `<Link>` в Next.js автоматически оптимизирует навигацию между страницами через **prefetching** — предварительную загрузку страниц в фоне.
+Prefetching включается в production, когда ссылка появляется в viewport. Значение по умолчанию (`"auto"` или `null`) загружает статический маршрут целиком, а у динамического — только часть до ближайшей границы `loading.tsx`. `prefetch={true}` просит загрузить динамический маршрут полностью, `prefetch={false}` отключает prefetch и для viewport, и для наведения. Если данные успели протухнуть к моменту наведения курсора, Next.js запускает prefetch повторно.
 
 ```tsx
 import Link from 'next/link'
 
-export default function Navigation() {
+export default function Nav({ isAuthed }: { isAuthed: boolean }) {
   return (
     <nav>
-      <Link href="/">Главная</Link>
-      <Link href="/about">О нас</Link>
       <Link href="/blog">Блог</Link>
+      <Link href="/dashboard" prefetch={isAuthed ? undefined : false}>
+        Dashboard
+      </Link>
+      <Link href="/login" replace>
+        Войти
+      </Link>
     </nav>
   )
 }
 ```
 
-### Prefetching в Next.js
+`replace` заменяет текущую запись в истории, а `scroll={false}` отключает прокрутку к началу страницы. Для тяжёлых или редко посещаемых разделов prefetch лучше отключить: иначе каждая ссылка в меню создаёт фоновые запросы и нагружает сервер. Для скачивания файлов и URL, у которых GET-обработчик имеет побочный эффект, оставляют обычный `<a>`: `<Link>` может запросить такой адрес во время prefetch ещё до клика.
 
-Next.js использует два типа prefetching:
+## Изображения
 
-**1. В viewport prefetching (автоматический)**
-- Когда ссылка появляется в viewport, Next.js предварительно загружает страницу
-- Работает только в production build
-- Загружает только код и данные для страницы
-
-**2. Hover/Touch prefetching**
-- При наведении мыши или касании на ссылку
-- Происходит мгновенно, улучшает UX
-
-### Контроль prefetching
-
-```tsx
-// Отключить prefetching
-<Link href="/heavy-page" prefetch={false}>
-  Тяжелая страница
-</Link>
-
-// Условный prefetching
-<Link 
-  href="/dashboard" 
-  prefetch={user?.isAuthenticated}
->
-  Dashboard
-</Link>
-```
-
-### Атрибут replace
-
-Заменяет текущую запись в истории браузера вместо добавления новой:
-
-```tsx
-// Пользователь не сможет вернуться назад к этой странице
-<Link href="/login" replace>
-  Войти
-</Link>
-```
-
-### Scroll behavior
-
-```tsx
-// Отключить автоматический скролл вверх
-<Link href="/page" scroll={false}>
-  Перейти без скролла
-</Link>
-```
-
-### Лучшие практики для Link
-
-1. **Оборачивайте только `<a>` теги** — Link уже рендерит `<a>`
-2. **Не оборачивайте `<button>`** — используйте `router.push()` вместо этого
-3. **Используйте prefetch={false}** для тяжелых страниц, которые редко посещаются
-4. **Динамические маршруты** — prefetch работает, но загружает только общий код
-
-```tsx
-// Правильно
-<Link href="/about">
-  <a>О нас</a>  {/* В Next.js 13+ <a> не нужен */}
-</Link>
-
-// Неправильно - двойной <a>
-<Link href="/about">
-  <a>
-    <a>О нас</a>
-  </a>
-</Link>
-```
-
-## next/image — Оптимизация изображений
-
-### Зачем нужен Image
-
-Компонент `<Image>` автоматически оптимизирует изображения:
-- **Resize** — изменение размера для разных устройств
-- **Format optimization** — конвертация в WebP/AVIF
-- **Lazy loading** — загрузка только при появлении в viewport
-- **Prevention of layout shift** — предотвращение сдвигов макета
-
-### Базовое использование
+`next/image` оборачивает `<img>` и отдаёт изображение уменьшенным под ширину слота, в современном формате (по умолчанию WebP, AVIF включается в `images.formats`) и с ленивой загрузкой для контента вне первого экрана. От layout shift защищают размеры: `src` и `alt` обязательны всегда, а `width` и `height` нужны везде, кроме `fill` и статического импорта, где Next.js берёт их из файла.
 
 ```tsx
 import Image from 'next/image'
 
-export default function Avatar() {
+export default function Hero() {
   return (
     <Image
-      src="/avatar.jpg"
-      alt="Мой аватар"
-      width={500}
-      height={500}
+      src="/hero.jpg"
+      alt="Команда на запуске продукта"
+      width={1600}
+      height={900}
+      sizes="(max-width: 768px) 100vw, 1200px"
+      preload
+      style={{ width: '100%', height: 'auto' }}
     />
   )
 }
 ```
 
-### Ключевые пропсы
+`width` и `height` задают пропорции, но не итоговый размер на экране: отображение определяется CSS. `sizes` сообщает браузеру ширину слота на разных брейкпоинтах, и он выбирает подходящий файл из `srcset` вместо максимального. `preload` вставляет `<link rel="preload">` для LCP-изображения и заменяет устаревший в Next.js 16 `priority`; если нужно лишь отключить ленивую загрузку, достаточно `loading="eager"`. Атрибут `fetchPriority="high"` повышает приоритет запроса, но сам по себе ленивую загрузку не снимает.
 
-**Обязательные:**
-- `src` — путь к изображению
-- `alt` — альтернативный текст (accessibility)
-- `width` и `height` — размеры (для предотвращения layout shift)
+Для контейнера неизвестного размера используют `fill`: родитель обязан иметь `position: relative`, `absolute` или `fixed`, а `object-fit: cover` управляет кадрированием. `placeholder="blur"` требует `blurDataURL` для удалённых и динамических картинок, статический импорт получает его автоматически. Внешние домены перечисляют в `images.remotePatterns` с точным хостом и путём, иначе оптимизация их не пропустит. Исходники всё равно стоит отдавать в разумном разрешении: `next/image` не заменяет базовую подготовку графики.
 
-**Опциональные:**
-```tsx
-<Image
-  src="/photo.jpg"
-  alt="Фото"
-  width={800}
-  height={600}
-  quality={75}              // Качество (1-100, по умолчанию 75)
-  priority={true}           // Приоритетная загрузка (для above-the-fold)
-  placeholder="blur"        // Плейсхолдер при загрузке
-  blurDataURL="data:..."    // Blur hash для placeholder
-  sizes="(max-width: 768px) 100vw, 50vw"  // Размеры для responsive
-/>
-```
+## Шрифты
 
-### Priority — критически важно
-
-Используйте `priority` для изображений, которые видны сразу (above-the-fold):
+`next/font` переносит загрузку шрифта на этап сборки: CSS и файлы Google Fonts скачиваются во время `next build` и раздаются как статические ассеты приложения. Браузер не обращается к `fonts.googleapis.com`, а `preload` подключает только указанные subsets и те шрифты, которые используются в layout или странице.
 
 ```tsx
-// Hero image - загружается сразу
-<Image
-  src="/hero.jpg"
-  alt="Hero"
-  width={1920}
-  height={1080}
-  priority
-/>
-
-// Остальные изображения загружаются лениво
-<Image
-  src="/content.jpg"
-  alt="Content"
-  width={800}
-  height={600}
-/>
-```
-
-### Responsive images
-
-```tsx
-<Image
-  src="/photo.jpg"
-  alt="Responsive photo"
-  width={1200}
-  height={800}
-  sizes="(max-width: 768px) 100vw,
-         (max-width: 1200px) 50vw,
-         33vw"
-  style={{
-    width: '100%',
-    height: 'auto',
-  }}
-/>
-```
-
-### Fill — для контейнеров с фиксированным размером
-
-```tsx
-<div style={{ position: 'relative', width: '300px', height: '300px' }}>
-  <Image
-    src="/avatar.jpg"
-    alt="Avatar"
-    fill
-    style={{
-      objectFit: 'cover',
-      objectPosition: 'center',
-    }}
-  />
-</div>
-```
-
-### Placeholder blur
-
-```tsx
-<Image
-  src="/photo.jpg"
-  alt="Photo"
-  width={800}
-  height={600}
-  placeholder="blur"
-  blurDataURL="data:image/jpeg;base64,/9j/4AAQSkZJRg..."
-/>
-```
-
-### Оптимизация внешних изображений
-
-Для изображений с внешних доменов нужна конфигурация:
-
-```js
-// next.config.js
-module.exports = {
-  images: {
-    remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: 'images.example.com',
-        port: '',
-        pathname: '/account123/**',
-      },
-    ],
-  },
-}
-```
-
-```tsx
-<Image
-  src="https://images.example.com/photo.jpg"
-  alt="External photo"
-  width={800}
-  height={600}
-/>
-```
-
-### Лучшие практики для Image
-
-1. **Всегда указывайте width и height** — предотвращает layout shift
-2. **Используйте priority для above-the-fold изображений**
-3. **Настройте sizes для responsive** — браузер выбирает оптимальный размер
-4. **Используйте placeholder="blur"** для улучшения UX
-5. **Оптимизируйте исходные изображения** — Image не заменяет базовую оптимизацию
-6. **Используйте современные форматы** — WebP/AVIF автоматически
-
-## next/font — Оптимизация шрифтов
-
-### Зачем нужен Font
-
-Компонент `next/font` автоматически оптимизирует шрифты:
-- **Self-hosting** — шрифты хостятся локально, без внешних запросов
-- **Zero layout shift** — шрифты загружаются до рендеринга
-- **Automatic font optimization** — удаление неиспользуемых символов
-
-### Google Fonts
-
-```tsx
+// app/layout.tsx
 import { Inter } from 'next/font/google'
-
 const inter = Inter({
   subsets: ['latin', 'cyrillic'],
-  weight: ['400', '500', '700'],
   display: 'swap',
-})
-
-export default function RootLayout({ children }) {
-  return (
-    <html lang="ru" className={inter.className}>
-      <body>{children}</body>
-    </html>
-  )
-}
-```
-
-### Локальные шрифты
-
-```tsx
-import localFont from 'next/font/local'
-
-const myFont = localFont({
-  src: [
-    {
-      path: '../fonts/MyFont-Regular.woff2',
-      weight: '400',
-      style: 'normal',
-    },
-    {
-      path: '../fonts/MyFont-Bold.woff2',
-      weight: '700',
-      style: 'normal',
-    },
-  ],
-})
-
-export default function RootLayout({ children }) {
-  return (
-    <html lang="ru" className={myFont.className}>
-      <body>{children}</body>
-    </html>
-  )
-}
-```
-
-### Применение к конкретным элементам
-
-```tsx
-import { Roboto } from 'next/font/google'
-
-const roboto = Roboto({
-  subsets: ['latin'],
-  weight: ['400', '700'],
-})
-
-export default function Heading() {
-  return (
-    <h1 className={roboto.className}>
-      Заголовок с Roboto
-    </h1>
-  )
-}
-```
-
-### CSS переменные
-
-```tsx
-import { Inter } from 'next/font/google'
-
-const inter = Inter({
-  subsets: ['latin'],
   variable: '--font-inter',
 })
 
-export default function RootLayout({ children }) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ru" className={inter.variable}>
-      <body style={{ fontFamily: 'var(--font-inter)' }}>
-        {children}
-      </body>
+      <body>{children}</body>
     </html>
   )
 }
 ```
 
-### Лучшие практики для Font
+У вариативного шрифта не нужно перечислять веса: один файл покрывает диапазон значений. `display: 'swap'` (значение по умолчанию) показывает запасной шрифт, пока грузится основной, а `adjustFontFallback` подгоняет метрики fallback-шрифта, чтобы подмена не вызывала заметного сдвига текста. Это снижает CLS от шрифтов, но не гарантирует нулевой сдвиг для остального контента.
 
-1. **Используйте только нужные веса** — не загружайте все варианты
-2. **Указывайте subsets** — загружайте только нужные символы
-3. **Используйте display: 'swap'** — показывает fallback шрифт до загрузки
-4. **Предпочитайте variable fonts** — один файл для всех весов
-5. **Self-hosting быстрее** — нет внешних запросов
+Локальные файлы подключают через `next/font/local` с путями, весами и стилями. Загрузчик вызывают один раз в отдельном модуле вроде `app/fonts.ts` и импортируют готовый объект: каждый повторный вызов создаёт отдельный экземпляр шрифта. Лишние веса и начертания увеличивают объём загрузки, поэтому набор ограничивают тем, что реально есть в дизайне.
 
-## next/script — Оптимизация скриптов
+## Скрипты сторонних сервисов
 
-### Стратегии загрузки
+`next/script` управляет моментом загрузки стороннего JavaScript, чтобы аналитика и виджеты не блокировали первый рендер. Стратегия задаёт, когда скрипт вставляется в страницу: `beforeInteractive` попадает в начальный HTML и загружается до кода Next.js, `afterInteractive` (по умолчанию) загружается после начала гидратации, а `lazyOnload` ждёт простоя браузера, когда основные ресурсы уже скачаны.
 
 ```tsx
 import Script from 'next/script'
 
-// beforeInteractive - загружается до гидратации (для критических скриптов)
-<Script
-  src="https://example.com/critical.js"
-  strategy="beforeInteractive"
-/>
-
-// afterInteractive - загружается после гидратации (по умолчанию)
-<Script
-  src="https://example.com/analytics.js"
-  strategy="afterInteractive"
-/>
-
-// lazyOnload - загружается когда браузер idle
-<Script
-  src="https://example.com/chat.js"
-  strategy="lazyOnload"
-/>
-
-// worker - загружается в web worker (experimental)
-<Script
-  src="https://example.com/heavy.js"
-  strategy="worker"
-/>
-```
-
-### Inline scripts
-
-```tsx
-<Script id="inline-script">
-  {`
-    console.log('Inline script loaded');
-  `}
-</Script>
-```
-
-### Обработка событий
-
-```tsx
-<Script
-  src="https://example.com/script.js"
-  onReady={() => {
-    console.log('Script ready');
-  }}
-  onLoad={() => {
-    console.log('Script loaded');
-  }}
-  onError={(e) => {
-    console.error('Script error', e);
-  }}
-/>
-```
-
-### Лучшие практики для Script
-
-1. **beforeInteractive** — только для критических скриптов (analytics, security)
-2. **afterInteractive** — по умолчанию для большинства скриптов
-3. **lazyOnload** — для некритичных скриптов (chat widgets, social)
-4. **Не используйте strategy="beforeInteractive"** вне `_app.js` или `_document.js`
-5. **Группируйте скрипты** — используйте один Script для нескольких функций
-
-## Оптимизация рендеринга
-
-### Статическая генерация (SSG)
-
-```tsx
-// Генерируется на build time
-export default function BlogPost({ post }) {
-  return <article>{post.title}</article>
-}
-
-export async function getStaticProps() {
-  const post = await fetchPost()
-  
-  return {
-    props: { post },
-    revalidate: 3600, // ISR - ревалидация каждый час
-  }
+export default function Layout({ children }: { children: React.ReactNode }) {
+  return (
+    <>
+      {children}
+      <Script src="https://example.com/consent.js" strategy="beforeInteractive" />
+      <Script src="https://example.com/analytics.js" strategy="afterInteractive" />
+      <Script src="https://example.com/chat.js" strategy="lazyOnload" />
+    </>
+  )
 }
 ```
 
-### Server-Side Rendering (SSR)
+`beforeInteractive` допустим только в корневом layout и нужен для действительно критичных вещей вроде cookie-consent или детектора ботов; аналитика в эту категорию не входит. Для тег-менеджеров и аналитики берут `afterInteractive`, для чатов и соцвиджетов — `lazyOnload`. Стратегия `worker` (Partytown) экспериментальна, не работает в App Router и доступна только в `pages/`. Инлайн-скрипту нужен `id`, а `onLoad`, `onReady` и `onError` работают только в клиентском компоненте; `onLoad` несовместим с `beforeInteractive`.
+
+## Рендеринг и кэширование
+
+Скорость ответа зависит от того, когда Next.js собирает HTML и сколько данных читает на каждый запрос. В App Router статический маршрут собирается при `next build` и лежит в Full Route Cache; ISR добавляет `revalidate` и пересобирает страницу в фоне после истечения срока. Чтение `cookies()`, `headers()` или `searchParams` переводит маршрут в динамический рендер на каждый запрос. В Next.js 15+ `fetch` без опций не кэшируется, поэтому SSG и ISR задают явно через `force-static`, `cache: 'force-cache'` или `next: { revalidate }`. Выбор стратегии подробно разобран в статье [Методы рендеринга](./rendering-methods.md).
 
 ```tsx
-// Генерируется на каждый запрос
-export default function Dashboard({ data }) {
-  return <div>{data.value}</div>
-}
+// app/posts/page.tsx
+export const revalidate = 3600
 
-export async function getServerSideProps(context) {
-  const data = await fetchData(context.req)
-  
-  return {
-    props: { data },
-  }
+export default async function PostsPage() {
+  const posts = await fetch('https://api.example.com/posts', {
+    next: { revalidate: 3600, tags: ['posts'] },
+  }).then((res) => res.json())
+
+  return <PostList posts={posts} />
 }
 ```
 
-### Streaming и Suspense
+Экспорт `revalidate` задаёт TTL страницы, а опция в `fetch` — срок жизни ответа в Data Cache. Тег `posts` нужен для событийной инвалидации: Server Action или webhook вызывает `revalidateTag('posts', 'max')` для фоновой ревалидации либо `revalidateTag('posts', { expire: 0 })`, если следующий запрос должен заблокироваться до свежих данных. `revalidatePath('/posts')` обновляет конкретный маршрут. Уровни кэша и нюансы работы с ними собраны в статье [Кэширование в Next.js](./caching.md).
+
+Медленный блок внутри страницы не обязан задерживать весь ответ. Если обернуть его в `<Suspense>`, оболочка и fallback уходят клиенту сразу, а остальное досылается потоком по мере готовности данных.
 
 ```tsx
 import { Suspense } from 'react'
 
 export default function Page() {
   return (
-    <div>
-      <h1>Главная страница</h1>
-      
-      <Suspense fallback={<Loading />}>
-        <SlowComponent />
+    <main>
+      <h1>Каталог</h1>
+      <Suspense fallback={<p>Загрузка...</p>}>
+        <SlowRecommendations />
       </Suspense>
-    </div>
+    </main>
   )
 }
-
-async function SlowComponent() {
-  const data = await fetchSlowData()
-  return <div>{data.content}</div>
-}
-
-function Loading() {
-  return <div>Загрузка...</div>
-}
 ```
 
-### Когда что использовать
+Streaming уменьшает время до первого байта и показывает первый экран, пока виджет ещё ждёт API. Полное время загрузки страницы при этом может не измениться, зато пользователь раньше получает полезную разметку. Это классическая модель без `cacheComponents`; при включённых Cache Components кэшируемые участки помечают директивой `'use cache'` и настраивают через `cacheLife`.
 
-**SSG (Static Site Generation):**
-- Контент меняется редко
-- Блоги, документация, маркетинговые страницы
-- Максимальная производительность
+## Метаданные и SEO
 
-**SSR (Server-Side Rendering):**
-- Динамический контент
-- Персонализированные страницы
-- Данные меняются на каждый запрос
-
-**ISR (Incremental Static Regeneration):**
-- Контент меняется периодически
-- Можно обновлять без пересборки
-- Лучшее из обоих миров
-
-## Кэширование в Next.js
-
-### Data Cache
-
-```tsx
-// Кэширование данных
-export async function getStaticProps() {
-  const data = await fetch('https://api.example.com/data', {
-    next: { revalidate: 3600 }, // Кэшировать на 1 час
-  })
-  
-  return { props: { data } }
-}
-```
-
-### Router Cache
-
-```tsx
-// Отключить кэширование маршрута
-export const dynamic = 'force-dynamic'
-export const revalidate = 0
-
-export default function Page() {
-  return <div>Всегда свежая страница</div>
-}
-```
-
-### Full Route Cache
-
-```tsx
-// Кэшировать весь маршрут
-export const dynamic = 'force-static'
-
-export default function CachedPage() {
-  return <div>Эта страница кэшируется полностью</div>
-}
-```
-
-### Управление кэшем
-
-```tsx
-import { revalidatePath, revalidateTag } from 'next/cache'
-
-export async function revalidateData() {
-  'use server'
-  
-  // Ре-валидировать конкретный путь
-  revalidatePath('/blog')
-  
-  // Ре-валидировать по тегу
-  revalidateTag('blog-posts')
-}
-```
-
-## Metadata API — SEO оптимизация
-
-### Как работает generateMetadata
-
-Функция `generateMetadata()` автоматически генерирует `<meta>` теги в `<head>` страницы. Вам не нужно вручную писать HTML — Next.js делает это за вас.
-
-**Что происходит под капотом:**
+Metadata API заменяет ручное управление `<head>`: сегмент экспортирует объект `metadata` или функцию `generateMetadata`, а Next.js собирает `<title>`, `<meta>` и `<link>` для страницы. Оба экспорта доступны только в серверных компонентах. Если странице нужна интерактивность, `page.tsx` оставляют серверным, а клиентскую логику выносят в отдельный компонент с `'use client'`.
 
 ```tsx
 // app/blog/[slug]/page.tsx
-export async function generateMetadata({ params }) {
-  const post = await getPost(params.slug)
-  
+import type { Metadata } from 'next'
+
+export async function generateMetadata({
+  params,
+}: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params
+  const post = await getPost(slug)
   return {
     title: post.title,
     description: post.excerpt,
-    openGraph: {
-      title: post.title,
-      images: [post.coverImage],
-    },
+    openGraph: { title: post.title, images: [post.coverImage] },
   }
 }
 ```
 
-Next.js автоматически превратит это в:
+В Next.js 15+ `params` приходит промисом, поэтому его дожидаются через `await`. `generateMetadata` выполняется на сервере и может читать БД или API; `fetch` внутри него автоматически дедуплицируется с запросами страницы, так что одни и те же данные не запрашиваются дважды. Объекта `request` здесь нет: заголовки и cookie читают через асинхронные `headers()` и `cookies()` из `next/headers`.
 
-```html
-<head>
-  <title>Мой пост</title>
-  <meta name="description" content="Краткое описание поста" />
-  <meta property="og:title" content="Мой пост" />
-  <meta property="og:image" content="https://example.com/image.jpg" />
-</head>
-```
+Метаданные из `layout.tsx` наследуются дочерними сегментами, но сливаются поверхностно: дочерний `openGraph` заменяет родительский объект целиком и не дополняет его. Шаблон заголовков задают в корневом layout через `title: { template: '%s | Мой сайт', default: 'Мой сайт' }`. Поле `metadataBase: new URL('https://example.com')` превращает относительные пути вроде `/og-image.png` в абсолютные URL для Open Graph и canonical. Для индексации и канонических адресов в объекте предусмотрены поля `robots` и `alternates`.
 
-### Статические metadata
-
-Используйте когда данные известны на build time:
-
-```tsx
-export const metadata = {
-  title: 'Моя страница',
-  description: 'Описание страницы',
-  openGraph: {
-    title: 'Моя страница',
-    description: 'Описание для соцсетей',
-    images: ['/og-image.png'],
-  },
-}
-
-export default function Page() {
-  return <div>Контент</div>
-}
-```
-
-### Динамические metadata
-
-Используйте когда данные зависят от параметров маршрута:
-
-```tsx
-export async function generateMetadata({ params }) {
-  const post = await getPost(params.id)
-  
-  return {
-    title: post.title,
-    description: post.excerpt,
-    openGraph: {
-      title: post.title,
-      images: [post.coverImage],
-    },
-  }
-}
-
-export default function BlogPost({ params }) {
-  return <div>Контент поста</div>
-}
-```
-
-### Template pattern — единый формат заголовков
-
-Используйте `template` в layout для автоматического добавления суффикса ко всем заголовкам:
-
-```tsx
-// app/layout.tsx
-export const metadata = {
-  title: {
-    template: '%s | Мой сайт',
-    default: 'Мой сайт',
-  },
-}
-
-// app/about/page.tsx
-export const metadata = {
-  title: 'О нас', // Станет "О нас | Мой сайт"
-}
-
-// app/blog/page.tsx
-export const metadata = {
-  title: 'Блог', // Станет "Блог | Мой сайт"
-}
-```
-
-### Где размещать metadata
-
-**В `page.tsx`** — для конкретной страницы:
-
-```tsx
-// app/page.tsx
-export const metadata = {
-  title: 'Главная',
-}
-
-export default function HomePage() {
-  return <div>Главная страница</div>
-}
-```
-
-**В `layout.tsx`** — применяется ко всем дочерним страницам:
-
-```tsx
-// app/layout.tsx
-export const metadata = {
-  title: 'Мой сайт',
-  description: 'Общее описание сайта',
-}
-
-export default function RootLayout({ children }) {
-  return (
-    <html>
-      <body>{children}</body>
-    </html>
-  )
-}
-```
-
-### Что можно возвращать
-
-```tsx
-return {
-  // Базовые
-  title: 'Заголовок страницы',
-  description: 'Описание',
-  
-  // Open Graph (для соцсетей — Facebook, VK, LinkedIn)
-  openGraph: {
-    title: 'OG Заголовок',
-    description: 'OG Описание',
-    images: ['/og-image.png'],
-    type: 'website',
-  },
-  
-  // Twitter Card
-  twitter: {
-    card: 'summary_large_image',
-    title: 'Twitter Заголовок',
-    description: 'Twitter Описание',
-    images: ['/twitter-image.png'],
-  },
-  
-  // Robots — управление индексацией
-  robots: {
-    index: true,
-    follow: true,
-  },
-  
-  // Canonical URL — предотвращает дубликаты
-  alternates: {
-    canonical: 'https://example.com/page',
-  },
-  
-  // Иконки
-  icons: {
-    icon: '/favicon.ico',
-  },
-}
-```
-
-### Важные моменты
-
-1. **Вызывается на сервере** — можно делать запросы к БД, API
-2. **Не имеет доступа к `request`** — используйте `headers()` из `next/headers`
-3. **Наследуется** — metadata из layout применяется ко всем дочерним страницам
-4. **Переопределяется** — metadata в page.tsx переопределяет layout.tsx
-
-### Пример с контекстом запроса
-
-```tsx
-import { headers } from 'next/headers'
-
-export async function generateMetadata({ params }) {
-  const headersList = headers()
-  const host = headersList.get('host')
-  
-  return {
-    title: 'Страница',
-    alternates: {
-      canonical: `https://${host}/${params.slug}`,
-    },
-  }
-}
-```
-
-## Sitemap — Карта сайта для SEO
-
-### Что такое sitemap
-
-Sitemap (sitemap.xml) — это XML-файл, который сообщает поисковым системам о всех страницах сайта, их приоритете и частоте обновления. Next.js предоставляет встроенный способ генерации sitemap через файл `app/sitemap.ts`.
-
-### Базовая генерация sitemap
+Карту сайта генерируют файлом `app/sitemap.ts`: функция возвращает массив URL с `lastModified`, `changeFrequency`, `priority` и `alternates.languages` для мультиязычных версий. Next.js отдаёт результат по адресу `/sitemap.xml`. Поисковики принимают до 50 000 URL на файл, поэтому для больших каталогов добавляют `generateSitemaps()`, который возвращает список id и создаёт отдельные файлы `/sitemap/[id].xml`.
 
 ```tsx
 // app/sitemap.ts
-import { MetadataRoute } from 'next'
+import type { MetadataRoute } from 'next'
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const posts = await getPosts()
   return [
-    {
-      url: 'https://example.com',
-      lastModified: new Date(),
-      changeFrequency: 'yearly',
-      priority: 1,
-    },
-    {
-      url: 'https://example.com/about',
-      lastModified: new Date(),
-      changeFrequency: 'monthly',
-      priority: 0.8,
-    },
-    {
-      url: 'https://example.com/blog',
-      lastModified: new Date(),
-      changeFrequency: 'weekly',
-      priority: 0.5,
-    },
+    { url: 'https://example.com', lastModified: new Date(), priority: 1 },
+    ...posts.map((post) => ({
+      url: `https://example.com/blog/${post.slug}`,
+      lastModified: new Date(post.updatedAt),
+      changeFrequency: 'weekly' as const,
+    })),
   ]
 }
 ```
 
-Next.js автоматически сгенерирует файл `sitemap.xml` по адресу `https://example.com/sitemap.xml`.
+Даты и частота обновления служат подсказками: поисковики не обязаны их учитывать. Ссылку на карту указывают в `app/robots.ts` через поле `sitemap`, возвращая объект `MetadataRoute.Robots`; этот же файл декларативно описывает правила обхода и генерирует `/robots.txt`. При включённых Cache Components `new Date()` или незакэшированный `fetch` делают sitemap динамическим, поэтому его оборачивают в `'use cache'` с `cacheLife`.
 
-### Динамический sitemap с данными из БД
+## Динамические импорты
 
-Для сайтов с динамическим контентом (блог, магазин) генерируйте sitemap из реальных данных:
-
-```tsx
-// app/sitemap.ts
-import { MetadataRoute } from 'next'
-
-async function getAllPosts() {
-  const res = await fetch('https://api.example.com/posts')
-  return res.json()
-}
-
-export default async function sitemap(): MetadataRoute.Sitemap {
-  const posts = await getAllPosts()
-
-  const staticRoutes = [
-    {
-      url: 'https://example.com',
-      lastModified: new Date(),
-      changeFrequency: 'daily' as const,
-      priority: 1,
-    },
-    {
-      url: 'https://example.com/about',
-      lastModified: new Date(),
-      changeFrequency: 'monthly' as const,
-      priority: 0.8,
-    },
-  ]
-
-  const blogRoutes = posts.map((post) => ({
-    url: `https://example.com/blog/${post.slug}`,
-    lastModified: new Date(post.updatedAt),
-    changeFrequency: 'weekly' as const,
-    priority: 0.6,
-  }))
-
-  return [...staticRoutes, ...blogRoutes]
-}
-```
-
-### Sitemap Index — для больших сайтов
-
-Если у вас более 50 000 URL, нужно разбить sitemap на несколько файлов и создать sitemap index:
-
-```tsx
-// app/sitemap.ts
-import { MetadataRoute } from 'next'
-
-export default function sitemap(): MetadataRoute.Sitemap {
-  return [
-    {
-      url: 'https://example.com/sitemap/posts.xml',
-      lastModified: new Date(),
-    },
-    {
-      url: 'https://example.com/sitemap/pages.xml',
-      lastModified: new Date(),
-    },
-  ]
-}
-```
-
-### Параметры sitemap
-
-Каждый URL в sitemap поддерживает следующие поля:
-
-```tsx
-{
-  url: string,                // Обязательный — полный URL страницы
-  lastModified?: string | Date, // Когда страница последний раз обновлялась
-  changeFrequency?: 'always' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'never',
-  priority?: number,          // Приоритет от 0.0 до 1.0 (по умолчанию 0.5)
-  alternates?: {              // Альтернативные версии страницы
-    languages?: Record<string, string>, // hreflang ссылки
-  },
-}
-```
-
-### Sitemap с альтернативными языками (hreflang)
-
-Для мультиязычных сайтов добавьте hreflang ссылки:
-
-```tsx
-// app/sitemap.ts
-import { MetadataRoute } from 'next'
-
-export default function sitemap(): MetadataRoute.Sitemap {
-  return [
-    {
-      url: 'https://example.com/about',
-      lastModified: new Date(),
-      alternates: {
-        languages: {
-          'en-US': 'https://example.com/en/about',
-          'ru-RU': 'https://example.com/ru/about',
-          'de-DE': 'https://example.com/de/about',
-        },
-      },
-    },
-  ]
-}
-```
-
-### Robots.txt — указание на sitemap
-
-Добавьте ссылку на sitemap в `robots.txt`:
-
-```tsx
-// app/robots.ts
-import { MetadataRoute } from 'next'
-
-export default function robots(): MetadataRoute.Robots {
-  return {
-    rules: {
-      userAgent: '*',
-      allow: '/',
-      disallow: '/admin/',
-    },
-    sitemap: 'https://example.com/sitemap.xml',
-  }
-}
-```
-
-### Лучшие практики для sitemap
-
-1. **Генерируйте динамически** — sitemap должен отражать реальное состояние сайта
-2. **Указывайте lastModified** — помогает поисковикам понимать свежесть контента
-3. **Используйте changeFrequency** — `daily` для блога, `monthly` для статических страниц
-4. **Приоритеты имеют смысл** — главная страница = 1.0, важные разделы = 0.8, остальные = 0.5
-5. **Разбивайте на несколько файлов** — если URL больше 50 000
-6. **Добавьте в robots.txt** — поисковики найдут sitemap автоматически
-7. **Кэшируйте при необходимости** — для больших сайтов используйте ISR
-
-## Dynamic Imports — Code Splitting
-
-### Что такое Code Splitting
-
-Code splitting — это процесс разделения вашего кода на отдельные части (чанки), которые загружаются по требованию. Вместо одного большого бандла, который загружается сразу, Next.js создает несколько меньших файлов, которые загружаются только когда они нужны.
-
-**Как работает под капотом:**
-
-```tsx
-// Обычный импорт — весь код загружается сразу
-import HeavyChart from './HeavyChart' // Добавляет ~200KB к основному бандлу
-
-// Динамический импорт — код загружается только когда компонент используется
-const HeavyChart = dynamic(() => import('./HeavyChart')) // Загружается отдельным чанком
-```
-
-Когда вы используете `dynamic()`, Webpack создает отдельный файл (чанк) для этого компонента. Этот чанк загружается только когда компонент действительно нужен пользователю.
-
-### Базовое использование
-
-```tsx
-import dynamic from 'next/dynamic'
-
-// Динамический импорт компонента
-const HeavyComponent = dynamic(() => import('../components/HeavyComponent'))
-
-export default function Page() {
-  return (
-    <div>
-      <h1>Легкая часть</h1>
-      <HeavyComponent />
-    </div>
-  )
-}
-```
-
-**Что происходит:**
-1. При загрузке страницы загружается только основной бандл
-2. Когда React достигает `<HeavyComponent />`, браузер загружает отдельный чанк
-3. Компонент рендерится
-
-### С loading компонентом
-
-Пока чанк загружается, можно показать loading состояние:
-
-```tsx
-const HeavyComponent = dynamic(
-  () => import('../components/HeavyComponent'),
-  {
-    loading: () => <div>Загрузка тяжелого компонента...</div>,
-  }
-)
-```
-
-### Отключение SSR (ssr: false)
-
-Некоторые компоненты работают только на клиенте (используют `window`, `document`, браузерные API). Для них нужно отключить серверный рендеринг:
-
-```tsx
-const MapComponent = dynamic(
-  () => import('../components/MapComponent'),
-  {
-    ssr: false, // Компонент рендерится только на клиенте
-    loading: () => <div>Загрузка карты...</div>,
-  }
-)
-```
-
-**Когда использовать `ssr: false`:**
-- Компоненты используют `window`, `document`, `localStorage`
-- Библиотеки которые не поддерживают SSR (Leaflet,某些 chart libraries)
-- Компоненты которые зависят от размера окна браузера
-
-### Реальные примеры
-
-#### Карта (Leaflet/Mapbox)
-
-```tsx
-import dynamic from 'next/dynamic'
-
-const Map = dynamic(
-  () => import('../components/Map'),
-  {
-    ssr: false,
-    loading: () => (
-      <div style={{ height: '400px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        Загрузка карты...
-      </div>
-    ),
-  }
-)
-
-export default function Page() {
-  return (
-    <div>
-      <h1>Наша локация</h1>
-      <Map />
-    </div>
-  )
-}
-
-// components/Map.tsx
-import { MapContainer, TileLayer, Marker } from 'react-leaflet'
-import 'leaflet/dist/leaflet.css'
-
-export default function Map() {
-  return (
-    <MapContainer center={[51.505, -0.09]} zoom={13} style={{ height: '400px' }}>
-      <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-      <Marker position={[51.505, -0.09]} />
-    </MapContainer>
-  )
-}
-```
-
-#### Rich Text Editor
-
-```tsx
-const RichTextEditor = dynamic(
-  () => import('../components/RichTextEditor'),
-  { ssr: false }
-)
-
-export default function BlogEditor() {
-  const [content, setContent] = useState('')
-  
-  return (
-    <div>
-      <h1>Редактор статьи</h1>
-      <RichTextEditor value={content} onChange={setContent} />
-    </div>
-  )
-}
-```
-
-#### График (Chart.js/Recharts)
-
-```tsx
-const SalesChart = dynamic(
-  () => import('../components/SalesChart'),
-  {
-    loading: () => <div style={{ height: '300px' }}>Загрузка графика...</div>,
-  }
-)
-
-export default function Dashboard() {
-  return (
-    <div>
-      <h2>Продажи за месяц</h2>
-      <SalesChart data={salesData} />
-    </div>
-  )
-}
-```
-
-### Условная загрузка компонентов
-
-Загружайте компоненты только когда они действительно нужны:
+Клиентский бандл растёт от каждого статически импортированного модуля, даже если компонент нужен только после клика. `dynamic()` из `next/dynamic` выносит модуль в отдельный чанк и загружает его при первом обращении. Начальный JavaScript становится меньше, но появляется сетевой запрос в момент действия, поэтому состояние загрузки нужно показывать явно.
 
 ```tsx
 'use client'
@@ -1148,432 +238,92 @@ export default function Dashboard() {
 import { useState } from 'react'
 import dynamic from 'next/dynamic'
 
-const CommentsSection = dynamic(() => import('../components/Comments'))
-
-export default function Article({ article }) {
-  const [showComments, setShowComments] = useState(false)
-  
-  return (
-    <article>
-      <h1>{article.title}</h1>
-      <p>{article.content}</p>
-      
-      {!showComments ? (
-        <button onClick={() => setShowComments(true)}>
-          Показать комментарии
-        </button>
-      ) : (
-        <CommentsSection articleId={article.id} />
-      )}
-    </article>
-  )
-}
-```
-
-**Преимущества:**
-- Комментарии загружаются только если пользователь хочет их читать
-- Экономия трафика и ускорение начальной загрузки
-
-### Динамический импорт библиотек
-
-Для внешних библиотек используйте `useEffect` + динамический импорт:
-
-```tsx
-'use client'
-
-import { useEffect, useState } from 'react'
-
-export default function Chart() {
-  const [Chart, setChart] = useState(null)
-  
-  useEffect(() => {
-    // Загружаем библиотеку только на клиенте
-    import('chart.js/auto').then((mod) => {
-      setChart(() => mod.Chart)
-    })
-  }, [])
-  
-  useEffect(() => {
-    if (!Chart) return
-    
-    const ctx = document.getElementById('myChart')
-    const chart = new Chart(ctx, {
-      type: 'bar',
-      data: { /* ... */ }
-    })
-    
-    return () => chart.destroy()
-  }, [Chart])
-  
-  if (!Chart) return <div>Загрузка библиотеки графиков...</div>
-  
-  return <canvas id="myChart" />
-}
-```
-
-### Загрузка по скроллу (Intersection Observer)
-
-Загружайте компоненты когда они появляются в viewport:
-
-```tsx
-'use client'
-
-import { useEffect, useRef, useState } from 'react'
-import dynamic from 'next/dynamic'
-
-const HeavyGallery = dynamic(() => import('../components/Gallery'))
-
-export default function Page() {
-  const [isVisible, setIsVisible] = useState(false)
-  const ref = useRef()
-  
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setIsVisible(true)
-          observer.disconnect()
-        }
-      },
-      { threshold: 0.1 }
-    )
-    
-    if (ref.current) {
-      observer.observe(ref.current)
-    }
-    
-    return () => observer.disconnect()
-  }, [])
-  
-  return (
-    <div>
-      <h1>Наша галерея</h1>
-      <p>Прокрутите вниз чтобы увидеть галерею</p>
-      
-      <div ref={ref} style={{ minHeight: '500px' }}>
-        {isVisible ? (
-          <HeavyGallery />
-        ) : (
-          <div>Галерея появится здесь...</div>
-        )}
-      </div>
-    </div>
-  )
-}
-```
-
-### Сравнение с обычным импортом
-
-```tsx
-// Обычный импорт
-import HeavyComponent from './HeavyComponent'
-
-export default function Page() {
-  return <HeavyComponent />
-}
-
-// Размер бандла: ~500KB (включая HeavyComponent)
-// Время загрузки: сразу при открытии страницы
-```
-
-```tsx
-// Динамический импорт
-const HeavyComponent = dynamic(() => import('./HeavyComponent'))
-
-export default function Page() {
-  return <HeavyComponent />
-}
-
-// Размер бандла: ~300KB (без HeavyComponent)
-// Размер отдельного чанка: ~200KB
-// Время загрузки: HeavyComponent загружается только когда нужен
-```
-
-### Когда использовать Dynamic Imports
-
-**Используйте когда:**
-- Компонент большой (>50KB)
-- Компонент используется редко (модальные окна, сложные формы)
-- Компонент не работает с SSR
-- Пользователь может не увидеть компонент сразу
-- Библиотека работает только на клиенте
-
-**НЕ используйте когда:**
-- Компонент маленький (<10KB)
-- Компонент критичен для первого рендера (header, navigation)
-- Компонент всегда виден на странице
-- Вы хотите SEO для этого контента
-
-### Лучшие практики
-
-1. **Не динамизируйте всё** — мелкие компоненты лучше импортировать статически
-2. **Всегда добавляйте loading состояние** — улучшает UX
-3. **Используйте `ssr: false` только когда необходимо** — теряется SEO
-4. **Тестируйте с отключенным JavaScript** — убедитесь что базовый контент доступен
-5. **Анализируйте bundle** — используйте `@next/bundle-analyzer` для поиска тяжелых компонентов
-6. **Группируйте связанные компоненты** — если несколько компонентов всегда используются вместе, импортируйте их в одном файле
-
-### Пример с группировкой
-
-```tsx
-// components/Editor/index.tsx
-import dynamic from 'next/dynamic'
-
-export const RichTextEditor = dynamic(() => import('./RichTextEditor'))
-export const MarkdownEditor = dynamic(() => import('./MarkdownEditor'))
-export const CodeEditor = dynamic(() => import('./CodeEditor'))
-
-// page.tsx
-import { RichTextEditor, MarkdownEditor } from '../components/Editor'
-
-export default function Page() {
-  return (
-    <div>
-      <RichTextEditor />
-      <MarkdownEditor />
-    </div>
-  )
-}
-```
-
-## Оптимизация third-party библиотек
-
-### Избегайте больших зависимостей
-
-```tsx
-// Плохо - загружает всю библиотеку
-import { BigNumber } from 'bignumber.js'
-
-// Хорошо - загружает только нужное
-import BigNumber from 'bignumber.js/lib/bignumber'
-```
-
-### Используйте tree-shaking
-
-```tsx
-// Плохо
-import _ from 'lodash'
-_.debounce(fn, 300)
-
-// Хорошо
-import { debounce } from 'lodash-es'
-debounce(fn, 300)
-```
-
-### Conditionally load libraries
-
-```tsx
-'use client'
-
-import { useEffect, useState } from 'react'
-
-export function RichTextEditor() {
-  const [Editor, setEditor] = useState(null)
-  
-  useEffect(() => {
-    // Загружаем только когда компонент монтируется
-    import('react-quill').then((mod) => {
-      setEditor(() => mod.default)
-    })
-  }, [])
-  
-  if (!Editor) return <textarea />
-  
-  return <Editor />
-}
-```
-
-## Bundle Analysis
-
-### Анализ бандла
-
-```bash
-# Установите анализатор
-npm install @next/bundle-analyzer
-
-# next.config.js
-const withBundleAnalyzer = require('@next/bundle-analyzer')({
-  enabled: process.env.ANALYZE === 'true',
+const Comments = dynamic(() => import('../components/Comments'), {
+  loading: () => <p>Загрузка комментариев...</p>,
 })
 
-module.exports = withBundleAnalyzer({
-  // ваши настройки
-})
-
-# Запустите анализ
-ANALYZE=true npm run build
+export default function Article({ id }: { id: string }) {
+  const [open, setOpen] = useState(false)
+  return open ? <Comments articleId={id} /> : (
+    <button onClick={() => setOpen(true)}>Показать комментарии</button>
+  )
+}
 ```
 
-### Оптимизация на основе анализа
+`ssr: false` отключает серверный рендеринг компонента и нужен библиотекам вроде карт или редактора, которые обращаются к `window` и `localStorage`. В App Router такой вызов допустим только в модуле с `'use client'`: в серверном компоненте он вызовет ошибку сборки. Без `ssr: false` динамический компонент рендерится на сервере как обычно, поэтому SEO не страдает.
 
-1. **Identify large bundles** — найдите большие модули
-2. **Split code** — разделите на чанки
-3. **Remove unused code** — удалите неиспользуемые зависимости
-4. **Use lighter alternatives** — замените тяжелые библиотеки
+Динамический импорт не заменяет разбиение по маршрутам: страницы и layout уже собираются в отдельные чанки по сегментам. Через `dynamic()` выносят тяжёлые библиотеки (графики, редакторы, карты), модальные окна и блоки, которые пользователь может не открыть. Шапку, навигацию и критичный для индексации текст оставляют в основном графе. Если библиотека не является React-компонентом, её можно загрузить через `await import('chart.js')` прямо в обработчике события или эффекте — сработает тот же механизм чанков. Блок ниже экрана можно подключать по появлению в viewport через `IntersectionObserver`.
+
+## Размер бандла
+
+Начальный клиентский JavaScript складывается из кода страниц, Client Components и их зависимостей. Next.js делает tree-shaking и автоматически оптимизирует импорты из популярных пакетов со множеством экспортов. Для остальных библиотек важен способ импорта: `import { debounce } from 'lodash-es'` оставляет в бандле только функцию, а `import _ from 'lodash'` тянет библиотеку целиком. Пакетам с сотнями именованных экспортов помогает `experimental.optimizePackageImports`: Next.js собирает только использованные модули, сохраняя привычный синтаксис импорта.
+
+```js
+// next.config.js
+module.exports = {
+  experimental: {
+    optimizePackageImports: ['icon-library'],
+  },
+}
+```
+
+Часть бандла исчезает без анализатора: подсветка синтаксиса, парсинг Markdown и тяжёлое форматирование, не зависящие от браузера, переносят в Server Components, и их код не попадает в клиент. Если тяжёлый модуль всё же нужен в браузере, его выносят через `dynamic()` или загружают по условию.
+
+Найти виновника помогает анализатор бандла. В Next.js 16.1+ с Turbopack запускают `npx next analyze`: команда открывает интерактивный граф модулей с размерами и цепочками импортов, а флаг `--output` сохраняет снимок в `.next/diagnostics/analyze` для сравнения до и после правок. В проектах на Webpack используют плагин `@next/bundle-analyzer`, который включают через `ANALYZE=true npm run build`. В обоих случаях задача одна: найти самый тяжёлый клиентский модуль и решить, убрать ли зависимость, перенести вычисления на сервер или загрузить код лениво.
 
 ## Edge Runtime
 
-### Использование Edge Runtime
+Edge Runtime выполняет код на V8-изолятах в узлах CDN ближе к пользователю. Он подходит для middleware, геолокации, A/B-тестов и простых ответов, где важна низкая задержка. Доступны Web API вроде `fetch`, `Request`, `Response`, `URL` и Web Crypto, но нет файловой системы, `child_process` и большинства Node.js API; тяжёлые зависимости и длительные вычисления там работают плохо.
 
-```tsx
-export const runtime = 'edge'
+Маршрут или Route Handler переводят на Edge экспортом `export const runtime = 'edge'`. В Next.js 16 этот экспорт объявлен устаревшим и несовместим с Cache Components, которым нужен Node.js. Ограничения, лимиты и сравнение с Node.js runtime собраны в статье [Edge Runtime](./edge-runtime.md).
 
-export default function EdgePage() {
-  return <div>Эта страница выполняется на Edge</div>
-}
-```
+## Измерение и приоритеты
 
-### Когда использовать Edge
+Оптимизации имеют смысл против измеренного узкого места. Core Web Vitals раскладывают пользовательский опыт на три метрики: LCP показывает скорость загрузки основного контента, INP отражает отзывчивость на действия, CLS измеряет визуальную стабильность. Лабораторные замеры в Lighthouse и таблица маршрутов после `next build` с размерами First Load JS полезны для быстрой проверки, а приоритеты определяют по полевым данным реальных пользователей.
 
-**Подходит:**
-- Низкая задержка (latency)
-- Геолокация
-- A/B тестирование
-- Простые страницы
+Начинай с самого тяжёлого ресурса для LCP или наибольшего чанка в анализаторе. Одна тяжёлая библиотека, неоптимизированное hero-изображение или сторонний скрипт часто даёт больший эффект, чем десяток мелких правок. После изменения сравнивай метрику до и после на одинаковых условиях и не закрепляй оптимизацию, которая не дала измеримого выигрыша.
 
-**Не подходит:**
-- Тяжелые вычисления
-- Node.js API
-- Большие зависимости
+## Разбор вопросов с собеседований
 
-## Дополнительные оптимизации
+### Почему prefetch не сработал в dev-режиме
 
-### Оптимизация API Routes
+Поверхностный ответ звучит так: «нужно передать `prefetch={true}` и подождать». Prefetching в Next.js по умолчанию выключен в режиме разработки, поэтому проверить его поведение можно только на production-сборке. Вторая причина связана с динамическим маршрутом: при значении по умолчанию Next.js загружает только сегмент до ближайшей границы `loading.tsx`, и данных страницы в этом запросе ещё нет. Полная загрузка динамического маршрута требует `prefetch={true}`, а отключение обоих режимов задаёт `prefetch={false}`.
 
-```tsx
-// Используйте кэширование
-export async function GET(request) {
-  const data = await fetchData()
-  
-  return new Response(JSON.stringify(data), {
-    headers: {
-      'Content-Type': 'application/json',
-      'Cache-Control': 'public, s-maxage=3600',
-    },
-  })
-}
-```
+### `priority` или `preload` для hero-изображения
 
-### Middleware оптимизация
+Частый ответ — «ставить `priority` на все изображения первого экрана». В Next.js 16 свойство `priority` устарело, вместо него используют `preload`, который добавляет предзагрузку в `<head>` для одного LCP-кандидата. `loading="eager"` только отключает ленивую загрузку и не создаёт `<link rel="preload">`; для нескольких кандидатов на LCP предзагрузка вредна, а `fetchPriority="high"` меняет приоритет запроса без предзагрузки.
 
-```tsx
-import { NextResponse } from 'next/server'
+### Почему после ревалидации пользователь видит старые данные
 
-export function middleware(request) {
-  // Легкая логика - быстрое выполнение
-  const country = request.geo?.country || 'US'
-  
-  const response = NextResponse.next()
-  response.headers.set('x-country', country)
-  
-  return response
-}
-
-export const config = {
-  matcher: ['/((?!api|_next/static|favicon.ico).*)'],
-}
-```
-
-### Оптимизация Client Components
-
-```tsx
-'use client'
-
-import { memo, useState } from 'react'
-
-// Мемоизация компонента
-const ExpensiveComponent = memo(function ExpensiveComponent({ data }) {
-  return <div>{/* тяжелый рендеринг */}</div>
-})
-
-export default function Page() {
-  const [count, setCount] = useState(0)
-  
-  return (
-    <div>
-      <button onClick={() => setCount(c => c + 1)}>
-        Count: {count}
-      </button>
-      <ExpensiveComponent data={data} />
-    </div>
-  )
-}
-```
-
-## Чек-лист оптимизации
-
-### Производительность
-
-- [ ] Использовать `<Link>` вместо `<a>` для внутренней навигации
-- [ ] Настроить `prefetch` для критических ссылок
-- [ ] Использовать `<Image>` для всех изображений
-- [ ] Добавить `priority` для above-the-fold изображений
-- [ ] Оптимизировать шрифты через `next/font`
-- [ ] Использовать правильные стратегии для `<Script>`
-- [ ] Включить Streaming и Suspense
-- [ ] Настроить ISR для динамического контента
-
-### Bundle Size
-
-- [ ] Проанализировать bundle с `@next/bundle-analyzer`
-- [ ] Использовать dynamic imports для тяжелых компонентов
-- [ ] Удалить неиспользуемые зависимости
-- [ ] Использовать tree-shaking совместимые импорты
-- [ ] Загружать библиотеки условно
-
-### Кэширование
-
-- [ ] Настроить Data Cache для API запросов
-- [ ] Использовать Router Cache appropriately
-- [ ] Настроить Full Route Cache для статических страниц
-- [ ] Использовать `revalidatePath` и `revalidateTag`
-
-### SEO
-
-- [ ] Настроить Metadata API для всех страниц
-- [ ] Добавить Open Graph теги
-- [ ] Оптимизировать title и description
-- [ ] Создать sitemap.xml через app/sitemap.ts
-- [ ] Добавить ссылку на sitemap в robots.txt
-- [ ] Использовать семантический HTML
-
-### Edge Cases
-
-- [ ] Тестировать на медленных сетях
-- [ ] Проверять Lighthouse score
-- [ ] Мониторить Core Web Vitals
-- [ ] Оптимизировать для мобильных устройств
-
----
+Типичный вывод — «кэш не сбросился, потому что `revalidateTag` асинхронный». Вызов `revalidateTag` с профилем `'max'` намеренно помечает данные устаревшими по модели stale-while-revalidate, и следующий запрос ещё получает старую версию. Кроме того, инвалидация из Route Handler по webhook очищает серверные кэши, но не Router Cache в открытых вкладках: обработчик не знает, какие маршруты у пользователя активны. Для немедленной блокирующей ревалидации нужен профиль `{ expire: 0 }`, а открытые вкладки обновляют перезагрузкой или `router.refresh()`.
 
 ## Ключевые тезисы для интервью
 
-- `next/link` автоматически prefetchит страницы при попадании в viewport или при наведении, но для тяжёлых страниц prefetch можно отключить.
-- `next/image` оптимизирует размер, формат и порядок загрузки изображений, а явные `width`/`height` предотвращают layout shift.
-- `priority` в `next/image` используется для изображений above-the-fold, остальные загружаются лениво.
-- `next/font` самостоятельно хостит шрифты, убирает внешние запросы и снижает layout shift за счёт правильного `display`.
-- `next/script` предлагает стратегии `beforeInteractive`, `afterInteractive`, `lazyOnload` и `worker`, позволяя контролировать порядок загрузки скриптов.
-- SSG подходит для редко меняющегося контента, SSR — для персонализированных данных, ISR совмещает преимущества обоих подходов.
-- Next.js использует несколько уровней кэша: Data Cache, Router Cache и Full Route Cache; валидировать их можно через `revalidatePath` и `revalidateTag`.
-- Metadata API позволяет декларативно задавать `<meta>`-теги, Open Graph, Twitter Card и canonical URL на уровне страницы и layout.
-- Sitemap и robots.txt можно генерировать через `app/sitemap.ts` и `app/robots.ts`, что упрощает SEO-настройку.
-- `dynamic()` откладывает загрузку компонентов и библиотек, а `ssr: false` используется только для компонентов, завязанных на браузерные API.
-- Tree-shaking, условная загрузка библиотек и анализ бандла помогают уменьшить размер клиентского JavaScript.
-- Edge Runtime ускоряет ответ за счёт близости к пользователю, но не подходит для тяжёлых вычислений и Node.js API.
+- `<Link>` сам рендерит `<a>` и в production делает prefetch при появлении в viewport: статический маршрут загружается целиком, динамический — до ближайшей границы `loading.tsx`; `prefetch={false}` отключает prefetch в viewport и при наведении.
+- `next/image` оптимизирует размер и формат, лениво грузит изображения вне первого экрана; `src` и `alt` обязательны, `width` и `height` нужны, кроме `fill` и статического импорта, а в Next.js 16 `priority` заменён на `preload`.
+- `next/font` скачивает и хостит шрифты на этапе сборки, поддерживает subsets, preload и подгонку fallback-метрик; один объект шрифта переиспользуют через общий модуль.
+- `next/script` предлагает `beforeInteractive` только для корневого layout и критичных скриптов, `afterInteractive` для аналитики и `lazyOnload` для чатов; `worker` экспериментален и недоступен в App Router.
+- `dynamic()` выносит тяжёлые компоненты и библиотеки в отдельные чанки, `ssr: false` допустим только в клиентском компоненте и нужен для браузерных API; анализатор бандла показывает, что именно выносить.
+- Metadata API и `generateMetadata` работают только в серверных компонентах и сливаются поверхностно; sitemap и robots описываются файлами `app/sitemap.ts` и `app/robots.ts`, а большие карты разбиваются через `generateSitemaps`.
+- Стратегию рендеринга задают динамические API и кэш `fetch`; инвалидация по тегу или пути очищает серверные кэши, но Router Cache в открытых вкладках может остаться со старыми данными.
 
 ## Заключение
 
-Next.js предоставляет мощные инструменты оптимизации из коробки. Ключ к максимальной производительности — понимание того, как работают эти инструменты и когда их применять. Используйте чек-лист выше для аудита вашего приложения и постепенно внедряйте оптимизации.
-
-Помните: **измеряйте перед оптимизацией**. Используйте Lighthouse, Web Vitals и реальные метрики пользователей для определения узких мест. Не оптимизируйте то, что не измеряли.
+Встроенные механизмы Next.js закрывают частые причины медленной загрузки: лишний клиентский JavaScript, неоптимизированные изображения и шрифты, блокирующие скрипты и неудачный выбор момента рендеринга. Навигация и изображения работают лучше, когда разработчик понимает объём prefetch и явно задаёт размеры и приоритет загрузки. Шрифты и скрипты выигрывают от переноса на этап сборки и отложенной загрузки, а динамические импорты и анализ бандла помогают убрать с первого экрана то, что нужно не сразу. Рендеринг, кэш и SEO-метаданные связаны между собой: выбор статики или динамики определяет свежесть данных, стоимость запроса и содержимое HTML для поисковиков. Начинай с измерения и меняй то, что даёт измеримый эффект для пользователя.
 
 ## Полезные ссылки
 
-- [Next.js — Optimizing](https://nextjs.org/docs/app/building-your-application/optimizing)
 - [Next.js Link](https://nextjs.org/docs/app/api-reference/components/link)
 - [Next.js Image](https://nextjs.org/docs/app/api-reference/components/image)
 - [Next.js Font](https://nextjs.org/docs/app/api-reference/components/font)
 - [Next.js Script](https://nextjs.org/docs/app/api-reference/components/script)
-- [Next.js Metadata API](https://nextjs.org/docs/app/building-your-application/optimizing/metadata)
-- [Next.js Dynamic Imports](https://nextjs.org/docs/app/building-your-application/optimizing/lazy-loading)
-- [Web Vitals](https://web.dev/vitals/)
+- [Next.js generateMetadata](https://nextjs.org/docs/app/api-reference/functions/generate-metadata)
+- [Next.js sitemap.xml](https://nextjs.org/docs/app/api-reference/file-conventions/metadata/sitemap)
+- [Next.js Package Bundling](https://nextjs.org/docs/app/guides/package-bundling)
+- [Next.js Lazy Loading](https://nextjs.org/docs/app/guides/lazy-loading)
+- [Next.js Production Checklist](https://nextjs.org/docs/app/guides/production-checklist)
+- [Web Vitals](https://web.dev/articles/vitals)
+- [Кэширование в Next.js](./caching.md)
+- [Методы рендеринга в Next.js](./rendering-methods.md)
+- [Edge Runtime в Next.js](./edge-runtime.md)
+- [Data Fetching в Next.js App Router](./data-fetching.md)

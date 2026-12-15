@@ -1,2240 +1,421 @@
 ﻿---
 title: "Next.js: Route Handlers и Server Actions"
 section: nextjs
-description: "Разбираем Route Handlers и Server Actions в Next.js App Router: когда какой подход выбрать и как писать безопасный серверный код."
+description: "Как в Next.js App Router выбрать между Route Handlers и Server Actions: HTTP-эндпоинты, мутации, кэширование, формы и безопасность."
 order: 6
-tags: ["route-handlers", "server-actions", "app-router", "next-response", "revalidation", "bff"]
+tags: ["route-handlers", "server-actions", "app-router", "revalidation", "bff"]
 questions:
-  - "Чем Route Handlers отличаются от Server Actions и когда что использовать"
-  - "Почему нельзя одновременно размещать route.ts и page.tsx на одном уровне"
-  - "Как работает NextResponse.json() и чем он отличается от возврата объекта"
-  - "Какие HTTP-методы поддерживает Route Handler и как они маппятся на URL"
-  - "Что делает директива 'use server' и как вызывается Server Action из клиентского компонента"
-  - "Как управлять кэшированием в Route Handlers: статика, динамика, revalidate"
-  - "Для чего нужны revalidatePath и revalidateTag после мутаций"
-  - "Как реализовать оптимистичные обновления с useOptimistic и Server Actions"
-  - "Как настроить CORS в Route Handlers"
-  - "Что такое BFF-паттерн и как его реализовать через Route Handlers"
+  - "Чем Route Handlers отличаются от Server Actions и когда выбирать каждый подход?"
+  - "Почему route.ts и page.tsx нельзя разместить в одном сегменте?"
+  - "Как Route Handler читает динамические параметры в Next.js 15+?"
+  - "Как кэшировать ответ Route Handler в Next.js 15+ и 16?"
+  - "Что директива 'use server' делает с функцией и как вызов доходит до сервера?"
+  - "Зачем после мутации вызывать updateTag, revalidateTag и revalidatePath?"
+  - "Как useOptimistic показывает изменение до ответа сервера и когда временное состояние исчезает?"
 answers:
-  - "Route Handlers — явные HTTP-эндпоинты с полным контролем (методы, заголовки, статусы), подходящие для GET, внешних API и webhook'ов; Server Actions — RPC-функции с 'use server', абстрагирующие HTTP-слой (только POST), для форм и мутаций. Мутации → Server Actions, внешний API и кривой бэкенд → Route Handlers."
-  - "route.ts и page.tsx — разные вещи, которые не вызывают друг друга автоматически: page.tsx рендерит страницу, route.ts — API-эндпоинт. На одном уровне оба файла разместить нельзя — Next.js выдаст ошибку, поэтому структура: app/api/posts/route.ts (бэкенд) + app/posts/page.tsx (фронтенд)."
-  - "NextResponse.json() превращает JS-объект в полноценный HTTP-ответ со статусом 200, Content-Type: application/json и сериализованным телом. Вернуть объект или JSON.stringify напрямую нельзя — Route Handler обязан вернуть Response."
-  - "Поддерживаются GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS — имя экспортируемой функции соответствует HTTP-методу. Путь файла = URL: app/api/posts/[id]/route.ts → /api/posts/1, catch-all [...slug] покрывает несколько сегментов."
-  - "'use server' помечает модуль как серверный и создаёт server reference: клиент вызывает функцию как обычную, а Next.js отправляет скрытый POST с сериализованными аргументами (actionId + args). Из формы — <form action={createPost}>, из обработчика события — прямой вызов функции."
-  - "Handler без использования Request кэшируется статически при билде; использование Request делает его динамическим. Через export const dynamic/revalidate, runtime и next: { revalidate } в fetch управляется поведение кэширования."
-  - "После записи в БД они инвалидируют кэшированные данные, чтобы пользователи увидели актуальное состояние: revalidatePath('/posts') чистит конкретный путь, revalidateTag('posts') — все fetch с тегом. Без них Next.js продолжит отдавать закэшированные старые данные."
-  - "useOptimistic принимает исходные данные и reducer: addOptimistic() мгновенно обновляет UI временным значением, затем Server Action выполняет мутацию и ревалидацию, и состояние сходится с сервером."
-  - "Через заголовки в ответе: Access-Control-Allow-Origin/Methods/Headers, плюс OPTIONS-обработчик для preflight со статусом 204. Для динамики по домену заголовки вычисляются из request.headers.get('origin') против allowlist разрешённых origins."
-  - "BFF — прослойка между фронтом и бэком, адаптирующая кривой API: меняет URL и методы, трансформирует данные, объединяет несколько запросов в один, добавляет кэширование и авторизацию. Реализуется в route.ts: GET() ходит на бэкенд, нормализует ответ и возвращает удобный фронту JSON."
+  - "Route Handlers — явные HTTP-эндпоинты с методами, статусами и заголовками для внешних клиентов, webhook'ов, streaming и BFF. Server Actions — серверные функции для форм и мутаций собственного UI: они вызываются как обычные функции и идут скрытым POST-запросом."
+  - "Оба файла претендуют на один URL-сегмент: page.tsx рендерит страницу, а route.ts обрабатывает HTTP-запрос по тому же адресу. Next.js не может выбрать обработчик и завершает сборку ошибкой, поэтому API выносят в отдельную папку, обычно app/api/..."
+  - "В Next.js 15+ второй аргумент обработчика содержит params в виде Promise. Значение получают через await params, а query-параметры читают из request.nextUrl.searchParams."
+  - "С Next.js 15 GET-обработчик по умолчанию динамический; кэш включают явно через опции fetch или экспорты revalidate и dynamic. В Next.js 16 с Cache Components классические экспорты не работают: данные кэшируют через 'use cache', cacheLife и cacheTag."
+  - "Директива помечает модуль или функцию как серверную и заставляет компилятор заменить её в клиентском бандле на ссылку с action ID. При вызове браузер отправляет POST с сериализованными аргументами, а сервер находит и выполняет исходную функцию."
+  - "После записи в базу серверный кэш нужно пометить устаревшим, иначе следующие запросы продолжат отдавать старые данные. revalidatePath обновляет путь, updateTag сразу истекает тег в Server Action, а revalidateTag помечает тег устаревшим с фоновым обновлением или немедленным истечением через { expire: 0 }."
+  - "useOptimistic добавляет временное значение в UI, пока Server Action ещё выполняется. После завершения действия и ревалидации компонент получает свежие данные с сервера, и оптимистичное состояние заменяется ими."
 ---
 
 # Next.js: Route Handlers и Server Actions
 
-В Next.js App Router серверную логику можно реализовать двумя способами: явные HTTP-эндпоинты через Route Handlers или прямые серверные функции через Server Actions. Выбор между ними влияет на архитектуру API, кэширование, безопасность и пользовательский опыт. В этой статье разберём оба подхода, их внутреннее устройство и практические паттерны применения.
+Страница списка постов может читать данные прямо в серверном компоненте, но мобильному приложению нужен HTTP-адрес, а кнопке «Опубликовать» нужен способ записать строку в базу и обновить экран. App Router закрывает эти задачи разными инструментами: Route Handlers создают HTTP-эндпоинты, Server Actions выполняют мутации из интерфейса. У них разная модель вызова, кэширования и безопасности, поэтому выбор влияет на структуру API и клиентский код.
 
 ## Содержание
 
-1. [Что такое route.ts — простое объяснение](#что-такое-routets-простое-объяснение)
-2. [Маппинг файлов на URL](#маппинг-файлов-на-url)
-3. [NextResponse.json() — что это и зачем](#nextresponsejson-что-это-и-зачем)
-4. [fetch — универсальный HTTP клиент](#fetch-универсальный-http-клиент)
-5. [BFF паттерн — адаптация кривого API](#bff-паттерн-адаптация-кривого-api)
-6. [Route Handlers vs Server Actions — когда что использовать](#route-handlers-vs-server-actions-когда-что-использовать)
-7. [Архитектура серверной логики](#архитектура-серверной-логики)
-8. [Route Handlers](#route-handlers)
-9. [HTTP методы и обработчики](#http-методы-и-обработчики)
-10. [Request и Response объекты](#request-и-response-объекты)
-11. [Кэширование в Route Handlers](#кэширование-в-route-handlers)
-12. [Динамические сегменты](#динамические-сегменты)
-13. [CORS и заголовки](#cors-и-заголовки)
-14. [Streaming и Web Streams API](#streaming-и-web-streams-api)
-15. [Server Actions](#server-actions)
-16. [useFormState и useFormStatus](#useformstate-и-useformstatus)
-17. [Revalidation и мутации](#revalidation-и-мутации)
-18. [Оптимистичные обновления](#оптимистичные-обновления)
-19. [Server Actions под капотом](#server-actions-под-капотом)
-20. [Route Handlers vs Server Actions](#route-handlers-vs-server-actions)
-21. [Когда что использовать](#когда-что-использовать)
-22. [Практические паттерны](#практические-паттерны)
-23. [Best Practices](#best-practices)
-24. [Антипаттерны](#антипаттерны)
-25. [Сравнение с Nuxt.js](#сравнение-с-nuxtjs)
-26. [Ключевые тезисы для интервью](#ключевые-тезисы-для-интервью)
-27. [Заключение](#заключение)
-28. [Полезные ссылки](#полезные-ссылки)
+1. [Граница между Route Handlers и Server Actions](#граница-между-route-handlers-и-server-actions)
+2. [Route Handlers: файлы и HTTP-методы](#route-handlers-файлы-и-http-методы)
+3. [Request и Response в Route Handler](#request-и-response-в-route-handler)
+4. [Динамические сегменты](#динамические-сегменты)
+5. [CORS и защита Route Handler](#cors-и-защита-route-handler)
+6. [Кэширование Route Handler](#кэширование-route-handler)
+7. [BFF-слой над внешним API](#bff-слой-над-внешним-api)
+8. [Server Actions и директива use server](#server-actions-и-директива-use-server)
+9. [Формы и состояние действия](#формы-и-состояние-действия)
+10. [Оптимистичные обновления](#оптимистичные-обновления)
+11. [Ревалидация после мутации](#ревалидация-после-мутации)
+12. [Как Server Actions работают под капотом](#как-server-actions-работают-под-капотом)
+13. [Безопасность и типичные ошибки](#безопасность-и-типичные-ошибки)
+14. [Разбор вопросов с собеседований](#разбор-вопросов-с-собеседований)
+15. [Ключевые тезисы для интервью](#ключевые-тезисы-для-интервью)
+16. [Заключение](#заключение)
+17. [Полезные ссылки](#полезные-ссылки)
 
 ---
 
-## Что такое route.ts — простое объяснение
+## Граница между Route Handlers и Server Actions
 
-### route.ts ≠ автоматический вызов на странице
+Собственный серверный компонент читает базу или DAL напрямую, и HTTP-слой внутри приложения ему не нужен. Публичный контракт для мобильного приложения, партнёра или webhook'а требует URL, HTTP-метода, статусов и заголовков, поэтому его оформляют как Route Handler. Мутацию из формы или кнопки, которая проверяет сессию, пишет данные и обновляет текущий экран, удобнее отдать Server Action.
 
-**Важно понимать:** `route.ts` и `page.tsx` — это **разные** вещи, которые не вызывают друг друга автоматически.
+| Критерий | Route Handler | Server Action |
+|----------|---------------|---------------|
+| Где объявляется | `route.ts` внутри `app` | файл или функция с `'use server'` |
+| Транспорт | `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS` | только `POST` |
+| Кто вызывает | браузер, мобильный клиент, другой сервис, webhook | код приложения: форма, обработчик события, transition |
+| Контракт | URL, метод, статус, заголовки, тело | вызов типизированной асинхронной функции |
+| Кэш ответа | настраивается явно | HTTP-ответ не кэшируется; после мутации обновляют кэш данных и UI |
+| Внешние домены | нужен CORS и проверка Origin | не для внешних клиентов; Origin сверяется с Host |
+| Типичные задачи | публичный API, webhook, streaming, BFF | формы, CRUD из UI, оптимистичные обновления |
 
-```
-❌ НЕПРАВИЛЬНОЕ ПОНИМАНИЕ:
-app/posts/route.ts с GET() → автоматически вызывается при заходе на /posts
-app/posts/page.tsx → рендерит страницу
+Выбор строится по потребителю. Если запрос приходит извне приложения или нужен контроль над HTTP, бери Route Handler. Если инициатор запроса — твой React-интерфейс, а сетевая деталь не важна, бери Server Action.
 
-✅ ПРАВИЛЬНОЕ ПОНИМАНИЕ:
-app/api/posts/route.ts → API endpoint на /api/posts (бэкенд)
-app/posts/page.tsx → UI страница на /posts (фронтенд)
-```
+Оба механизма доступны из интернета. Отсутствие ссылки в интерфейсе не делает обработчик приватным: Route Handler вызывают из curl, а Server Action — прямым POST-запросом с известным action ID. Проверка сессии, прав и валидация входа должны быть внутри каждого обработчика.
 
-**Правило:** Ты **не можешь** иметь оба файла на одном уровне (`app/posts/route.ts` + `app/posts/page.tsx`) — Next.js выдаст ошибку.
+## Route Handlers: файлы и HTTP-методы
 
-### Стандартная структура
+Маршрут Route Handler задаётся папкой: файл `route.ts` или `route.js` внутри `app` превращает путь до этой папки в URL. Вложенность папок повторяет сегменты адреса.
 
-```
-app/
-├── api/
-│   └── posts/
-│       └── route.ts     → API endpoint на /api/posts
-└── posts/
-    └── page.tsx         → UI страница на /posts
-```
+| Файл | URL |
+|------|-----|
+| `app/api/posts/route.ts` | `/api/posts` |
+| `app/api/posts/[id]/route.ts` | `/api/posts/1` |
+| `app/api/docs/[...slug]/route.ts` | `/api/docs/a` и `/api/docs/a/b` |
+| `app/api/docs/[[...slug]]/route.ts` | `/api/docs` и `/api/docs/a/b` |
 
-### Как фронтенд вызывает бэкенд
+В одном сегменте нельзя держать `page.tsx` и `route.ts`. Оба файла отвечают за один URL, но страница рендерит HTML, а обработчик возвращает HTTP-ответ; Next.js завершает сборку ошибкой. Поэтому API обычно выносят в `app/api/...`, а страницы оставляют в `app/...`.
 
-```tsx
-// app/posts/page.tsx (фронтенд)
-export default async function PostsPage() {
-  // Сам вызываешь API через fetch
-  const res = await fetch('http://localhost:3000/api/posts')
-  const posts = await res.json()
-  
-  return (
-    <ul>
-      {posts.map(p => <li key={p.id}>{p.title}</li>)}
-    </ul>
-  )
-}
-```
+Набор методов задают именованные экспорты `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD` и `OPTIONS`. Одна функция отвечает за один метод. Если `OPTIONS` не объявлен, Next.js сам отвечает на preflight с заголовком `Allow` по остальным методам.
 
-## Маппинг файлов на URL
-
-### Путь к файлу = путь URL
-
-```
-app/api/posts/route.ts       →  /api/posts
-app/api/users/route.ts       →  /api/users
-app/api/posts/[id]/route.ts  →  /api/posts/1, /api/posts/2
-app/api/docs/[...slug]/route.ts → /api/docs/a, /api/docs/a/b
-```
-
-### HTTP методы определяются именами функций
+Минимальный обработчик списка и создания поста выглядит так. `GET` возвращает JSON, а `POST` отвечает статусом 201 и созданной записью.
 
 ```ts
 // app/api/posts/route.ts
-export async function GET() { }    // GET /api/posts
-export async function POST() { }   // POST /api/posts
-export async function PUT() { }    // PUT /api/posts
-export async function DELETE() { } // DELETE /api/posts
-```
-
-**Важно:** В одном файле **не может** быть двух функций с одинаковым именем:
-
-```ts
-// ❌ Ошибка: duplicate export
-export async function GET() { }
-export async function GET() { }
-
-// ✅ Правильно: одна функция на метод
-export async function GET() { }
-export async function POST() { }
-```
-
-### Динамические параметры
-
-```ts
-// app/api/posts/[id]/route.ts
-export async function GET(
-  request: Request,
-  { params }: { params: { id: string } }
-) {
-  const id = params.id  // "1", "2", и т.д.
-  return NextResponse.json({ id })
-}
-```
-
-## NextResponse.json() — что это и зачем
-
-### Что происходит внутри
-
-`NextResponse.json()` превращает JavaScript объект в правильный HTTP ответ:
-
-```ts
 import { NextResponse } from 'next/server'
-
 export async function GET() {
-  const data = { id: 1, title: 'Hello' }
-  
-  // Превращает объект в HTTP ответ с:
-  // - Status: 200
-  // - Content-Type: application/json
-  // - Body: {"id":1,"title":"Hello"}
-  return NextResponse.json(data)
-}
-```
-
-### Почему нельзя просто вернуть объект
-
-```ts
-// ❌ Не сработает
-return { id: 1 }
-
-// ❌ Тоже не сработает
-return JSON.stringify({ id: 1 })
-
-// ✅ Правильно
-return NextResponse.json({ id: 1 })
-```
-
-### Дополнительные опции
-
-```ts
-// Кастомный статус
-return NextResponse.json({ error: 'Not found' }, { status: 404 })
-
-// Заголовки
-return NextResponse.json(data, {
-  status: 201,
-  headers: { 'X-Custom-Header': 'value' }
-})
-
-// Cookies
-const response = NextResponse.json({ ok: true })
-response.cookies.set('token', 'abc123', {
-  httpOnly: true,
-  secure: process.env.NODE_ENV === 'production',
-})
-return response
-```
-
-### Другие типы ответов
-
-```ts
-// Текст
-return new Response('Hello', {
-  headers: { 'Content-Type': 'text/plain' }
-})
-
-// HTML
-return new Response('<h1>Hello</h1>', {
-  headers: { 'Content-Type': 'text/html' }
-})
-
-// Пустой ответ
-return new Response(null, { status: 204 })
-```
-
-## fetch — универсальный HTTP клиент
-
-### Базовое использование
-
-`fetch` — встроенная функция браузера для HTTP запросов. По умолчанию использует GET:
-
-```ts
-// GET запрос (по умолчанию)
-fetch('/api/posts')
-
-// POST запрос
-fetch('/api/posts', {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ title: 'New Post' })
-})
-```
-
-### Все HTTP методы
-
-```ts
-// GET — получить данные
-fetch('/api/posts')
-
-// POST — создать
-fetch('/api/posts', {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ title: 'New Post' })
-})
-
-// PUT — обновить полностью
-fetch('/api/posts/1', {
-  method: 'PUT',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ title: 'Updated' })
-})
-
-// PATCH — обновить частично
-fetch('/api/posts/1', {
-  method: 'PATCH',
-  body: JSON.stringify({ title: 'Updated' })
-})
-
-// DELETE — удалить
-fetch('/api/posts/1', {
-  method: 'DELETE'
-})
-```
-
-### Использование в компонентах
-
-```tsx
-// app/posts/page.tsx
-export default async function PostsPage() {
-  // GET запрос
-  const res = await fetch('http://localhost:3000/api/posts')
-  const posts = await res.json()
-  
-  return (
-    <div>
-      <h1>Posts</h1>
-      <ul>
-        {posts.map(p => <li key={p.id}>{p.title}</li>)}
-      </ul>
-      
-      {/* Для POST/PUT/DELETE нужен клиентский компонент */}
-      <ClientActions />
-    </div>
-  )
-}
-```
-
-```tsx
-// app/posts/ClientActions.tsx
-'use client'
-
-export default function ClientActions() {
-  // POST - создать
-  const createPost = async () => {
-    await fetch('/api/posts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: 'New Post' })
-    })
-  }
-
-  // PUT - обновить
-  const updatePost = async (id: number) => {
-    await fetch(`/api/posts/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: 'Updated' })
-    })
-  }
-
-  // DELETE - удалить
-  const deletePost = async (id: number) => {
-    await fetch(`/api/posts/${id}`, {
-      method: 'DELETE'
-    })
-  }
-
-  return (
-    <div>
-      <button onClick={createPost}>Create</button>
-      <button onClick={() => updatePost(1)}>Update</button>
-      <button onClick={() => deletePost(1)}>Delete</button>
-    </div>
-  )
-}
-```
-
-## BFF паттерн — адаптация кривого API
-
-### Что такое BFF
-
-**BFF (Backend for Frontend)** — прослойка между фронтом и бэком, которая адаптирует кривой API под нормальный.
-
-### Пример: кривой REST API
-
-```
-POST /api/action?action=get_posts
-POST /api/action?action=create_post&title=...
-POST /api/action?action=delete_post&id=...
-```
-
-### Адаптация через Route Handlers
-
-```ts
-// app/api/posts/route.ts
-export async function GET() {
-  // Адаптируем кривой бэк
-  const res = await fetch('http://backend.com/api/action?action=get_posts')
-  const data = await res.json()
-  return NextResponse.json(data)
+  return NextResponse.json(await db.post.findMany())
 }
 
 export async function POST(request: Request) {
   const body = await request.json()
-  const res = await fetch(
-    `http://backend.com/api/action?action=create_post&title=${body.title}`,
-    { method: 'POST' }
-  )
-  return NextResponse.json(await res.json())
+  return NextResponse.json(await createPost(body), { status: 201 })
 }
 ```
+
+Методы живут в одном файле и делят URL, но попадают в разные функции. Пример не заменяет проверку: тело из `request.json()` может содержать что угодно, поэтому перед записью его валидируют схемой, а автора берут из сессии.
+
+## Request и Response в Route Handler
+
+Первым аргументом обработчик получает `NextRequest`, расширение стандартного Web Request. Через `nextUrl` доступны `pathname` и `searchParams`, через `cookies` и `headers` — cookie и заголовки запроса. Тело читают методами `request.json()`, `request.formData()`, `request.text()` или `request.arrayBuffer()`. Полей `request.ip` и `request.geo` в Next.js 15+ нет: адрес и геолокацию берут из заголовков платформы или `request.headers`.
+
+Ответ формируют через `Response` или `NextResponse`. Метод `NextResponse.json()` сериализует объект, выставляет `Content-Type: application/json` и по умолчанию статус 200. Вторым аргументом задают статус и заголовки, а у объекта `NextResponse` есть удобные `cookies` и `redirect`. Вернуть из обработчика обычный объект или строку `JSON.stringify` нельзя: контракт требует `Response`.
 
 ```ts
-// app/api/posts/[id]/route.ts
-export async function DELETE(
-  request: Request,
-  { params }: { params: { id: string } }
-) {
-  const res = await fetch(
-    `http://backend.com/api/action?action=delete_post&id=${params.id}`,
-    { method: 'POST' }
-  )
-  return NextResponse.json(await res.json())
-}
-```
-
-### Что можешь делать в BFF
-
-- Менять URL и методы
-- Трансформировать данные
-- Объединять несколько запросов в один
-- Добавлять кэширование, авторизацию, логирование
-- Адаптировать кривой API под нормальный
-
-### Пример: нормализация данных
-
-```ts
-// app/api/posts/route.ts
-export async function GET() {
-  // Кривой бэк: два запроса вместо одного
-  const [postsRes, usersRes] = await Promise.all([
-    fetch('http://backend.com/api/posts'),
-    fetch('http://backend.com/api/users')
-  ])
-  
-  const posts = await postsRes.json()
-  const users = await usersRes.json()
-  
-  // Нормализуем данные для фронта
-  const normalized = posts.map(post => ({
-    id: post.id,
-    title: post.name,  // бэк возвращает "name" вместо "title"
-    author: users.find(u => u.id === post.userId)?.name
-  }))
-  
-  return NextResponse.json(normalized)
-}
-```
-
-## Route Handlers vs Server Actions — когда что использовать
-
-### Простое сравнение
-
-**Route Handlers** — для GET запросов, внешних API, webhook'ов, когда нужен полный контроль
-
-**Server Actions** — для форм и мутаций, когда нужно просто отправить данные на сервер
-
-### Сравнение кода
-
-**Route Handler (старый способ):**
-
-```tsx
-// app/posts/ClientActions.tsx
-'use client'
-
-export default function ClientActions() {
-  const createPost = async () => {
-    await fetch('/api/posts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: 'New Post' })
-    })
-  }
-
-  return <button onClick={createPost}>Create</button>
-}
-```
-
-**Server Action (новый способ):**
-
-```tsx
-// app/posts/ClientActions.tsx
-'use client'
-import { createPost } from './actions'
-
-export default function ClientActions() {
-  return (
-    <form action={createPost}>
-      <input name="title" />
-      <button>Create</button>
-    </form>
-  )
-}
-```
-
-```ts
-// app/posts/actions.ts
-'use server'
-
-export async function createPost(formData: FormData) {
-  const title = formData.get('title')
-  // Работаем с БД напрямую
-  await db.query('INSERT INTO posts ...', { title })
-}
-```
-
-### Почему не только Route Handlers?
-
-- Server Actions проще для форм
-- Нет нужды писать `fetch`, `JSON.stringify`, заголовки
-- Автоматическая сериализация
-- Работают даже без JavaScript в браузере (прогрессивное улучшение)
-
-### Итого
-
-- **GET данные** → Route Handler или напрямую в `page.tsx`
-- **Мутации (POST/PUT/DELETE)** → Server Actions
-- **Внешние API/webhook'и** → Route Handlers
-- **Кривой API** → Route Handlers как BFF прослойка
-
-## Архитектура серверной логики
-
-### Два подхода к серверной логике
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                        Next.js App Router                        │
-├─────────────────────────────────┬───────────────────────────────┤
-│       Route Handlers            │       Server Actions          │
-├─────────────────────────────────┼───────────────────────────────┤
-│  app/api/users/route.ts         │  app/actions.ts               │
-│                                 │  (или inline в компоненте)    │
-│  ┌───────────────────────────┐  │  ┌───────────────────────────┐│
-│  │ export async function     │  │  │ 'use server'              ││
-│  │   GET(request: Request)   │  │  │ export async function     ││
-│  │     { ... }               │  │  │   createPost(formData)    ││
-│  │                           │  │  │   { ... }                 ││
-│  │ export async function     │  │  │                           ││
-│  │   POST(request: Request)  │  │  │                           ││
-│  │     { ... }               │  │  │                           ││
-│  └───────────────────────────┘  │  └───────────────────────────┘│
-│                                 │                               │
-│  Полный HTTP-контроль           │  Абстракция над HTTP          │
-│  REST API стиль                 │  RPC-стиль                    │
-│  GET/POST/PUT/PATCH/DELETE      │  Только POST (мутации)        │
-│                                 │                               │
-└─────────────────────────────────┴───────────────────────────────┘
-```
-
-### Поток выполнения
-
-```
-Route Handler:
-Browser → HTTP Request → Next.js Router → route.ts → Response → Browser
-
-Server Action:
-Browser → Form Submit / Action Call → Hidden POST → Next.js Action Runtime → 
-Server Function → Re-render / Redirect → Browser
-```
-
-## Route Handlers
-
-### Что такое Route Handlers
-
-Route Handlers — это функции, которые обрабатывают HTTP-запросы для определённого URL-маршрута. Они экспортируются из файла `route.ts` (или `route.js`) внутри директории `app`.
-
-```
-app/
-├── api/
-│   ├── route.ts              → /api
-│   ├── users/
-│   │   └── route.ts          → /api/users
-│   ├── posts/
-│   │   ├── route.ts          → /api/posts
-│   │   └── [id]/
-│   │       └── route.ts      → /api/posts/:id
-│   └── webhooks/
-│       └── stripe/
-│           └── route.ts      → /api/webhooks/stripe
-```
-
-### Базовый Route Handler
-
-```ts
-// app/api/hello/route.ts
 import { NextResponse } from 'next/server'
 
-export async function GET() {
-  return NextResponse.json({ message: 'Hello, World!' })
-}
-```
-
-### Типизация
-
-```ts
-// app/api/users/route.ts
-import { NextRequest, NextResponse } from 'next/server'
-import { z } from 'zod'
-
-const UserSchema = z.object({
-  name: z.string().min(2),
-  email: z.string().email(),
-  age: z.number().int().positive().optional(),
-})
-
-type User = z.infer<typeof UserSchema>
-
-export async function GET(request: NextRequest) {
-  const users: User[] = await db.users.findMany()
-  return NextResponse.json(users)
-}
-
-export async function POST(request: NextRequest) {
-  try {
-    const body = await request.json()
-    const validated: User = UserSchema.parse(body)
-    
-    const user = await db.users.create({ data: validated })
-    return NextResponse.json(user, { status: 201 })
-  } catch (error) {
-    if (error instanceof z.ZodError) {
-      return NextResponse.json(
-        { errors: error.errors },
-        { status: 400 }
-      )
-    }
-    return NextResponse.json(
-      { error: 'Internal Server Error' },
-      { status: 500 }
-    )
-  }
-}
-```
-
-## HTTP методы и обработчики
-
-### Поддерживаемые методы
-
-Route Handlers поддерживают все стандартные HTTP-методы:
-
-```ts
-// app/api/resource/route.ts
-import { NextRequest, NextResponse } from 'next/server'
-
-// GET — получение ресурса
-export async function GET(request: NextRequest) {
-  const data = await fetchData()
-  return NextResponse.json(data)
-}
-
-// POST — создание ресурса
-export async function POST(request: NextRequest) {
-  const body = await request.json()
-  const created = await createData(body)
-  return NextResponse.json(created, { status: 201 })
-}
-
-// PUT — полная замена ресурса
-export async function PUT(request: NextRequest) {
-  const body = await request.json()
-  const updated = await updateData(body)
-  return NextResponse.json(updated)
-}
-
-// PATCH — частичное обновление
-export async function PATCH(request: NextRequest) {
-  const body = await request.json()
-  const patched = await patchData(body)
-  return NextResponse.json(patched)
-}
-
-// DELETE — удаление ресурса
-export async function DELETE(request: NextRequest) {
-  await deleteData()
-  return new NextResponse(null, { status: 204 })
-}
-
-// HEAD — метаданные (без тела)
-export async function HEAD(request: NextRequest) {
-  return new NextResponse(null, {
-    headers: { 'X-Custom-Header': 'value' },
+export async function POST(request: Request) {
+  const { title } = await request.json()
+  const response = NextResponse.json({ ok: true }, { status: 201 })
+  response.cookies.set('lastPost', String(title), {
+    httpOnly: true, sameSite: 'lax', path: '/',
   })
+  return response
 }
+```
 
-// OPTIONS — информация о доступных методах (CORS preflight)
-export async function OPTIONS(request: NextRequest) {
-  return new NextResponse(null, {
-    status: 204,
-    headers: {
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+Здесь создаётся JSON со статусом 201 и `httpOnly`-cookie, которую нельзя прочитать из клиентского JavaScript. Статус можно менять без второго аргумента: `NextResponse.json(data, { status: 404 })`. Для текста, HTML или XML используют `new Response(...)` с нужным `Content-Type`, а пустой ответ возвращают как `new Response(null, { status: 204 })`.
+
+### Потоковый ответ
+
+Если ответ формируется долго, например модель генерирует текст или база отдаёт большой результат, можно отправлять данные частями. Route Handler возвращает `Response` с `ReadableStream`: каждый `enqueue` уходит клиенту сразу, не дожидаясь остальных. Для событий используют `Content-Type: text/event-stream`.
+
+```ts
+export function GET() {
+  const encoder = new TextEncoder()
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(encoder.encode('data: hello\n\n'))
+      controller.close()
     },
   })
+  return new Response(stream, { headers: { 'Content-Type': 'text/event-stream' } })
 }
 ```
 
-### Обработка ошибок по методам
-
-```ts
-export async function POST(request: NextRequest) {
-  try {
-    const data = await request.json()
-    const result = await process(data)
-    return NextResponse.json(result)
-  } catch (error) {
-    // Логирование ошибки
-    console.error('POST error:', error)
-    
-    // Возврат структурированной ошибки
-    return NextResponse.json(
-      {
-        error: {
-          code: 'PROCESSING_FAILED',
-          message: error instanceof Error ? error.message : 'Unknown error',
-        },
-      },
-      { status: 500 }
-    )
-  }
-}
-```
-
-## Request и Response объекты
-
-### NextRequest (расширенный Request)
-
-`NextRequest` расширяет стандартный Web `Request` дополнительными методами:
-
-```ts
-import { NextRequest } from 'next/server'
-
-export async function GET(request: NextRequest) {
-  // URL и путь
-  const url = request.url                    // Полный URL
-  const nextUrl = request.nextUrl            // URL-объект Next.js
-  const pathname = nextUrl.pathname          // /api/users
-  const searchParams = nextUrl.searchParams  // URLSearchParams
-  
-  // Query-параметры
-  const page = searchParams.get('page')      // ?page=2
-  const limit = searchParams.get('limit')    // ?limit=10
-  
-  // Заголовки
-  const contentType = request.headers.get('content-type')
-  const auth = request.headers.get('authorization')
-  const userAgent = request.headers.get('user-agent')
-  
-  // Cookies
-  const session = request.cookies.get('session')?.value
-  const allCookies = request.cookies.getAll()
-  
-  // Geo (если доступен)
-  const geo = request.geo
-  const country = geo?.country
-  const city = geo?.city
-  
-  // IP (если доступен)
-  const ip = request.ip
-  
-  // Body (для POST/PUT/PATCH)
-  const body = await request.json()          // JSON
-  const text = await request.text()          // Текст
-  const buffer = await request.arrayBuffer() // ArrayBuffer
-  const formData = await request.formData()  // FormData
-  const blob = await request.blob()          // Blob
-  
-  // Method
-  const method = request.method              // 'GET', 'POST', etc.
-  
-  return NextResponse.json({ ok: true })
-}
-```
-
-### NextResponse (расширенный Response)
-
-```ts
-import { NextResponse } from 'next/server'
-
-// JSON-ответ
-return NextResponse.json({ data: 'value' })
-return NextResponse.json({ data: 'value' }, { status: 201 })
-
-// Текстовый ответ
-return new NextResponse('Plain text', {
-  headers: { 'Content-Type': 'text/plain' },
-})
-
-// HTML-ответ
-return new NextResponse('<h1>Hello</h1>', {
-  headers: { 'Content-Type': 'text/html' },
-})
-
-// Редирект
-return NextResponse.redirect('https://example.com')
-return NextResponse.redirect(new URL('/login', request.url))
-
-// Редирект с кодом
-return NextResponse.redirect('https://example.com', 301)
-
-// Пустой ответ с кодом
-return new NextResponse(null, { status: 204 })
-
-// Установка заголовков
-const response = NextResponse.json({ data: 'value' })
-response.headers.set('X-Custom-Header', 'value')
-response.headers.set('Cache-Control', 's-maxage=60')
-return response
-
-// Установка cookies
-const response = NextResponse.json({ ok: true })
-response.cookies.set('token', 'abc123', {
-  httpOnly: true,
-  secure: process.env.NODE_ENV === 'production',
-  sameSite: 'strict',
-  maxAge: 60 * 60 * 24, // 1 день
-  path: '/',
-})
-return response
-
-// Удаление cookies
-const response = NextResponse.json({ ok: true })
-response.cookies.delete('token')
-return response
-```
-
-### Работа с Query-параметрами
-
-```ts
-export async function GET(request: NextRequest) {
-  const { searchParams } = new URL(request.url)
-  
-  // Один параметр
-  const page = searchParams.get('page') || '1'
-  const limit = searchParams.get('limit') || '10'
-  
-  // Массив параметров (?tag=a&tag=b)
-  const tags = searchParams.getAll('tag')
-  
-  // Проверка наличия
-  const hasFilter = searchParams.has('filter')
-  
-  // Итерация
-  searchParams.forEach((value, key) => {
-    console.log(key, value)
-  })
-  
-  const data = await fetchData({
-    page: parseInt(page),
-    limit: parseInt(limit),
-    tags,
-  })
-  
-  return NextResponse.json(data)
-}
-```
-
-### Работа с FormData (multipart/form-data)
-
-```ts
-export async function POST(request: NextRequest) {
-  const formData = await request.formData()
-  
-  // Текстовые поля
-  const name = formData.get('name') as string
-  const email = formData.get('email') as string
-  
-  // Файлы
-  const avatar = formData.get('avatar') as File
-  if (avatar) {
-    const bytes = await avatar.arrayBuffer()
-    const buffer = Buffer.from(bytes)
-    // Сохранение файла
-    await saveFile(buffer, avatar.name)
-  }
-  
-  // Множественные файлы
-  const documents = formData.getAll('documents') as File[]
-  for (const doc of documents) {
-    await saveFile(doc)
-  }
-  
-  return NextResponse.json({ success: true })
-}
-```
-
-## Кэширование в Route Handlers
-
-### Статические Route Handlers (кэширование)
-
-Если Route Handler не использует `Request` объект и не имеет динамических данных, он кэшируется:
-
-```ts
-// КЭШИРУЕТСЯ — статический ответ
-// Вызывается один раз при билде, результат кэшируется
-export async function GET() {
-  const data = await fetch('https://api.example.com/data')
-  return NextResponse.json(data)
-}
-```
-
-### Динамические Route Handlers
-
-Использование `Request` делает handler динамическим:
-
-```ts
-// НЕ КЭШИРУЕТСЯ — динамический ответ
-// Вызывается при каждом запросе
-export async function GET(request: NextRequest) {
-  const { searchParams } = new URL(request.url)
-  const page = searchParams.get('page')
-  
-  const data = await fetchData(page)
-  return NextResponse.json(data)
-}
-```
-
-### Конфигурация кэширования
-
-```ts
-// app/api/data/route.ts
-
-// Динамический рендеринг при каждом запросе
-export const dynamic = 'force-dynamic'
-
-// Или: статический рендеринг при билде
-// export const dynamic = 'force-static'
-
-// Периодическая ревалидация (ISR)
-export const revalidate = 60 // ревалидация каждые 60 секунд
-
-export async function GET() {
-  const data = await fetch('https://api.example.com/data', {
-    next: { revalidate: 60 }, // Кэшировать на 60 секунд
-  })
-  return NextResponse.json(await data.json())
-}
-```
-
-### Runtime конфигурация
-
-```ts
-// Node.js runtime (по умолчанию)
-export const runtime = 'nodejs'
-
-// Edge runtime (для низкой задержки)
-export const runtime = 'edge'
-
-export async function GET() {
-  // В edge runtime нет доступа к Node.js API
-  // (fs, crypto, и т.д.)
-  const data = await fetch('https://api.example.com/data')
-  return NextResponse.json(await data.json())
-}
-```
+Клиент получает событие сразу после `enqueue`, а `close` завершает поток. В реальном SSE таймеры и подписки очищают в методе `cancel`, иначе после обрыва соединения сервер продолжит работу. Поток также обрывается по ограничению `maxDuration` маршрута, поэтому долгую задачу, результат которой должен пережить перезагрузку, выносят в фоновую очередь.
 
 ## Динамические сегменты
 
-### Параметры маршрута
+Папка в квадратных скобках создаёт динамический параметр. Для одного значения используют `[id]`, для нескольких сегментов подряд — `[...slug]`, а `[[...slug]]` дополнительно совпадает с маршрутом без сегментов. В Next.js 15+ `params` приходит промисом, поэтому его дожидаются через `await`.
 
 ```ts
 // app/api/posts/[id]/route.ts
-import { NextRequest, NextResponse } from 'next/server'
-
-// Один параметр
 export async function GET(
-  request: NextRequest,
-  { params }: { params: { id: string } }
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> },
 ) {
-  const post = await db.posts.findUnique({
-    where: { id: params.id },
-  })
-  
-  if (!post) {
-    return NextResponse.json(
-      { error: 'Post not found' },
-      { status: 404 }
-    )
-  }
-  
-  return NextResponse.json(post)
-}
-
-export async function PUT(
-  request: NextRequest,
-  { params }: { params: { id: string } }
-) {
-  const body = await request.json()
-  const post = await db.posts.update({
-    where: { id: params.id },
-    data: body,
-  })
-  return NextResponse.json(post)
-}
-
-export async function DELETE(
-  request: NextRequest,
-  { params }: { params: { id: string } }
-) {
-  await db.posts.delete({
-    where: { id: params.id },
-  })
-  return new NextResponse(null, { status: 204 })
+  const { id } = await params
+  const post = await db.post.findUnique({ where: { id } })
+  if (!post) return Response.json({ error: 'Not found' }, { status: 404 })
+  return Response.json(post)
 }
 ```
 
-### Вложенные динамические сегменты
+Значение `id` попадает в запрос к базе только после проверки формата или схемы. Query-параметры к динамическому пути не относятся: `?page=2` читают из `request.nextUrl.searchParams`, а повторяющиеся значения вроде `?tag=a&tag=b` — через `getAll('tag')`.
+
+## CORS и защита Route Handler
+
+Браузер на `https://app.example` не отдаст результат запроса на `https://api.example` без заголовка `Access-Control-Allow-Origin`. Для простого GET достаточно этого заголовка в ответе, а перед POST с JSON или нестандартным заголовком браузер сначала отправляет preflight-запрос `OPTIONS`. Обработчик должен ответить на него без тела и разрешить нужные метод и заголовки.
 
 ```ts
-// app/api/users/[userId]/posts/[postId]/route.ts
-export async function GET(
-  request: NextRequest,
-  { params }: { params: { userId: string; postId: string } }
-) {
-  const post = await db.posts.findFirst({
-    where: {
-      id: params.postId,
-      authorId: params.userId,
-    },
-  })
-  return NextResponse.json(post)
-}
-```
-
-### Catch-all сегменты
-
-```ts
-// app/api/docs/[...slug]/route.ts
-// Совпадает с: /api/docs/a, /api/docs/a/b, /api/docs/a/b/c
-export async function GET(
-  request: NextRequest,
-  { params }: { params: { slug: string[] } }
-) {
-  const path = params.slug.join('/')
-  const doc = await getDoc(path)
-  return NextResponse.json(doc)
-}
-
-// app/api/docs/[[...slug]]/route.ts
-// Optional catch-all: совпадает и с /api/docs (без slug)
-export async function GET(
-  request: NextRequest,
-  { params }: { params: { slug?: string[] } }
-) {
-  const path = params.slug?.join('/') || 'index'
-  const doc = await getDoc(path)
-  return NextResponse.json(doc)
-}
-```
-
-## CORS и заголовки
-
-### Настройка CORS
-
-```ts
-// app/api/external/route.ts
-import { NextRequest, NextResponse } from 'next/server'
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': 'https://example.com',
-  'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-  'Access-Control-Max-Age': '86400', // 24 часа
-}
-
-// Preflight запрос
-export async function OPTIONS() {
-  return new NextResponse(null, {
-    status: 204,
-    headers: corsHeaders,
-  })
-}
-
-// Основной запрос
-export async function GET() {
-  const data = await fetchData()
-  return NextResponse.json(data, { headers: corsHeaders })
-}
-```
-
-### Динамический CORS (по домену)
-
-```ts
-const allowedOrigins = ['https://app.com', 'https://admin.com']
-
-function getCorsHeaders(origin: string | null) {
-  if (origin && allowedOrigins.includes(origin)) {
-    return {
-      'Access-Control-Allow-Origin': origin,
-      'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-    }
-  }
-  return {}
-}
-
-export async function OPTIONS(request: NextRequest) {
-  const origin = request.headers.get('origin')
-  return new NextResponse(null, {
-    status: 204,
-    headers: getCorsHeaders(origin),
-  })
-}
-
-export async function GET(request: NextRequest) {
-  const origin = request.headers.get('origin')
-  const data = await fetchData()
-  return NextResponse.json(data, { headers: getCorsHeaders(origin) })
-}
-```
-
-### Аутентификация через заголовки
-
-```ts
-import { NextRequest, NextResponse } from 'next/server'
-import { verify } from 'jsonwebtoken'
-
-export async function GET(request: NextRequest) {
-  const authHeader = request.headers.get('authorization')
-  
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return NextResponse.json(
-      { error: 'Unauthorized' },
-      { status: 401 }
-    )
-  }
-  
-  const token = authHeader.split(' ')[1]
-  
-  try {
-    const payload = verify(token, process.env.JWT_SECRET!)
-    const user = await db.users.findUnique({
-      where: { id: payload.sub },
-    })
-    
-    if (!user) {
-      return NextResponse.json(
-        { error: 'User not found' },
-        { status: 404 }
-      )
-    }
-    
-    const data = await getProtectedData(user.id)
-    return NextResponse.json(data)
-  } catch {
-    return NextResponse.json(
-      { error: 'Invalid token' },
-      { status: 401 }
-    )
-  }
-}
-```
-
-## Streaming и Web Streams API
-
-### Streaming JSON
-
-```ts
-export async function GET() {
-  const encoder = new TextEncoder()
-  
-  const stream = new ReadableStream({
-    async start(controller) {
-      controller.enqueue(encoder.encode('[\n'))
-      
-      const items = await db.items.findMany()
-      
-      for (let i = 0; i < items.length; i++) {
-        const item = JSON.stringify(items[i])
-        const comma = i < items.length - 1 ? ',' : ''
-        controller.enqueue(encoder.encode(item + comma + '\n'))
-      }
-      
-      controller.enqueue(encoder.encode(']'))
-      controller.close()
-    },
-  })
-  
-  return new Response(stream, {
-    headers: {
-      'Content-Type': 'application/json',
-      'Transfer-Encoding': 'chunked',
-    },
-  })
-}
-```
-
-### Streaming из базы данных
-
-```ts
-export async function GET() {
-  const cursor = db.items.findMany({ cursor: { batchSize: 100 } })
-  
-  const stream = new ReadableStream({
-    async start(controller) {
-      const encoder = new TextEncoder()
-      controller.enqueue(encoder.encode('['))
-      
-      let first = true
-      for await (const item of cursor) {
-        if (!first) controller.enqueue(encoder.encode(','))
-        controller.enqueue(encoder.encode(JSON.stringify(item)))
-        first = false
-      }
-      
-      controller.enqueue(encoder.encode(']'))
-      controller.close()
-    },
-  })
-  
-  return new Response(stream, {
-    headers: {
-      'Content-Type': 'application/json',
-      'Transfer-Encoding': 'chunked',
-    },
-  })
-}
-```
-
-### Server-Sent Events (SSE)
-
-```ts
-export async function GET() {
-  const encoder = new TextEncoder()
-  let intervalId: NodeJS.Timeout
-  
-  const stream = new ReadableStream({
-    start(controller) {
-      // Отправка данных каждые 1 секунду
-      intervalId = setInterval(() => {
-        const data = JSON.stringify({
-          time: new Date().toISOString(),
-          value: Math.random(),
-        })
-        controller.enqueue(
-          encoder.encode(`data: ${data}\n\n`)
-        )
-      }, 1000)
-      
-      // Закрытие через 30 секунд
-      setTimeout(() => {
-        clearInterval(intervalId)
-        controller.close()
-      }, 30000)
-    },
-    cancel() {
-      clearInterval(intervalId)
-    },
-  })
-  
-  return new Response(stream, {
-    headers: {
-      'Content-Type': 'text/event-stream',
-      'Cache-Control': 'no-cache',
-      'Connection': 'keep-alive',
-    },
-  })
-}
-```
-
-## Server Actions
-
-### Что такое Server Actions
-
-Server Actions — это асинхронные функции, которые выполняются на сервере, но вызываются напрямую из клиентских компонентов. Они абстрагируют HTTP-слой, позволяя писать серверный код как обычную функцию.
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                    Server Action Flow                        │
-├─────────────────────────────────────────────────────────────┤
-│                                                              │
-│  Client Component                                            │
-│  ┌──────────────────────────────────────────────────────┐   │
-│  │ <form action={createPost}>                           │   │
-│  │   <input name="title" />                             │   │
-│  │   <button>Submit</button>                            │   │
-│  │ </form>                                              │   │
-│  └──────────────────────────────────────────────────────┘   │
-│                          │                                   │
-│                          │ Hidden POST request               │
-│                          │ (автоматическая сериализация)     │
-│                          ▼                                   │
-│  Server                                                        │
-│  ┌──────────────────────────────────────────────────────┐   │
-│  │ 'use server'                                         │   │
-│  │ export async function createPost(formData: FormData) │   │
-│  │   const title = formData.get('title')                │   │
-│  │   await db.posts.create({ data: { title } })         │   │
-│  │   revalidatePath('/posts')                           │   │
-│  │ }                                                    │   │
-│  └──────────────────────────────────────────────────────┘   │
-│                          │                                   │
-│                          │ Response (re-render)              │
-│                          ▼                                   │
-│  Browser обновляет UI                                        │
-│                                                              │
-└─────────────────────────────────────────────────────────────┘
-```
-
-### Создание Server Actions
-
-#### Inline в компоненте
-
-```tsx
-// app/posts/create/page.tsx
-import { revalidatePath } from 'next/cache'
-
-export default function CreatePostPage() {
-  async function createPost(formData: FormData) {
-    'use server'
-    
-    const title = formData.get('title') as string
-    const content = formData.get('content') as string
-    
-    await db.posts.create({
-      data: { title, content },
-    })
-    
-    revalidatePath('/posts')
-  }
-  
-  return (
-    <form action={createPost}>
-      <input name="title" placeholder="Title" />
-      <textarea name="content" placeholder="Content" />
-      <button type="submit">Create Post</button>
-    </form>
-  )
-}
-```
-
-#### Отдельный файл
-
-```ts
-// app/actions/posts.ts
-'use server'
-
-import { revalidatePath } from 'next/cache'
-import { z } from 'zod'
-
-const CreatePostSchema = z.object({
-  title: z.string().min(3).max(100),
-  content: z.string().min(10),
+const allowedOrigins = ['https://app.example', 'https://admin.example']
+const corsHeaders = (origin: string | null) => ({
+  ...(origin && allowedOrigins.includes(origin)
+    ? { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' }
+    : {}),
 })
 
-export async function createPost(formData: FormData) {
-  const title = formData.get('title') as string
-  const content = formData.get('content') as string
-  
-  // Валидация
-  const validated = CreatePostSchema.parse({ title, content })
-  
-  // Создание
-  const post = await db.posts.create({
-    data: validated,
-  })
-  
-  // Ревайлидация кэша
-  revalidatePath('/posts')
-  revalidatePath('/', 'layout')
-  
-  return post
-}
-
-export async function deletePost(postId: string) {
-  await db.posts.delete({ where: { id: postId } })
-  revalidatePath('/posts')
-}
-
-export async function updatePost(postId: string, formData: FormData) {
-  const title = formData.get('title') as string
-  const content = formData.get('content') as string
-  
-  await db.posts.update({
-    where: { id: postId },
-    data: { title, content },
-  })
-  
-  revalidatePath(`/posts/${postId}`)
+export function OPTIONS(request: Request) {
+  return new Response(null, { status: 204, headers: corsHeaders(request.headers.get('origin')) })
 }
 ```
 
-### Вызов Server Actions
+Заголовок возвращают только для доменов из allowlist и добавляют `Vary: Origin`, чтобы промежуточный кэш не смешал ответы для разных источников. Те же заголовки повторяют в GET и POST, а preflight дополняют `Access-Control-Allow-Methods` и `Access-Control-Allow-Headers`. Для запросов с cookie нужен `Access-Control-Allow-Credentials: true` и точный Origin: звёздочка с учётными данными не сочетается.
 
-#### Из формы
+CORS ограничивает только браузер. Запрос из curl, мобильного приложения или другого сервера пройдёт без него, поэтому аутентификацию и авторизацию проверяют в самом обработчике. Сессию читают из cookie или заголовка `Authorization`, а конкретную запись загружают с условием по владельцу. Общую проверку сессии можно вынести в `proxy.ts`, однако доступ к конкретному ресурсу всё равно проверяет обработчик.
 
-```tsx
-import { createPost } from '@/app/actions/posts'
+Для webhook проверяют подпись на сыром теле запроса и делают обработку идемпотентной: повторная доставка события не должна создавать дубль. Дорогие эндпоинты ограничивают по частоте в общем хранилище вроде Redis, потому что счётчик в памяти процесса не переживает перезапуск и не синхронизируется между инстансами.
 
-export default function CreatePostForm() {
-  return (
-    <form action={createPost}>
-      <input name="title" />
-      <textarea name="content" />
-      <button type="submit">Submit</button>
-    </form>
-  )
-}
-```
+## Кэширование Route Handler
 
-#### Из обработчика события
-
-```tsx
-'use client'
-
-import { createPost } from '@/app/actions/posts'
-
-export function PostButton() {
-  async function handleClick() {
-    const formData = new FormData()
-    formData.set('title', 'My Post')
-    formData.set('content', 'Content here')
-    
-    const result = await createPost(formData)
-    console.log('Created:', result)
-  }
-  
-  return <button onClick={handleClick}>Create Post</button>
-}
-```
-
-#### С аргументами (bind)
-
-```tsx
-import { deletePost } from '@/app/actions/posts'
-
-export function PostList({ posts }: { posts: Post[] }) {
-  return (
-    <ul>
-      {posts.map(post => (
-        <li key={post.id}>
-          <span>{post.title}</span>
-          <form action={deletePost.bind(null, post.id)}>
-            <button type="submit">Delete</button>
-          </form>
-        </li>
-      ))}
-    </ul>
-  )
-}
-```
-
-## useFormState и useFormStatus
-
-### useFormState (React 19+)
-
-Хук для управления состоянием формы при использовании Server Actions:
-
-```tsx
-'use client'
-
-import { useFormState } from 'react-dom'
-import { createPost } from '@/app/actions/posts'
-
-// Начальное состояние
-const initialState = {
-  error: null as string | null,
-  success: false,
-}
-
-export default function CreatePostForm() {
-  const [state, formAction] = useFormState(createPostWithState, initialState)
-  
-  return (
-    <form action={formAction}>
-      <input name="title" />
-      <textarea name="content" />
-      
-      {state.error && <p className="error">{state.error}</p>}
-      {state.success && <p className="success">Post created!</p>}
-      
-      <button type="submit">Create</button>
-    </form>
-  )
-}
-
-// Action с состоянием
-async function createPostWithState(
-  prevState: typeof initialState,
-  formData: FormData
-) {
-  'use server'
-  
-  const title = formData.get('title') as string
-  const content = formData.get('content') as string
-  
-  if (title.length < 3) {
-    return { error: 'Title too short', success: false }
-  }
-  
-  try {
-    await db.posts.create({ data: { title, content } })
-    revalidatePath('/posts')
-    return { error: null, success: true }
-  } catch {
-    return { error: 'Failed to create post', success: false }
-  }
-}
-```
-
-### useFormStatus
-
-Хук для получения статуса отправки формы:
-
-```tsx
-'use client'
-
-import { useFormStatus } from 'react-dom'
-
-function SubmitButton() {
-  const { pending, data, method, action } = useFormStatus()
-  
-  return (
-    <button type="submit" disabled={pending}>
-      {pending ? 'Submitting...' : 'Submit'}
-    </button>
-  )
-}
-
-export default function CreatePostForm() {
-  return (
-    <form action={createPost}>
-      <input name="title" />
-      <SubmitButton /> {/* Внутри <form> */}
-    </form>
-  )
-}
-```
-
-### Комбинированное использование
-
-```tsx
-'use client'
-
-import { useFormState, useFormStatus } from 'react-dom'
-import { createPost } from '@/app/actions/posts'
-
-function SubmitButton() {
-  const { pending } = useFormStatus()
-  return (
-    <button type="submit" disabled={pending}>
-      {pending ? 'Creating...' : 'Create Post'}
-    </button>
-  )
-}
-
-export default function CreatePostForm() {
-  const [state, formAction] = useFormState(createPostWithState, {
-    error: null,
-    success: false,
-  })
-  
-  return (
-    <form action={formAction}>
-      <input name="title" disabled={state.pending} />
-      <textarea name="content" disabled={state.pending} />
-      
-      {state.error && <p className="error">{state.error}</p>}
-      {state.success && <p className="success">Created!</p>}
-      
-      <SubmitButton />
-    </form>
-  )
-}
-```
-
-## Revalidation и мутации
-
-### revalidatePath
-
-```ts
-import { revalidatePath } from 'next/cache'
-
-export async function updatePost(formData: FormData) {
-  'use server'
-  
-  await db.posts.update({ ... })
-  
-  // Ревайлидация конкретного пути
-  revalidatePath('/posts/123')
-  
-  // Ревайлидация всех путей под паттерном
-  revalidatePath('/posts')
-  
-  // Ревайлидация всего сайта
-  revalidatePath('/', 'layout')
-}
-```
-
-### revalidateTag
-
-```ts
-export async function GET() {
-  const data = await fetch('https://api.example.com/posts', {
-    next: { tags: ['posts'] },
-  })
-  return NextResponse.json(await data.json())
-}
-
-// Server Action для ревайлидации
-export async function invalidatePosts() {
-  'use server'
-  revalidateTag('posts')
-}
-```
-
-### revalidateQueryKey (TanStack Query)
-
-```ts
-'use client'
-
-import { useQueryClient } from '@tanstack/react-query'
-import { useFormState } from 'react-dom'
-
-export function PostForm() {
-  const queryClient = useQueryClient()
-  
-  async function createPostWithInvalidate(
-    prevState: any,
-    formData: FormData
-  ) {
-    'use server'
-    const result = await createPost(formData)
-    return result
-  }
-  
-  const [state, formAction] = useFormState(createPostWithInvalidate, {})
-  
-  // После успешной мутации — инвалидация кэша
-  useEffect(() => {
-    if (state.success) {
-      queryClient.invalidateQueries({ queryKey: ['posts'] })
-    }
-  }, [state.success, queryClient])
-  
-  return <form action={formAction}>...</form>
-}
-```
-
-## Оптимистичные обновления
-
-### useOptimistic
-
-```tsx
-'use client'
-
-import { useOptimistic } from 'react'
-import { addTodo } from '@/app/actions/todos'
-
-type Todo = { id: string; text: string; completed: boolean }
-
-export function TodoList({ todos }: { todos: Todo[] }) {
-  const [optimisticTodos, addOptimistic] = useOptimistic(
-    todos,
-    (state, newTodo: string) => [
-      ...state,
-      { id: 'temp', text: newTodo, completed: false },
-    ]
-  )
-  
-  async function handleSubmit(formData: FormData) {
-    const text = formData.get('text') as string
-    addOptimistic(text) // Мгновенное обновление UI
-    await addTodo(formData) // Серверная мутация
-  }
-  
-  return (
-    <>
-      <form action={handleSubmit}>
-        <input name="text" />
-        <button>Add</button>
-      </form>
-      <ul>
-        {optimisticTodos.map(todo => (
-          <li key={todo.id}>{todo.text}</li>
-        ))}
-      </ul>
-    </>
-  )
-}
-```
-
-## Server Actions под капотом
-
-### Как это работает
-
-```
-1. Компиляция:
-   'use server' → Next.js создаёт server reference
-   Функция сериализуется и регистрируется в runtime
-
-2. Клиентский вызов:
-   Action → fetch POST на специальный endpoint
-   Тело: { actionId, args (сериализованные) }
-
-3. Серверная обработка:
-   Next.js получает POST → находит action по ID →
-   Десериализует аргументы → выполняет функцию →
-   Сериализует результат → возвращает клиенту
-
-4. Клиентский ответ:
-   Получает результат → обновляет React state →
-   Re-render компонента
-```
-
-### Сериализация аргументов
-
-Server Actions поддерживают сериализацию:
-- Примитивы: string, number, boolean, null, undefined
-- Объекты и массивы (JSON-сериализуемые)
-- Date, RegExp, Map, Set, BigInt
-- FormData, File, Blob
-- React элементы (jsx)
-
-НЕ поддерживаются:
-- Функции
-- Class instances (кроме встроенных)
-- Symbol
-- Circular references
-
-## Route Handlers vs Server Actions
-
-### Ключевые различия
-
-| Аспект | Route Handlers | Server Actions |
-|--------|----------------|----------------|
-| **Назначение** | REST API endpoints | Мутации данных из UI |
-| **HTTP-контроль** | Полный (методы, заголовки, статусы) | Абстрагирован (только POST) |
-| **Вызов** | HTTP-запрос (fetch, axios) | Прямой вызов функции |
-| **Типизация** | Ручная (Request/Response) | Автоматическая (функция) |
-| **Кэширование** | Встроенное (static/dynamic) | Нет (всегда динамические) |
-| **Streaming** | Поддерживается | Не поддерживается |
-| **CORS** | Ручная настройка | Не нужно (тот же origin) |
-| **Формат данных** | JSON, FormData, любой | FormData или аргументы |
-| **Внешние вызовы** | Да (из других сервисов) | Нет (только из приложения) |
-| **Webhooks** | Да | Нет |
-| **Оптимистичные обновления** | Вручную (через state) | useOptimistic |
-| **Revalidation** | Вручную (revalidatePath/Tag) | Автоматическая (revalidatePath) |
-| **Progressive Enhancement** | Нет | Да (работает без JS) |
-| **Runtime** | Node.js или Edge | Только Node.js |
-| **Сложность** | Выше (нужно обрабатывать HTTP) | Ниже (как обычная функция) |
-
-### Архитектурные различия
-
-```
-Route Handler:
-┌─────────────┐     HTTP      ┌─────────────┐
-│   Client    │ ────────────→ │   Route     │
-│  (Browser)  │ ←──────────── │  Handler    │
-└─────────────┘   Response    └─────────────┘
-                       ↑
-               Полное управление
-               методом, заголовками,
-               статусом, кэшем
-
-Server Action:
-┌─────────────┐   RPC Call   ┌─────────────┐
-│   Client    │ ────────────→ │   Server    │
-│  Component  │ ←──────────── │   Action    │
-└─────────────┘   Result      └─────────────┘
-                       ↑
-               Простой вызов функции
-               без HTTP-деталей
-```
-
-## Когда что использовать
-
-### Используйте Route Handlers когда:
-
-1. **Публичный REST API**
-```ts
-// app/api/v1/users/route.ts
-export async function GET() {
-  // API для внешних клиентов
-  return NextResponse.json(await getUsers())
-}
-```
-
-2. **Webhooks**
-```ts
-// app/api/webhooks/stripe/route.ts
-export async function POST(request: NextRequest) {
-  const signature = request.headers.get('stripe-signature')
-  const body = await request.text()
-  
-  const event = stripe.webhooks.constructEvent(
-    body,
-    signature!,
-    process.env.STRIPE_WEBHOOK_SECRET!
-  )
-  
-  await handleWebhookEvent(event)
-  return new NextResponse(null, { status: 200 })
-}
-```
-
-3. **Кастомная логика кэширования**
-```ts
-export const revalidate = 3600 // Кэшировать на час
-export async function GET() {
-  return NextResponse.json(await getExpensiveData())
-}
-```
-
-4. **Streaming ответы**
-```ts
-export async function GET() {
-  const stream = createReadStream()
-  return new Response(stream)
-}
-```
-
-5. **CORS для внешних доменов**
-```ts
-export async function GET(request: NextRequest) {
-  const origin = request.headers.get('origin')
-  return NextResponse.json(data, {
-    headers: { 'Access-Control-Allow-Origin': origin },
-  })
-}
-```
-
-### Используйте Server Actions когда:
-
-1. **Формы и мутации**
-```tsx
-<form action={createPost}>
-  <input name="title" />
-  <button>Submit</button>
-</form>
-```
-
-2. **Прогрессивное улучшение**
-```tsx
-// Работает даже без JavaScript
-<form action={addToCart}>
-  <button name="productId" value={product.id}>
-    Add to Cart
-  </button>
-</form>
-```
-
-3. **Простые CRUD операции**
-```tsx
-async function deleteItem(id: string) {
-  'use server'
-  await db.items.delete({ where: { id } })
-  revalidatePath('/items')
-}
-```
-
-4. **Оптимистичные обновления**
-```tsx
-const [optimistic, addOptimistic] = useOptimistic(items)
-async function addItem(formData: FormData) {
-  addOptimistic(newItem)
-  await createItem(formData)
-}
-```
-
-5. **Валидация на сервере**
-```tsx
-async function submitForm(prevState: any, formData: FormData) {
-  'use server'
-  const validated = Schema.parse(Object.fromEntries(formData))
-  await saveData(validated)
-  return { success: true }
-}
-```
-
-## Практические паттерны
-
-### Паттерн: CRUD API
+Route Handler может отдавать сохранённый ответ или выполняться на каждый запрос. В Next.js 15+ GET-обработчик по умолчанию динамический: без явного включения кэша он выполняется на каждый запрос. Кэширование задают на уровне запроса к источнику или сегмента маршрута.
 
 ```ts
 // app/api/posts/route.ts
-import { NextRequest, NextResponse } from 'next/server'
+export const revalidate = 60
 
-// GET /api/posts
-export async function GET(request: NextRequest) {
-  const { searchParams } = new URL(request.url)
-  const page = parseInt(searchParams.get('page') || '1')
-  const limit = parseInt(searchParams.get('limit') || '10')
-  
-  const posts = await db.posts.findMany({
-    skip: (page - 1) * limit,
-    take: limit,
-    orderBy: { createdAt: 'desc' },
+export async function GET() {
+  const res = await fetch('https://api.example.com/posts', {
+    next: { revalidate: 60, tags: ['posts'] },
   })
-  
-  const total = await db.posts.count()
-  
-  return NextResponse.json({
-    data: posts,
-    meta: { page, limit, total, pages: Math.ceil(total / limit) },
+  return Response.json(await res.json())
+}
+```
+
+Здесь ответ внешнего API хранится в Data Cache 60 секунд и помечен тегом `posts`, а экспорт `revalidate` задаёт окно обновления для маршрута. Для сборки статического ответа используют `export const dynamic = 'force-static'`, для явного запроса на каждый вызов — `'force-dynamic'`. Опция `cache: 'no-store'` у `fetch` запрещает сохранять конкретный ответ, а обращения к `cookies()` и `headers()` переводят маршрут в динамический режим.
+
+В Next.js 16 с включённым `cacheComponents: true` модель меняется. Экспорты `revalidate`, `dynamic` и `runtime` у Route Handlers не поддерживаются: кэшируемую часть выносят в функцию с директивой `'use cache'`, время жизни задают через `cacheLife`, а тег — через `cacheTag`. В проекте без Cache Components классические экспорты продолжают работать.
+
+## BFF-слой над внешним API
+
+Backend for Frontend — прослойка, которая адаптирует неудобный внешний API под один конкретный интерфейс. Старый бэкенд может принимать только `POST /action?action=get_posts`, возвращать поле `name` вместо `title` и требовать токен, который нельзя отдавать в браузер. Route Handler скрывает эти детали за нормальным URL и формирует удобный JSON.
+
+```ts
+// app/api/posts/route.ts
+export async function GET() {
+  const res = await fetch(`${process.env.API_URL}/action?action=get_posts`, {
+    headers: { Authorization: `Bearer ${process.env.API_TOKEN}` },
   })
-}
-
-// POST /api/posts
-export async function POST(request: NextRequest) {
-  const body = await request.json()
-  const post = await db.posts.create({ data: body })
-  return NextResponse.json(post, { status: 201 })
-}
-
-// app/api/posts/[id]/route.ts
-// GET /api/posts/:id
-export async function GET(
-  request: NextRequest,
-  { params }: { params: { id: string } }
-) {
-  const post = await db.posts.findUnique({ where: { id: params.id } })
-  if (!post) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-  return NextResponse.json(post)
-}
-
-// PUT /api/posts/:id
-export async function PUT(
-  request: NextRequest,
-  { params }: { params: { id: string } }
-) {
-  const body = await request.json()
-  const post = await db.posts.update({ where: { id: params.id }, data: body })
-  return NextResponse.json(post)
-}
-
-// DELETE /api/posts/:id
-export async function DELETE(
-  request: NextRequest,
-  { params }: { params: { id: string } }
-) {
-  await db.posts.delete({ where: { id: params.id } })
-  return new NextResponse(null, { status: 204 })
+  if (!res.ok) return Response.json({ error: 'Upstream failed' }, { status: 502 })
+  const posts: { id: string; name: string }[] = await res.json()
+  return Response.json(posts.map((p) => ({ id: p.id, title: p.name })))
 }
 ```
 
-### Паттерн: Аутентификация через middleware
+Браузер обращается к `/api/posts` и получает предсказуемую структуру, а адрес и токен upstream остаются на сервере. В BFF также объединяют несколько запросов через `Promise.all`, кэшируют результат и добавляют авторизацию. Адрес upstream нельзя принимать из query-параметра: иначе обработчик станет открытым прокси к внутренней сети. Ошибки upstream переводят в понятный статус вроде 502 или 504, не отдавая клиенту технические детали.
+
+## Server Actions и директива use server
+
+Server Action — асинхронная функция с директивой `'use server'`. У неё нет HTTP-адреса для внешних потребителей: React-приложение вызывает её как обычную функцию, а Next.js превращает вызов в POST-запрос. Директиву ставят в начало файла, и тогда только его асинхронные экспорты становятся серверными функциями, либо в начало тела конкретной асинхронной функции в серверном компоненте. В клиентском компоненте определить действие нельзя, его импортируют из файла с `'use server'`.
+
+Создание поста проверяет сессию, валидирует заголовок, пишет строку и инвалидирует список. `auth`, `db` и `revalidatePath` здесь импортированы из своих модулей; показан импорт только кэш-функции.
 
 ```ts
-// middleware.ts
-import { NextResponse } from 'next/server'
-import type { NextRequest } from 'next/server'
-
-export function middleware(request: NextRequest) {
-  const token = request.cookies.get('token')?.value
-  
-  if (!token && request.nextUrl.pathname.startsWith('/api/protected')) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
-  
-  return NextResponse.next()
-}
-
-export const config = {
-  matcher: '/api/protected/:path*',
-}
-```
-
-### Паттерн: Rate Limiting
-
-```ts
-// lib/rateLimit.ts
-const rateLimitMap = new Map<string, { count: number; resetTime: number }>()
-
-export function rateLimit(ip: string, limit = 100, window = 60000) {
-  const now = Date.now()
-  const record = rateLimitMap.get(ip)
-  
-  if (!record || now > record.resetTime) {
-    rateLimitMap.set(ip, { count: 1, resetTime: now + window })
-    return true
-  }
-  
-  if (record.count >= limit) {
-    return false
-  }
-  
-  record.count++
-  return true
-}
-
-// app/api/route.ts
-export async function GET(request: NextRequest) {
-  const ip = request.ip || 'unknown'
-  
-  if (!rateLimit(ip)) {
-    return NextResponse.json(
-      { error: 'Too many requests' },
-      { status: 429 }
-    )
-  }
-  
-  return NextResponse.json({ data: 'value' })
-}
-```
-
-### Паттерн: Server Action с валидацией
-
-```ts
-// app/actions/safe-action.ts
 'use server'
-
-import { z } from 'zod'
-
-export async function safeAction<TSchema extends z.ZodType, TResult>(
-  schema: TSchema,
-  data: unknown,
-  handler: (validated: z.infer<TSchema>) => Promise<TResult>
-): Promise<{ success: true; data: TResult } | { success: false; error: string }> {
-  const result = schema.safeParse(data)
-  
-  if (!result.success) {
-    return { success: false, error: result.error.errors[0].message }
-  }
-  
-  try {
-    const data = await handler(result.data)
-    return { success: true, data }
-  } catch {
-    return { success: false, error: 'Internal server error' }
-  }
+import { revalidatePath } from 'next/cache'
+export async function createPost(formData: FormData) {
+  const session = await auth()
+  if (!session?.user) throw new Error('Unauthorized')
+  const title = String(formData.get('title') ?? '').trim()
+  if (title.length < 3) throw new Error('Invalid title')
+  await db.post.create({ data: { title, authorId: session.user.id } })
+  revalidatePath('/posts')
 }
+```
 
-// Использование
-const CreateUserSchema = z.object({
-  name: z.string().min(2),
-  email: z.string().email(),
-})
+Автор берётся из сессии; скрытое поле формы для этого не подходит, потому что его может подменить клиент. Проверка прав находится внутри действия, потому что страница может быть доступна только администратору, а прямой POST на действие всё равно пройдёт. Исключение удобно для неожиданных сбоев; ошибки валидации, которые нужно показать пользователю, возвращают состоянием, как в следующем разделе.
 
-export async function createUser(formData: FormData) {
-  'use server'
-  
-  return safeAction(
-    CreateUserSchema,
-    {
-      name: formData.get('name'),
-      email: formData.get('email'),
-    },
-    async (validated) => {
-      const user = await db.users.create({ data: validated })
-      revalidatePath('/users')
-      return user
-    }
+Серверная страница передаёт действие в атрибут формы. Имена полей становятся ключами `FormData`, а React сам собирает и отправляет данные.
+
+```tsx
+import { createPost } from '@/app/actions/posts'
+
+export default function NewPostPage() {
+  return (
+    <form action={createPost}>
+      <input name="title" minLength={3} required />
+      <button type="submit">Опубликовать</button>
+    </form>
   )
 }
 ```
 
-## Best Practices
+Форма с Server Action в серверном компоненте работает до загрузки JavaScript: браузер отправляет её обычным способом, а React обрабатывает результат. После гидратации отправка идёт без перезагрузки страницы.
 
-### Route Handlers
+Если действие вызывают из `onClick`, его оборачивают в `startTransition`, чтобы получить состояние ожидания и оптимистичные обновления; форма делает это сама. Next.js выполняет вызовы действий по очереди на одного клиента, поэтому `Promise.all` из нескольких Server Actions не распараллелит запросы. Независимую работу объединяют внутри одного действия или загружают в серверном компоненте.
 
-1. **Всегда валидируйте входные данные**
+Дополнительный аргумент к действию привязывают через `action.bind(null, id)` или передают скрытым полем. Любое значение с клиента можно подменить, поэтому владение записью проверяют на сервере.
+
+## Формы и состояние действия
+
+Простое действие из примера выше бросает исключение при коротком заголовке, и пользователь не видит понятного сообщения. Для ошибок валидации и состояния отправки в React 19 есть `useActionState`. Действие, переданное в этот хук, получает первым аргументом предыдущее состояние, а вторым — `FormData`, и возвращает новое состояние. В старых материалах встречается `useFormState` из `react-dom`; в React 19 его заменил `useActionState`.
+
 ```ts
-const body = await request.json()
-const validated = Schema.parse(body) // Zod/Yup
-```
+'use server'
+export type PostState = { error: string | null }
 
-2. **Используйте правильные HTTP-статусы**
-```ts
-200 — OK
-201 — Created
-204 — No Content
-400 — Bad Request
-401 — Unauthorized
-403 — Forbidden
-404 — Not Found
-429 — Too Many Requests
-500 — Internal Server Error
-```
-
-3. **Логируйте ошибки**
-```ts
-catch (error) {
-  console.error('API Error:', error)
-  return NextResponse.json({ error: 'Internal error' }, { status: 500 })
+export async function createPostWithState(_prev: PostState, formData: FormData) {
+  const title = String(formData.get('title') ?? '').trim()
+  if (title.length < 3) return { error: 'Нужно минимум 3 символа' }
+  await createPost(formData)
+  return { error: null }
 }
 ```
 
-4. **Используйте Edge Runtime для простых handlers**
-```ts
-export const runtime = 'edge'
-```
+Известные ошибки возвращают как данные, чтобы форма показала их рядом с полем. Неизвестное исключение не перехватывают ради текста для пользователя: оно попадёт в ближайший `error.tsx` или error boundary, а детали ошибки клиенту не раскрывают.
 
-### Server Actions
+В клиентском компоненте хук возвращает состояние, обёрнутый `action` и флаг `pending`. Его передают в форму, а поля и кнопку блокируют на время отправки.
 
-1. **Всегда ревайлидируйте кэш**
-```ts
-await db.posts.create({ data })
-revalidatePath('/posts') // Обязательно!
-```
-
-2. **Обрабатывайте ошибки**
-```ts
-try {
-  await db.posts.create({ data })
-} catch (error) {
-  return { error: 'Failed to create post' }
-}
-```
-
-3. **Используйте useFormState для UX**
 ```tsx
-const [state, formAction] = useFormState(action, initialState)
-// Показывайте ошибки и статусы
+const [state, action, pending] = useActionState(createPostWithState, { error: null })
+
+return (
+  <form action={action}>
+    <input name="title" disabled={pending} />
+    <button disabled={pending}>Создать</button>
+    {state.error && <p role="alert">{state.error}</p>}
+  </form>
+)
 ```
 
-4. **Валидируйте на сервере**
-```ts
-const validated = Schema.parse(Object.fromEntries(formData))
-// Никогда не доверяйте клиентским данным
-```
+Если кнопка отправки вынесена в отдельный вложенный компонент, состояние ожидания удобно читать через `useFormStatus` из `react-dom`. Хук должен вызываться внутри `<form>` и возвращает `pending`, `data`, `method` и `action`. Для формы, которая целиком находится в одном компоненте, достаточно флага из `useActionState`.
 
-## Антипаттерны
+## Оптимистичные обновления
 
-### Route Handlers
+Когда добавление задачи занимает полсекунды, список обновляется только после ответа сервера. `useOptimistic` показывает результат сразу: принимает текущие данные с сервера и reducer, который строит временное состояние, а второй элемент массива добавляет оптимистичное изменение.
 
-1. **Не экспонируйте чувствительные данные**
-```ts
-// ПЛОХО
-return NextResponse.json(user) // Включает password hash
-
-// ХОРОШО
-const { password, ...safeUser } = user
-return NextResponse.json(safeUser)
-```
-
-2. **Не забывайте про CORS**
-```ts
-// ПЛОХО — нет CORS заголовков
-return NextResponse.json(data)
-
-// ХОРОШО — явный CORS
-return NextResponse.json(data, {
-  headers: { 'Access-Control-Allow-Origin': 'https://app.com' }
-})
-```
-
-### Server Actions
-
-1. **Не вызывайте Actions из других Actions**
-```ts
-// ПЛОХО
-async function action1() {
-  'use server'
-  await action2() // Избегайте вложенности
-}
-
-// ХОРОШО — вынесите общую логику
-async function sharedLogic() { ... }
-async function action1() { await sharedLogic() }
-async function action2() { await sharedLogic() }
-```
-
-2. **Не забывайте про revalidatePath**
-```ts
-// ПЛОХО
-await db.posts.create({ data })
-// Кэш не обновится, UI устареет
-
-// ХОРОШО
-await db.posts.create({ data })
-revalidatePath('/posts')
-```
-
-## Сравнение с Nuxt.js
-
-### Nuxt.js: Server Routes
-
-```ts
-// server/api/posts.get.ts
-export default defineEventHandler(async (event) => {
-  const query = getQuery(event) // ?page=1
-  const posts = await db.posts.findMany({
-    skip: (Number(query.page) - 1) * 10,
-    take: 10,
-  })
-  return posts
-})
-
-// server/api/posts.post.ts
-export default defineEventHandler(async (event) => {
-  const body = await readBody(event)
-  const post = await db.posts.create({ data: body })
-  return post
-})
-```
-
-### Nuxt.js: Server Actions (через Nuxt Utils)
-
-```ts
-// composables/usePosts.ts
-export const usePosts = () => {
-  const createPost = async (data: CreatePostDto) => {
-    return await $fetch('/api/posts', {
-      method: 'POST',
-      body: data,
-    })
-  }
-  
-  return { createPost }
+```tsx
+const [todos, addOptimistic] = useOptimistic(
+  serverTodos,
+  (state, text: string) => [...state, { id: 'temp', text }],
+)
+async function submit(formData: FormData) {
+  addOptimistic(String(formData.get('text')))
+  await addTodo(formData)
 }
 ```
 
-### Ключевые отличия Next.js vs Nuxt.js
+Код выполняется в клиентском компоненте, где `serverTodos` пришли пропом, а форма использует `action={submit}`. Пока действие не завершилось, список рендерит временный элемент. Затем `addTodo` пишет в базу и вызывает `revalidatePath('/todos')`, сервер возвращает обновлённые данные, и оптимистичное состояние заменяется новыми props.
 
-| Аспект | Next.js | Nuxt.js |
-|--------|---------|---------|
-| **Route Handlers** | `route.ts` с HTTP-методами | `server/api/` с HTTP-методами в имени файла |
-| **Server Actions** | Встроенные `'use server'` | Нет встроенных (используют `$fetch`) |
-| **Мутации** | Server Actions или Route Handlers | Server Routes + `$fetch` |
-| **Кэширование** | `revalidatePath`, `revalidateTag` | `useFetch` с кэшированием |
-| **Валидация** | Ручная (Zod) | `zod` + `useSafeFetch` |
-| **Streaming** | ReadableStream | `useAsyncData` с `transform` |
-| **Runtime** | Node.js или Edge | Node.js (Nitro) |
-| **Типизация** | Ручная | Автоматическая (auto-imports) |
+Если действие завершилось ошибкой без обновления данных, временный элемент исчезает, и список возвращается к серверной версии. Вызывать `addOptimistic` нужно внутри действия или transition, а временный `id` не используют для серверных операций.
 
-### Когда что использовать в Next.js
+## Ревалидация после мутации
 
-**Route Handlers:**
-- Публичные API
-- Webhooks
-- Кастомная логика кэширования
-- Streaming
-- Внешние интеграции
+Серверные кэши общие для всех пользователей. Если действие записало строку в базу, но кэшированный список остался прежним, следующий посетитель увидит старые данные. Next.js даёт три способа пометить данные устаревшими; выбор зависит от того, что именно обновилось и должен ли пользователь увидеть это немедленно.
 
-**Server Actions:**
-- Формы
-- Мутации данных
-- Прогрессивное улучшение
-- Оптимистичные обновления
-- Простые CRUD
+| API | Что делает | Когда выбирать |
+|-----|------------|----------------|
+| `revalidatePath(path, type?)` | инвалидирует кэш указанного маршрута; при `type = 'layout'` затрагивает его поддерево | известен конкретный URL, теги избыточны |
+| `updateTag(tag)` | немедленно истекает тег: следующее чтение ждёт свежие данные | Server Action, пользователь должен сразу увидеть своё изменение |
+| `revalidateTag(tag, profile)` | помечает тег устаревшим; `'max'` отдаёт старые данные и обновляет их в фоне, `{ expire: 0 }` заставляет ждать свежие | контент допускает небольшую задержку или инвалидация пришла из webhook |
 
-### Итоговая рекомендация
+В Next.js 16 второй аргумент `revalidateTag` обязателен: форма с одним аргументом устарела и ведёт себя как немедленное истечение. `updateTag` доступен только в Server Actions.
 
-Используйте **Route Handlers** для всего, что требует полного HTTP-контроля (API, webhooks, streaming). Используйте **Server Actions** для мутаций из UI (формы, кнопки) — они проще, безопаснее и обеспечивают лучший UX.
+Вызов `updateTag` или `revalidatePath` внутри действия заставляет Next.js заново отрендерить текущий маршрут в том же HTTP-ответе: клиент получает и возвращаемое значение, и свежий RSC payload. `revalidateTag` с `'max'` намеренно не запускает такой рендер, поэтому страница обновится при следующем чтении. Route Handler меняет серверный кэш, но открытую вкладку не обновляет: клиент получит новые данные при следующем переходе или после `router.refresh()`.
+
+После удаления поста нужно обновить список с тегом `posts` и страницу удалённой записи. Проверки авторизации в примере опущены, чтобы оставить только инвалидацию.
+
+```ts
+'use server'
+import { revalidatePath, updateTag } from 'next/cache'
+
+export async function deletePost(id: string) {
+  await db.post.delete({ where: { id } })
+  updateTag('posts')
+  revalidatePath(`/posts/${id}`)
+}
+```
+
+Тег назначают кэшированному `fetch` через `next: { tags: ['posts'] }` или внутри функции с `'use cache'` через `cacheTag('posts')`. Один тег покрывает все страницы и запросы с этими данными, поэтому `updateTag` удобнее, когда пост меняет сразу список, карточку и сайдбар. Для точечного URL хватает `revalidatePath`.
+
+## Как Server Actions работают под капотом
+
+Директива `'use server'` запускает преобразование на этапе сборки. В клиентский бандл вместо тела функции попадает ссылка на серверное действие: идентификатор и диспетчер, который умеет отправить вызов. Сама реализация остаётся на сервере.
+
+1. Клиент вызывает действие из формы, обработчика события или transition. Next.js отправляет POST-запрос на тот же origin с идентификатором действия и сериализованными аргументами или `FormData`.
+2. Сервер находит действие по ID, проверяет Origin по CSRF-правилам, десериализует аргументы и выполняет функцию с доступом к сессии и базе.
+3. Возвращаемое значение сериализуется обратно. Если действие вызвало немедленную инвалидацию или `refresh`, в тот же ответ кладётся обновлённый RSC payload текущего маршрута; `redirect` добавляет переход, а изменение cookie запускает перерендер.
+4. Клиент применяет результат и обновлённое дерево интерфейса. Без немедленной инвалидации действие возвращает только значение, а текущая страница остаётся прежней до следующего обновления.
+
+Аргументы и результат проходят сериализацию. Передают примитивы, простые объекты и массивы, `Date`, `Map`, `Set`, `ArrayBuffer` и typed arrays, `FormData` с файлами. Функции, экземпляры классов и React-элементы в аргументах не поддерживаются, поэтому в действие отправляют идентификатор и простые поля, а объекты читают на сервере заново.
+
+Next.js также защищает действия на уровне фреймворка: сравнивает `Origin` с `Host`, шифрует идентификаторы и замыкания, удаляет неиспользуемые действия из клиентского бандла и ограничивает тело запроса 1 МБ по умолчанию. Эти меры не проверяют пользователя и не дают прав на запись. После нового деплоя идентификаторы действий могут смениться, и вкладка со старой сборкой получит ошибку поиска действия; для такого случая полезно предусмотреть обновление страницы и повтор.
+
+## Безопасность и типичные ошибки
+
+### Server Action
+
+Действие доступно прямым POST-запросом, поэтому сессию, роль и владение записью проверяют внутри него при каждом вызове. Схема вроде Zod проверяет форму данных, но не отвечает на вопрос, принадлежит ли строка пользователю. Автора и владельца берут из сессии, а обновление и удаление выполняют с условием по владельцу. Возвращают только поля, нужные интерфейсу: всё, что вернула функция, сериализуется и уходит клиенту.
+
+Логику доступа удобно держать в отдельном модуле с `import 'server-only'`, а Server Action оставлять тонкой обёрткой над ним. Это снижает риск, что проверка прав появится в одном действии и забудется в соседнем.
+
+### Route Handler
+
+Обработчик проверяет аутентификацию, права на объект и валидирует path, query и тело. Ответы не должны содержать хэши паролей, внутренние флаги и сырые записи ORM.
+
+CORS не заменяет авторизацию, а заголовок `Access-Control-Allow-Origin` не должен отражать любой присланный Origin при работе с cookie. Для webhook проверяют подпись на исходном теле до разбора JSON, а повторные события отсекают по идентификатору события. Внешние URL и параметры запроса к upstream не берут из пользовательского ввода без allowlist.
+
+### Частые ошибки
+
+- Серверный компонент ходит в собственный Route Handler через `fetch`: появляется лишний сетевой переход, абсолютный URL и необходимость пробрасывать cookie. Данные для рендера читают через DAL или базу напрямую.
+- Route Handler или Server Action возвращает объект ORM целиком: лишние поля попадают в JSON или RSC payload и могут раскрыть приватные данные.
+- Авторизация есть только в `page.tsx` или `proxy.ts`: она закрывает интерфейс, но не прямой вызов действия или API-маршрута.
+- Rate limiting хранится в `Map` внутри процесса: в serverless и при нескольких инстансах лимиты не работают как единый счётчик.
+- После мутации забывают инвалидацию: данные в базе новые, а страница или помеченный тегом `fetch` продолжает отдавать старый результат.
+
+## Разбор вопросов с собеседований
+
+### Зачем Route Handlers, если есть Server Actions?
+
+Поверхностный ответ говорит, что Route Handlers нужны для API, а Server Actions для форм, и не объясняет границу. Route Handler задаёт HTTP-контракт: метод, URL, статус, заголовки, CORS и streaming, поэтому его может вызвать мобильный клиент, сторонний сервис или webhook. Server Action рассчитан на вызов из React-приложения, использует только POST и не подходит как публичный API для внешних потребителей. При этом оба механизма требуют собственной проверки прав.
+
+### Server Action скрыт за формой, значит его нельзя вызвать напрямую?
+
+Ошибка в том, что скрытую кнопку или отсутствие ссылки принимают за защиту. Компилятор создаёт для действия серверную ссылку, и любой клиент может отправить POST с её идентификатором и своими аргументами. Проверка `Origin` защищает от CSRF, но не устанавливает личность и не проверяет владение записью. Сессию, права и валидацию выполняют внутри действия, а роль и ID пользователя берут из доверенного источника на сервере.
+
+### Почему после мутации не обновляется список?
+
+Распространённый ответ ссылается на кэширование `fetch` по умолчанию, хотя в Next.js 15+ `fetch` и GET-обработчики без явных опций не кэшируются. Старые данные появляются из явно закэшированного `fetch` с тегом, кэша страницы или ISR. В Server Action немедленная инвалидация через `updateTag` или `revalidatePath` добавляет перерендер текущего маршрута в тот же ответ. Если используется `revalidateTag` с профилем `'max'`, обновление идёт в фоне, и следующий запрос ещё может получить старую версию.
 
 ## Ключевые тезисы для интервью
 
-- Route Handlers — это файлы `route.ts`, экспортирующие HTTP-методы (GET, POST и т.д.) и дающие полный контроль над запросом/ответом.
-- Server Actions — серверные функции с директивой `'use server'`, которые вызываются из клиентских компонентов напрямую, абстрагируя HTTP.
-- `route.ts` и `page.tsx` не могут сосуществовать на одном уровне в `app` router.
-- `NextResponse.json()` формирует корректный HTTP-ответ с нужными заголовками, в отличие от возврата plain объекта.
-- Route Handler кэшируется, если не использует `Request` и не имеет динамических данных; использование `Request` или `dynamic = 'force-dynamic'` делает его динамическим.
-- Server Actions всегда выполняются динамически (POST) и работают только в Node.js runtime.
-- Для форм и мутаций из UI предпочтительнее Server Actions; для публичных API, webhooks, streaming и CORS — Route Handlers.
-- Server Actions поддерживают прогрессивное улучшение и работают без JavaScript в браузере.
-- `useFormState` и `useFormStatus` помогают управлять состоянием форм и статусом отправки при использовании Server Actions.
-- `revalidatePath` и `revalidateTag` используются для инвалидации кэша после мутаций.
-- Оптимистичные обновления реализуются через `useOptimistic` для мгновенного обновления UI до ответа сервера.
-- BFF-паттерн позволяет адаптировать неровный внешний API к удобному формату для фронтенда через Route Handlers.
+- Route Handlers — HTTP-эндпоинты для внешних клиентов, webhook'ов, streaming и BFF; Server Actions — серверные функции для форм и мутаций собственного UI, которые вызываются скрытым POST-запросом.
+- `route.ts` и `page.tsx` не могут занимать один сегмент; путь файла задаёт URL, методы задаются экспортами `GET`, `POST` и другими, а `params` в Next.js 15+ приходит промисом.
+- Обработчик возвращает `Response` или `NextResponse`; `NextResponse.json()` сериализует данные и выставляет JSON-заголовок, а обычный объект вернуть нельзя.
+- В Next.js 15+ GET-обработчик по умолчанию динамический; кэш включают опциями `fetch`, `revalidate` и `dynamic`, а в Next.js 16 с Cache Components используют `'use cache'`, `cacheLife` и `cacheTag`.
+- Директива `'use server'` заменяет функцию в клиентском бандле на серверную ссылку с action ID; аргументы и результат должны быть сериализуемыми, а действие остаётся публичным POST-эндпоинтом.
+- После мутации данные инвалидируют через `updateTag`, `revalidatePath` или `revalidateTag`; немедленная инвалидация в Server Action возвращает свежий RSC payload в том же ответе, а `revalidateTag` с `'max'` обновляет данные в фоне.
+- `useOptimistic` показывает временное состояние во время действия, а после ответа сервера и ревалидации UI переключается на подтверждённые данные.
 
 ## Заключение
 
-Route Handlers и Server Actions решают разные задачи серверной логики в Next.js. Route Handlers дают полный контроль над HTTP и нужны для API, webhooks, streaming и интеграций. Server Actions упрощают мутации из UI, формы и прогрессивное улучшение. Важно валидировать входные данные, использовать правильные HTTP-статусы и не забывать ревалидацию кэша. При выборе подхода ориентируйтесь на потребность в HTTP-контроле: чем больше контроля нужно, тем чаще выбор падает на Route Handlers.
+Route Handlers и Server Actions закрывают разные границы приложения. Первые дают явный HTTP-контракт для внешних клиентов, webhook'ов, потоковых ответов и BFF; вторые упрощают мутации из собственного интерфейса и работают с формами как серверные функции. В обоих случаях проверку сессии, прав и валидацию входа выполняет разработчик; фреймворк эти проверки не подставляет. После записи в базу обновление кэша выбирают по задаче: немедленная инвалидация для собственных изменений и фоновая для контента, где допустима задержка. Оптимистичные обновления улучшают отклик интерфейса, но опираются на корректную серверную мутацию и ревалидацию.
 
 ## Полезные ссылки
 
-- [Route Handlers — Next.js Docs](https://nextjs.org/docs/app/building-your-application/routing/route-handlers)
-- [Server Actions and Mutations — Next.js Docs](https://nextjs.org/docs/app/building-your-application/data-fetching/server-actions-and-mutations)
+- [Route Handlers — Next.js Docs](https://nextjs.org/docs/app/api-reference/file-conventions/route)
+- [Server Actions — Next.js Docs](https://nextjs.org/docs/app/guides/server-actions)
+- [Mutating Data — Next.js Docs](https://nextjs.org/docs/app/getting-started/mutating-data)
+- [Backend for Frontend — Next.js Docs](https://nextjs.org/docs/app/guides/backend-for-frontend)
+- [revalidateTag — Next.js Docs](https://nextjs.org/docs/app/api-reference/functions/revalidateTag)
+- [updateTag — Next.js Docs](https://nextjs.org/docs/app/api-reference/functions/updateTag)
 - [NextResponse — Next.js Docs](https://nextjs.org/docs/app/api-reference/functions/next-response)
 - [NextRequest — Next.js Docs](https://nextjs.org/docs/app/api-reference/functions/next-request)
+- [useActionState — React Docs](https://react.dev/reference/react/useActionState)
 - [useOptimistic — React Docs](https://react.dev/reference/react/useOptimistic)
-- [useFormState — React Docs](https://react.dev/reference/react-dom/hooks/useFormState)
+- [useFormStatus — React Docs](https://react.dev/reference/react-dom/hooks/useFormStatus)
 - [Web Streams API — MDN](https://developer.mozilla.org/en-US/docs/Web/API/Streams_API)

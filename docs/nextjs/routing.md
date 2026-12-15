@@ -1,32 +1,30 @@
 ﻿---
 title: "Роутинг в Next.js: App Router"
 section: nextjs
-description: "Разбираем App Router в Next.js 13+: файловая структура, динамические сегменты, группы роутов, параллельные и перехватывающие роуты, middleware."
+description: "App Router в Next.js: файловая структура, динамические сегменты, route groups, параллельные и перехватывающие роуты, layout, ошибки и proxy."
 order: 3
-tags: ["app-router", "nextjs", "routing", "dynamic-routes", "route-groups", "middleware"]
+tags: ["app-router", "nextjs", "routing", "dynamic-routes", "route-groups", "intercepting-routes"]
 questions:
-  - "Как файловая структура в app превращается в URL-маршруты"
-  - "Чем динамический сегмент [slug] отличается от catch-all [...slug] и optional catch-all [[...slug]]"
-  - "Какой приоритет маршрутов использует Next.js при конфликте"
+  - "Как файловая структура в `app/` превращается в URL-маршруты"
+  - "Чем `[slug]`, `[...slug]` и `[[...slug]]` отличаются и какой маршрут победит при конфликте"
   - "Для чего нужны Route Groups и влияют ли они на URL"
-  - "Как параллельные роуты (@slot) помогают изолировать loading и error UI на одной странице"
-  - "Когда перехватывающий роут показывает модалку, а когда — полную страницу"
-  - "В чём разница между layout.tsx и template.tsx"
-  - "Как работает middleware и как ограничить его действие matcher'ом"
+  - "Как параллельные роуты `@slot` изолируют loading и error UI на одной странице"
+  - "Когда перехватывающий роут показывает модальное окно, а когда полную страницу"
+  - "Чем `layout.tsx` отличается от `template.tsx` и почему `error.tsx` не ловит ошибки layout"
+  - "Как работает proxy (бывший middleware) и как ограничить его действие matcher'ом"
 answers:
-  - "Каждая папка в app/ — сегмент URL: файл page.tsx делает сегмент доступным, а вложенность папок создаёт вложенные URL (app/blog/[slug]/page.tsx → /blog/my-post). Папка без page.tsx маршрут не создаёт."
-  - "[slug] захватывает один сегмент и даёт строку (params.slug = 'hello-world'), [...slug] — один и более (/docs/a/b → slug = ['a', 'b']), [[...slug]] — ноль и более (/shop → categories = undefined). Это определяет, какие URL покрывает маршрут."
-  - "При конфликте Next.js использует приоритет: статические маршруты > динамические [param] > catch-all [...slug]. Поэтому /shop/new (статический) выигрывает у /shop/[category] при запросе /shop/new."
-  - "Route Groups в круглых скобках группируют маршруты для общего layout без влияния на URL: (marketing)/about → /about. Это позволяет разным секциям иметь разные layouts без изменения путей."
-  - "Слоты @stats/@activity рендерятся независимо в одном layout через пропсы: каждый загружается асинхронно, стримится отдельно, и ошибка в одном слоте не ломает остальные благодаря своему error.tsx. Важно: слоты не создают отдельные URL."
-  - "При клиентской навигации из контекста (например, лента → (.)photo/[id]) показывается модалка; при прямом переходе по URL или обновлении страницы рендерится полная страница, потому что нет контекста ленты и JS-состояние теряется — это осознанный дизайн для шаринга ссылок и SEO."
-  - "layout сохраняет состояние и не пересоздаётся при навигации — для общего UI (sidebar, header); template пересоздаётся при каждом переходе — для анимаций входа/выхода, сброса состояния и повторного fetch."
-  - "Middleware выполняется на Edge перед каждым запросом: может проверять cookies, редиректить и добавлять заголовки. export const config = { matcher: ['/dashboard/:path*'] } ограничивает, к каким путям он применяется."
+  - "Каждая папка в `app/` задаёт сегмент URL, а маршрут открывает файл `page.tsx` или `route.ts`. Вложенность папок создаёт вложенные пути, а папка без такого файла URL не занимает."
+  - "`[slug]` захватывает один сегмент, `[...slug]` — один и более, `[[...slug]]` — ноль и более. При конфликте статический сегмент выигрывает у динамического, а динамический — у catch-all, поэтому `/shop/new` обслуживает статическая страница."
+  - "Route Groups в круглых скобках группируют маршруты для общего layout и не попадают в URL: `(marketing)/about/page.tsx` открывается как `/about`. Две группы не могут резолвиться в один и тот же путь."
+  - "Слоты `@stats` и `@activity` рендерятся как отдельные props layout и могут иметь собственные `loading.tsx` и `error.tsx`, поэтому задержка или сбой одной секции не затрагивает остальные. Имя слота при этом не добавляется в URL."
+  - "При клиентском переходе из ленты перехватывающий роут рендерит фото в слоте-модалке поверх текущей страницы, сохраняя контекст. Прямой заход по тому же URL или обновление страницы рендерит полную страницу, потому что сервер не знает о предыдущем клиентском состоянии."
+  - "`layout.tsx` сохраняет состояние между переходами внутри сегмента, а `template.tsx` получает новый key и пересоздаёт дочерние клиентские компоненты при смене сегмента. `error.tsx` оборачивает дочерние сегменты, но не layout того же уровня; ошибки корневого layout ловит `global-error.tsx`."
+  - "`proxy.ts` (до Next.js 16 — `middleware.ts`) выполняет код до рендера маршрута: проверяет cookies, редиректит, переписывает URL и меняет заголовки. `export const config = { matcher: ['/dashboard/:path*'] }` ограничивает его заданными путями; как единственную авторизацию proxy использовать нельзя."
 ---
 
 # Роутинг в Next.js: App Router
 
-Роутинг — один из столпов архитектуры Next.js-приложения: от того, как устроены файлы и папки, зависят URL, серверный рендеринг и пользовательский опыт. В статье разбираем App Router 13+ — от базовой файловой маршрутизации и динамических сегментов до параллельных и перехватывающих роутов, а также практические паттерны обработки ошибок, навигации и middleware. Вы узнаете, как организовать масштабируемую структуру приложения и избежать типичных ошибок на собеседованиях.
+URL в App Router задаёт дерево папок: сегменты пути складываются в маршрут, а специальные файлы добавляют интерфейс, загрузку и обработку ошибок. На этой основе строятся разные layout для секций, независимые слоты внутри одной страницы и модалки, открывающиеся по обычному URL. Примеры рассчитаны на Next.js 15+ с асинхронными `params`; в Next.js 16 middleware переименован в proxy.
 
 ## Содержание
 
@@ -36,1154 +34,332 @@ answers:
 4. [Route Groups](#route-groups)
 5. [Параллельные роуты](#параллельные-роуты)
 6. [Перехватывающие роуты](#перехватывающие-роуты)
-7. [Специальные файлы](#специальные-файлы)
-8. [Layouts и Templates](#layouts-и-templates)
-9. [Loading и Error UI](#loading-и-error-ui)
-10. [Route Handlers](#route-handlers)
-11. [Навигация](#навигация)
-12. [Middleware](#middleware)
-13. [Best Practices](#best-practices)
-14. [Ключевые тезисы для интервью](#ключевые-тезисы-для-интервью)
-15. [Заключение](#заключение)
-16. [Полезные ссылки](#полезные-ссылки)
+7. [Layouts, templates и границы ошибок](#layouts-templates-и-границы-ошибок)
+8. [Route Handlers](#route-handlers)
+9. [Навигация](#навигация)
+10. [Proxy и middleware](#proxy-и-middleware)
+11. [Разбор вопросов с собеседований](#разбор-вопросов-с-собеседований)
+12. [Ключевые тезисы для интервью](#ключевые-тезисы-для-интервью)
+13. [Заключение](#заключение)
+14. [Полезные ссылки](#полезные-ссылки)
 
 ---
 
 ## Основы App Router
 
-### Что такое App Router
+App Router появился в Next.js 13 и заменил маршрутизацию Pages Router файловым деревом в директории `app/`. Каждая папка внутри неё соответствует сегменту URL, а компоненты по умолчанию выполняются на сервере как React Server Components. Вложенные layout сохраняют общий интерфейс при переходах, а данные и разметка могут стримиться частями.
 
-App Router — это система маршрутизации в Next.js 13+, построенная на React Server Components. Ключевые особенности:
-
-- **Файловая система как API**: структура папок определяет маршруты
-- **Серверные компоненты по умолчанию**: все компоненты серверные, если не указано иное
-- **Вложенные layouts**: каждый сегмент может иметь свой layout
-- **Стриминг**: постепенная загрузка контента
-- **Предварительная выборка**: автоматическая prefetching навигации
-
-### Структура директории app
-
-```
-my-app/
-├── app/
-│   ├── layout.tsx          # Корневой layout (обязателен)
-│   ├── page.tsx            # Главная страница (/)
-│   ├── loading.tsx         # Глобальный loading UI
-│   ├── error.tsx           # Глобальный error boundary
-│   ├── not-found.tsx       # Глобальная 404 страница
-│   ├── blog/
-│   │   ├── layout.tsx      # Layout для /blog/*
-│   │   ├── page.tsx        # Список постов (/blog)
-│   │   ├── [slug]/
-│   │   │   └── page.tsx    # Пост блога (/blog/my-post)
-│   │   └── category/
-│   │       └── [name]/
-│   │           └── page.tsx  # Категория (/blog/category/tech)
-│   └── api/
-│       └── users/
-│           └── route.ts    # API endpoint (/api/users)
-```
-
-## Базовая маршрутизация
-
-### Создание страниц
-
-Каждая папка в `app` представляет сегмент URL. Чтобы сделать сегмент доступным, создайте файл `page.tsx`:
-
-```tsx
-// app/page.tsx — Главная страница (/)
-export default function HomePage() {
-  return <h1>Добро пожаловать</h1>
-}
-
-// app/about/page.tsx — Страница "О нас" (/about)
-export default function AboutPage() {
-  return <h1>О компании</h1>
-}
-
-// app/blog/page.tsx — Список постов (/blog)
-export default async function BlogPage() {
-  const posts = await fetch('https://api.example.com/posts').then(r => r.json())
-  
-  return (
-    <ul>
-      {posts.map(post => (
-        <li key={post.id}>{post.title}</li>
-      ))}
-    </ul>
-  )
-}
-```
-
-### Вложенные маршруты
-
-Вложенность папок создает вложенные URL:
+Минимальная структура проекта выглядит так:
 
 ```
 app/
-├── shop/
-│   ├── page.tsx              # /shop
-│   ├── cart/
-│   │   └── page.tsx          # /shop/cart
-│   └── checkout/
-│       └── page.tsx          # /shop/checkout
+├── layout.tsx              # корневой layout, обязателен
+├── page.tsx                # /
+├── blog/
+│   ├── layout.tsx          # общий UI для /blog/*
+│   ├── page.tsx            # /blog
+│   └── [slug]/page.tsx     # /blog/hello-world
+└── api/users/route.ts      # /api/users
 ```
 
-**Важно**: папка без `page.tsx` технически не создает маршрут, но **не рекомендуется** размещать в `/app` общие компоненты и утилиты. Это антипаттерн, который нарушает семантику директории и может привести к проблемам с импортами. Вместо этого выносите переиспользуемый код в отдельные директории (`components/`, `lib/`, `hooks/`) вне `/app`. Используйте colocation (подпапки `components/` внутри роута) только для компонентов, специфичных для конкретного роута.
+Корневой `layout.tsx` обязателен и должен содержать теги `<html>` и `<body>`. Остальные специальные файлы необязательны: `page.tsx` открывает страницу, `route.ts` создаёт HTTP-обработчик, а `loading.tsx`, `error.tsx`, `not-found.tsx` и `template.tsx` меняют поведение сегмента.
+
+## Базовая маршрутизация
+
+Имя папки становится статическим сегментом URL, а вложенность папок создаёт вложенный путь: `app/shop/cart/page.tsx` отвечает за `/shop/cart`. Маршрут становится публичным только при наличии `page.tsx` или `route.ts`; одна папка без такого файла URL не занимает.
+
+Файл страницы экспортирует React-компонент. По умолчанию он серверный, поэтому может быть `async` и напрямую обращаться к данным:
+
+```tsx
+// app/blog/page.tsx → /blog
+export default async function BlogPage() {
+  const posts = await getPosts()
+  return <ul>{posts.map((post) => <li key={post.id}>{post.title}</li>)}</ul>
+}
+```
+
+Next.js рендерит этот компонент на сервере и отправляет клиенту разметку и RSC payload. Клиентский JavaScript для страницы добавляется только тогда, когда в дереве встречается компонент с директивой `'use client'`.
+
+Компоненты, утилиты и CSS можно хранить рядом с маршрутом: файлы с неспециальными именами не становятся маршрутами. Для явного отделения внутренних файлов используют приватные папки с префиксом `_`, например `app/blog/_components/`. Общий код, который нужен нескольким секциям, чаще выносят в `components/` и `lib/` вне `app/`, но это вопрос организации проекта, а не требование роутера.
 
 ## Динамические сегменты
 
-### Базовые динамические роуты
-
-Используйте квадратные скобки для динамических сегментов:
+Когда часть пути неизвестна заранее, сегмент заключают в квадратные скобки. Папка `[slug]` захватывает ровно один сегмент URL и передаёт его странице в prop `params`:
 
 ```tsx
 // app/blog/[slug]/page.tsx
 export default async function BlogPost({
-  params
+  params,
 }: {
-  params: { slug: string }
+  params: Promise<{ slug: string }>
 }) {
-  const post = await fetch(`https://api.example.com/posts/${params.slug}`)
-    .then(r => r.json())
-  
-  return (
-    <article>
-      <h1>{post.title}</h1>
-      <div>{post.content}</div>
-    </article>
-  )
+  const { slug } = await params
+  const post = await getPost(slug)
+  return <article>{post.content}</article>
 }
 ```
 
-**Примеры URL:**
-- `/blog/hello-world` → `params.slug = 'hello-world'`
-- `/blog/nextjs-routing` → `params.slug = 'nextjs-routing'`
+В Next.js 15+ `params` и `searchParams` приходят промисами. В серверном компоненте их дожидаются через `await`; в клиентской странице, которая не может быть `async`, используют `use(params)` из React или хук `useParams` в дочерних клиентских компонентах. В Next.js 14 и раньше эти props были синхронными объектами. Функция `generateMetadata` получает тот же промис `params`, поэтому метаданные динамической страницы строят после его ожидания.
 
-### Множественные динамические сегменты
+Catch-all сегмент `[...slug]` захватывает один и более сегментов и отдаёт массив строк. Optional catch-all `[[...slug]]` дополнительно совпадает с родительским путём без параметра:
 
-```tsx
-// app/shop/[category]/[productId]/page.tsx
-export default function ProductPage({
-  params
-}: {
-  params: { category: string; productId: string }
-}) {
-  return (
-    <div>
-      Категория: {params.category}
-      Товар: {params.productId}
-    </div>
-  )
-}
-```
+| Файл | Пример URL | `params` после `await` |
+|------|------------|------------------------|
+| `app/blog/[slug]/page.tsx` | `/blog/hello` | `{ slug: 'hello' }` |
+| `app/docs/[...slug]/page.tsx` | `/docs/a/b` | `{ slug: ['a', 'b'] }` |
+| `app/shop/[[...slug]]/page.tsx` | `/shop` | `{ slug: undefined }` |
+| `app/shop/[[...slug]]/page.tsx` | `/shop/a/b` | `{ slug: ['a', 'b'] }` |
 
-**Примеры:**
-- `/shop/electronics/laptop-123` → `{ category: 'electronics', productId: 'laptop-123' }`
-
-### Catch-All роуты
-
-Для захвата нескольких сегментов используйте `[...slug]`:
+Пример catch-all страницы:
 
 ```tsx
 // app/docs/[...slug]/page.tsx
-export default function DocsPage({
-  params
+export default async function DocsPage({
+  params,
 }: {
-  params: { slug: string[] }
+  params: Promise<{ slug: string[] }>
 }) {
-  return (
-    <div>
-      Путь: {params.slug.join(' → ')}
-    </div>
-  )
+  const { slug } = await params
+  return <p>{slug.join(' / ')}</p>
 }
 ```
 
-**Примеры:**
-- `/docs/a` → `slug = ['a']`
-- `/docs/a/b` → `slug = ['a', 'b']`
-- `/docs/a/b/c` → `slug = ['a', 'b', 'c']`
+Путь `/docs` для такого файла не совпадёт с маршрутом: ему нужен хотя бы один сегмент после `/docs`. Если нужен и сам `/docs`, сегмент делают optional через `[[...slug]]` и проверяют `slug` на `undefined`.
 
-### Optional Catch-All
+При конфликте маршрутов Next.js выбирает наиболее конкретный: статический сегмент важнее динамического `[param]`, а динамический важнее catch-all `[...slug]`. В дереве ниже запрос `/shop/new` обслуживает статическая страница, хотя рядом есть динамический и catch-all маршруты:
 
-Двойные скобки `[[...slug]]` делают сегмент опциональным:
+```
+app/shop/
+├── new/page.tsx           # /shop/new
+├── [category]/page.tsx    # /shop/electronics
+└── [...slug]/page.tsx     # /shop/a/b
+```
+
+Два маршрута с одинаковой специфичностью, например две Route Groups с одинаковым итоговым путём, не разрешаются по приоритету и приводят к ошибке сборки. Для динамических страниц, которые нужно собрать заранее, экспортируют `generateStaticParams`:
 
 ```tsx
-// app/shop/[[...categories]]/page.tsx
-export default function ShopPage({
-  params
-}: {
-  params: { categories?: string[] }
-}) {
-  if (!params.categories) {
-    return <div>Все товары</div>
-  }
-  
-  return (
-    <div>
-      Фильтр: {params.categories.join(' / ')}
-    </div>
-  )
+export async function generateStaticParams() {
+  const posts = await getPosts()
+  return posts.map((post) => ({ slug: post.slug }))
 }
 ```
 
-**Примеры:**
-- `/shop` → `categories = undefined`
-- `/shop/electronics` → `categories = ['electronics']`
-- `/shop/electronics/laptops` → `categories = ['electronics', 'laptops']`
-
-### Приоритет маршрутов
-
-При конфликте маршрутов Next.js использует приоритет:
-
-1. **Статические маршруты** (highest priority)
-2. **Динамические маршруты** (`[param]`)
-3. **Catch-all маршруты** (`[...slug]`)
-
-```
-app/
-├── shop/
-│   ├── new/
-│   │   └── page.tsx          # /shop/new (статический)
-│   ├── [category]/
-│   │   └── page.tsx          # /shop/electronics (динамический)
-│   └── [...slug]/
-│       └── page.tsx          # /shop/a/b/c (catch-all)
-```
+Next.js собирает перечисленные значения заранее, на этапе сборки. Остальные slug обрабатываются по запросу, если сегмент не запрещает новые параметры через `dynamicParams = false`.
 
 ## Route Groups
 
-Route Groups позволяют организовывать код без влияния на URL. Используйте круглые скобки:
+Route Groups нужны, когда маршруты надо сгруппировать для общего layout или организации кода, не меняя URL. Папку заключают в круглые скобки, и она исчезает из пути:
 
 ```
 app/
+├── layout.tsx
 ├── (marketing)/
-│   ├── about/
-│   │   └── page.tsx          # /about
-│   ├── pricing/
-│   │   └── page.tsx          # /pricing
-│   └── layout.tsx            # Layout для marketing страниц
-├── (dashboard)/
-│   ├── dashboard/
-│   │   └── page.tsx          # /dashboard
-│   ├── settings/
-│   │   └── page.tsx          # /settings
-│   └── layout.tsx            # Layout для dashboard
-└── layout.tsx                # Корневой layout
+│   ├── layout.tsx
+│   └── about/page.tsx       # /about
+└── (dashboard)/
+    ├── layout.tsx
+    └── settings/page.tsx    # /settings
 ```
 
-### Практическое применение
+Группа `(marketing)` получает собственный layout, но URL остаётся `/about`. Внутри группы можно разместить `loading.tsx`, `error.tsx` и `not-found.tsx`, чтобы они действовали только на её маршруты. Две группы не должны резолвиться в один и тот же путь: `(marketing)/about` и `(shop)/about` одновременно создать нельзя.
 
-**Разные layouts для разных секций:**
-
-```tsx
-// app/(marketing)/layout.tsx
-export default function MarketingLayout({
-  children
-}: {
-  children: React.ReactNode
-}) {
-  return (
-    <div>
-      <MarketingHeader />
-      <main>{children}</main>
-      <MarketingFooter />
-    </div>
-  )
-}
-
-// app/(dashboard)/layout.tsx
-export default function DashboardLayout({
-  children
-}: {
-  children: React.ReactNode
-}) {
-  return (
-    <div className="flex">
-      <DashboardSidebar />
-      <main className="flex-1">{children}</main>
-    </div>
-  )
-}
-```
-
-**Организация по функциональности:**
-
-```
-app/
-├── (auth)/
-│   ├── login/
-│   │   └── page.tsx
-│   └── register/
-│       └── page.tsx
-├── (shop)/
-│   ├── products/
-│   │   └── page.tsx
-│   └── cart/
-│       └── page.tsx
-└── (admin)/
-    ├── users/
-    │   └── page.tsx
-    └── analytics/
-        └── page.tsx
-```
+Если убрать корневой `app/layout.tsx` и дать каждой группе свой layout с `<html>` и `<body>`, получится несколько корневых layout. Переход между ними выполняет полную загрузку страницы, потому что меняется корневой документ. При этом домашний маршрут `/` нужно определить внутри одной из групп.
 
 ## Параллельные роуты
 
-Параллельные роуты позволяют рендерить несколько страниц одновременно в одном layout. Используйте `@` для определения слотов:
+Параллельные роуты делят одну страницу на независимые секции. Слоты объявляют папками с префиксом `@` и передают в общий layout как отдельные props. Например, dashboard может одновременно рендерить основную страницу, статистику и ленту активности:
 
 ```
-app/
-├── dashboard/
-│   ├── layout.tsx
+app/dashboard/
+├── layout.tsx
+├── page.tsx
+├── @stats/
 │   ├── page.tsx
-│   ├── @stats/
-│   │   └── page.tsx
-│   ├── @activity/
-│   │   └── page.tsx
-│   └── @notifications/
-│       └── page.tsx
+│   └── error.tsx
+└── @activity/page.tsx
 ```
 
-### Реализация параллельных роутов
+Layout принимает слоты по именам папок без символа `@`:
 
 ```tsx
 // app/dashboard/layout.tsx
 export default function DashboardLayout({
-  children,
-  stats,
-  activity,
-  notifications
-}: {
-  children: React.ReactNode
-  stats: React.ReactNode
-  activity: React.ReactNode
-  notifications: React.ReactNode
-}) {
-  return (
-    <div>
-      <h1>Dashboard</h1>
-      
-      {/* Основной контент */}
-      {children}
-      
-      {/* Параллельные слоты */}
-      <div className="grid grid-cols-3 gap-4">
-        <section>{stats}</section>
-        <section>{activity}</section>
-        <section>{notifications}</section>
-      </div>
-    </div>
-  )
-}
-
-// app/dashboard/page.tsx
-export default function DashboardPage() {
-  return <div>Основной контент dashboard</div>
-}
-
-// app/dashboard/@stats/page.tsx
-export default async function StatsSlot() {
-  const stats = await fetch('/api/stats').then(r => r.json())
-  
-  return (
-    <div>
-      <h2>Статистика</h2>
-      <p>Пользователей: {stats.users}</p>
-      <p>Заказов: {stats.orders}</p>
-    </div>
-  )
-}
-
-// app/dashboard/@activity/page.tsx
-export default async function ActivitySlot() {
-  const activity = await fetch('/api/activity').then(r => r.json())
-  
-  return (
-    <div>
-      <h2>Последняя активность</h2>
-      <ul>
-        {activity.map(item => (
-          <li key={item.id}>{item.description}</li>
-        ))}
-      </ul>
-    </div>
-  )
+  children, stats, activity,
+}: { children: React.ReactNode; stats: React.ReactNode; activity: React.ReactNode }) {
+  return <main>{children}<aside>{stats}</aside><aside>{activity}</aside></main>
 }
 ```
 
-### Преимущества параллельных роутов
+Каждый слот рендерится независимо и может стримиться своим потоком. Если внутри `@stats` лежит собственный `error.tsx`, ошибка загрузки статистики заменяет только этот слот, а основная страница и активность остаются на месте. Аналогично `loading.tsx` внутри слота даёт собственную заглушку.
 
-- **Независимая загрузка**: каждый слот загружается асинхронно
-- **Изолированные ошибки**: ошибка в одном слоте не ломает другие
-- **Стриминг**: каждый слот стримится независимо
-- **Условный рендеринг**: можно показывать/скрывать слоты
+Имя слота не попадает в URL: `@stats/page.tsx` участвует в `/dashboard`, а не в `/dashboard/stats`. При этом вложенная страница слота, например `@stats/details/page.tsx`, занимает путь `/dashboard/details`, потому что сама папка слота сегментом не считается. Вложенный `layout.tsx` внутри слота позволяет переключать вкладки внутри него, сохраняя остальные секции.
 
-### Обработка ошибок в слотах
-
-```tsx
-// app/dashboard/@stats/error.tsx
-'use client'
-
-export default function StatsError({
-  error,
-  reset
-}: {
-  error: Error
-  reset: () => void
-}) {
-  return (
-    <div>
-      <p>Ошибка загрузки статистики</p>
-      <button onClick={reset}>Попробовать снова</button>
-    </div>
-  )
-}
-```
-
-### Важное уточнение о параллельных роутах
-
-**Параллельные роуты — это не отдельные маршруты.** Слоты `@stats`, `@activity` и т.д. **не создают URL** и не доступны для прямого перехода через браузерную строку.
-
-```
-app/
-├── dashboard/
-│   ├── page.tsx              # /dashboard ← Единственный доступный URL
-│   ├── @stats/
-│   │   └── page.tsx          # НЕ создает /dashboard/stats
-│   └── @activity/
-│       └── page.tsx          # НЕ создает /dashboard/activity
-```
-
-Параллельные роуты — это **дробление одной страницы на независимые секции**, а не система маршрутизации. Все слоты рендерятся вместе на одном URL через layout.
-
-**Когда использовать:**
-- Dashboard с независимыми виджетами
-- Страница с секциями, которые могут падать/загружаться независимо
-- Нужна изоляция ошибок между частями страницы
-
-**Когда НЕ использовать:**
-- Нужны отдельные URL для секций → используйте обычные вложенные роуты
-- Компоненты зависят друг от друга
-- Простая страница с одним контентом
-
-**Сравнение:**
-
-| Аспект | Параллельные роуты (`@`) | Обычные вложенные роуты |
-|--------|--------------------------|-------------------------|
-| Создают URL | ❌ Нет | ✅ Да |
-| Прямой переход | ❌ Нельзя | ✅ Можно |
-| Назначение | Секции одной страницы | Отдельные страницы |
-| Изоляция | Независимые loading/error | Общие |
+При полной загрузке или обновлении Next.js не может восстановить активную страницу каждого слота. Для такого случая слоту нужен `default.tsx`: он возвращает `null`, если секцию надо скрыть, или вызывает `notFound()`. Для именованных слотов, которые могут не совпасть с URL, отсутствие `default.tsx` приводит к ошибке сборки. Обычный `children` тоже считается неявным слотом, но без `default.tsx` при несовпадении отдаётся 404.
 
 ## Перехватывающие роуты
 
-Перехватывающие роуты позволяют показать маршрут в другом контексте. Например, открыть модальное окно при клике, но полную страницу при прямом переходе по URL.
+Перехватывающий роут загружает страницу из другой части приложения внутри текущего layout. Типичный сценарий — клик по фото в ленте открывает модалку поверх неё, а прямой заход по адресу фото показывает полноценную страницу. Синтаксис перехвата задаёт относительный уровень сегментов:
 
-### Синтаксис перехвата
+- `(.)` перехватывает маршрут на том же уровне;
+- `(..)` — на один уровень выше;
+- `(..)(..)` — на два уровня выше;
+- `(...)` — от корня `app/`.
 
-```
-(.)      — перехват на том же уровне
-(..)     — перехват на уровень выше
-(..)(..) — перехват на два уровня выше
-(...)    — перехват от корня app
-```
-
-### Пример: Модальное окно для фото
+Уровни считаются по сегментам маршрута, а не по папкам файловой системы. Папки слотов `@modal` в этом подсчёте не участвуют. Рабочая схема модалки использует параллельный слот и обычную страницу фото:
 
 ```
 app/
-├── feed/
-│   └── page.tsx              # Лента постов
-├── photo/[id]/
-│   ├── page.tsx              # Полная страница фото
-│   └── (.)photo/[id]/
-│       └── page.tsx          # Модальное окно (перехват)
+├── layout.tsx
+├── feed/page.tsx
+├── photo/[id]/page.tsx
+└── @modal/
+    ├── default.tsx
+    └── (.)photo/[id]/page.tsx
 ```
 
-**Реализация:**
+Корневой layout рендерит основное содержимое и слот модалки:
 
 ```tsx
-// app/feed/page.tsx
-import Link from 'next/link'
-
-export default function FeedPage() {
-  const photos = [
-    { id: '1', url: '/photos/1.jpg' },
-    { id: '2', url: '/photos/2.jpg' }
-  ]
-  
-  return (
-    <div>
-      {photos.map(photo => (
-        <Link key={photo.id} href={`/photo/${photo.id}`}>
-          <img src={photo.url} alt={`Photo ${photo.id}`} />
-        </Link>
-      ))}
-    </div>
-  )
+// app/layout.tsx
+export default function RootLayout({
+  children, modal,
+}: { children: React.ReactNode; modal: React.ReactNode }) {
+  return <html lang="ru"><body>{children}{modal}</body></html>
 }
+```
 
-// app/photo/[id]/page.tsx
-export default async function PhotoPage({
-  params
-}: {
-  params: { id: string }
-}) {
-  const photo = await getPhoto(params.id)
-  
-  return (
-    <div>
-      <h1>Фото {params.id}</h1>
-      <img src={photo.fullUrl} alt={photo.title} />
-      <p>{photo.description}</p>
-    </div>
-  )
-}
+Перехваченная страница открывает фото внутри модального компонента:
 
-// app/feed/(.)photo/[id]/page.tsx
-import Modal from '@/components/Modal'
-
+```tsx
+// app/@modal/(.)photo/[id]/page.tsx
 export default async function PhotoModal({
-  params
+  params,
 }: {
-  params: { id: string }
+  params: Promise<{ id: string }>
 }) {
-  const photo = await getPhoto(params.id)
-  
-  return (
-    <Modal>
-      <img src={photo.fullUrl} alt={photo.title} />
-      <p>{photo.description}</p>
-    </Modal>
-  )
+  const { id } = await params
+  return <Modal><Photo id={id} /></Modal>
 }
 ```
 
-### Как это работает
+Когда пользователь кликает по ссылке `/photo/123` из ленты, Next.js выполняет клиентский переход и подставляет перехваченную страницу в слот `modal`. Лента остаётся в `children`, адрес в браузере меняется на `/photo/123`. Закрыть модалку можно через `router.back()` или ссылку на ленту.
 
-1. **Клик в ленте**: Next.js перехватывает навигацию и показывает модальное окно из `feed/(.)photo/[id]/page.tsx`
-2. **Прямой переход по URL**: показывается полная страница из `photo/[id]/page.tsx`
-3. **Обновление страницы**: если модалка открыта, при обновлении показывается полная страница
+При обновлении страницы или прямом переходе по `/photo/123` перехват не срабатывает. Next.js рендерит обычную страницу `app/photo/[id]/page.tsx` в `children`, а для слота `modal` берёт `default.tsx`, который возвращает `null`. Такое поведение нужно для шаринга ссылок: получатель открывает полноценную страницу без состояния ленты, а поисковики и скринридеры получают самостоятельный документ.
 
-### Практические сценарии
-
-- **Модальные окна**: предпросмотр контента без перехода
-- **Мастеры**: многошаговые формы с сохранением контекста
-- **Комментарии**: открытие комментариев в sidebar
-- **Детали**: просмотр деталей элемента списка
-
-### Почему при обновлении показывается полная страница
-
-Поведение "модалка при клике, полная страница при обновлении" — это **осознанный дизайн**, а не ограничение:
-
-**1. Шаринг ссылок**
-```
-1. Пользователь в ленте кликает на фото → модалка
-2. Копирует URL: example.com/photo/123
-3. Отправляет другу
-4. Друг открывает → ожидает полную страницу (не модалку без контекста)
-```
-
-**2. Прямой переход по URL**
-- Пользователь перешел на `/photo/123` напрямую
-- Нет контекста ленты для модалки
-- Логично показать полную страницу
-
-**3. SEO и доступность**
-- Поисковики индексируют полный URL
-- Скринридеры ожидают полноценный контент
-- Модалка без контекста — плохой UX
-
-**4. Состояние теряется при обновлении**
-- JavaScript состояние исчезает
-- React компоненты пересоздаются
-- Нет способа "запомнить", что была открыта модалка
-
-**Когда сохранять модалку при обновлении:**
-- Модалка содержит форму с данными (регистрация, оплата)
-- Пользователь может потерять введенные данные
-- Модалка = основной workflow, а не превью
-
-**Когда НЕ сохранять:**
-- Модалка = превью/быстрый просмотр
-- Полная страница дает больше ценности
-- Простой UX важнее сложного состояния
-
-## Специальные файлы
-
-### page.tsx
-
-Основной файл страницы. Делает маршрут доступным:
-
-```tsx
-// app/blog/page.tsx
-export default async function BlogPage() {
-  const posts = await getPosts()
-  
-  return (
-    <ul>
-      {posts.map(post => (
-        <li key={post.id}>{post.title}</li>
-      ))}
-    </ul>
-  )
-}
-```
+## Layouts, templates и границы ошибок
 
 ### layout.tsx
 
-Общий layout для сегмента. Не пересоздается при навигации:
+Layout оборачивает сегмент и все вложенные маршруты, получая их через обязательный prop `children`. При навигации между страницами внутри одного layout он не пересоздаётся, поэтому сохраняет состояние и не запускает повторные эффекты. Именно в layout размещают общую навигацию, сайдбары и провайдеры.
 
 ```tsx
-// app/dashboard/layout.tsx
-import { Sidebar } from '@/components/Sidebar'
-
-export default function DashboardLayout({
-  children
-}: {
-  children: React.ReactNode
-}) {
+// app/layout.tsx
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex">
-      <Sidebar />
-      <main className="flex-1">{children}</main>
-    </div>
+    <html lang="ru">
+      <body>{children}</body>
+    </html>
   )
 }
 ```
 
-**Важно**: layout должен принимать `children` как prop.
+Корневой layout обязателен и задаёт `<html>` и `<body>`. Layout не перерисовывается при смене query-параметров, поэтому актуальный `searchParams` читают в `page.tsx` или в клиентском компоненте через `useSearchParams`, а путь — через `usePathname`. Ошибку, возникшую в самом layout, его собственный `error.tsx` не перехватывает: boundary находится ниже.
 
 ### template.tsx
 
-Похож на layout, но пересоздается при каждой навигации:
+Template оборачивает сегмент так же, как layout, но получает уникальный key и пересоздаётся при смене сегмента, включая изменение динамического параметра. Клиентские компоненты внутри него теряют состояние, эффекты запускаются заново, DOM создаётся заново. Смена только query-параметров пересоздание не вызывает.
 
 ```tsx
 // app/dashboard/template.tsx
-export default function DashboardTemplate({
-  children
-}: {
-  children: React.ReactNode
-}) {
-  return (
-    <div className="animate-fade-in">
-      {children}
-    </div>
-  )
+export default function DashboardTemplate({ children }: { children: React.ReactNode }) {
+  return <div className="animate-fade-in">{children}</div>
 }
 ```
 
-**Когда использовать template:**
-- Анимации входа/выхода
-- Сброс состояния при навигации
-- Fetch данных при каждом переходе
+Template выбирают для анимаций входа, сброса формы при переходе на другой маршрут или повторной синхронизации `useEffect`. Layout при этом остаётся предпочтительным вариантом для постоянного интерфейса: template вкладывается между ним и дочерним содержимым и не заменяет его.
 
 ### loading.tsx
 
-Loading UI для Suspense fallback:
+`loading.tsx` создаёт мгновенный fallback для сегмента. Next.js оборачивает в Suspense страницу и вложенные layout, но не layout, template и error того же уровня. Компонент не принимает props и по умолчанию является серверным.
 
 ```tsx
 // app/blog/loading.tsx
 export default function BlogLoading() {
-  return (
-    <div>
-      <div className="skeleton" />
-      <div className="skeleton" />
-      <div className="skeleton" />
-    </div>
-  )
+  return <div className="skeleton">Загрузка списка…</div>
 }
 ```
 
-Автоматически оборачивает `page.tsx` и вложенные layouts в Suspense:
+Пока сервер рендерит страницу, пользователь видит заглушку, а готовый HTML досылается потоком. Если медленные данные читаются в layout через `cookies()`, `headers()` или некэшированный `fetch`, этот fallback их не закроет: layout находится выше Suspense-границы. Такие данные переносят в страницу или оборачивают в отдельный `<Suspense>` внутри layout. Для независимых блоков одной страницы удобнее ручные `<Suspense>` вокруг каждого блока.
 
-```tsx
-// Эквивалентно:
-<Suspense fallback={<BlogLoading />}>
-  <BlogPage />
-</Suspense>
-```
+### error.tsx
 
-### error.tsx и not-found.tsx
-
-Оба файла используют **одинаковую иерархию поиска** снизу вверх по структуре папок, но служат разным целям.
-
-#### Иерархия поиска
-
-Next.js ищет `error.tsx` и `not-found.tsx` снизу вверх:
-
-```
-app/
-├── error.tsx                  # Глобальный error (fallback)
-├── not-found.tsx              # Глобальный not-found (fallback)
-├── blog/
-│   ├── error.tsx              # Для /blog/*
-│   ├── not-found.tsx          # Для /blog/*
-│   └── [slug]/
-│       └── page.tsx           # Ошибка/notFound() → ищет в blog/, потом в app/
-└── shop/
-    ├── error.tsx              # Для /shop/*
-    ├── not-found.tsx          # Для /shop/*
-    └── [id]/
-        └── page.tsx           # Ошибка/notFound() → ищет в shop/, потом в app/
-```
-
-**Логика поиска:**
-1. Ищет файл в текущем сегменте
-2. Если не нашел — идет в родительский сегмент
-3. Если дошел до корня — показывает глобальный файл из `app/`
-
-#### Различия между error.tsx и not-found.tsx
-
-| Аспект | not-found.tsx | error.tsx |
-|--------|---------------|-----------|
-| **Назначение** | Страница 404 (ресурс не найден) | Обработка ошибок (что-то сломалось) |
-| **Вызов** | Явный через `notFound()` | Автоматический при ошибке |
-| **Клиентский компонент** | ❌ Нет | ✅ Да (`'use client'`) |
-| **Props** | Нет | `error`, `reset` |
-| **Обязательность** | Глобальный обязателен | Глобальный **критически важен** |
-| **Локальные нужны** | Редко | **Чаще**, чем для not-found |
-
-#### error.tsx — обработка ошибок
-
-Error boundary для обработки ошибок. Должен быть клиентским компонентом:
+`error.tsx` превращает сегмент в React error boundary. Файл обязан быть клиентским компонентом с директивой `'use client'`. Boundary ловит ошибки рендера в странице, `loading.tsx`, `not-found.tsx` и вложенных layout, но не в layout и template того же сегмента.
 
 ```tsx
 // app/blog/error.tsx
 'use client'
 
-export default function BlogError({
-  error,
-  reset
-}: {
-  error: Error & { digest?: string }
-  reset: () => void
-}) {
-  return (
-    <div>
-      <h2>Ошибка загрузки поста</h2>
-      <p>{error.message}</p>
-      <button onClick={reset}>Попробовать снова</button>
-      <Link href="/blog">Вернуться к списку постов</Link>
-    </div>
-  )
+export default function BlogError({ retry }: { retry: () => void }) {
+  return <button onClick={() => retry()}>Повторить загрузку</button>
 }
 ```
 
-**Важно**: `error.tsx` должен быть клиентским компонентом (`'use client'`).
+В Next.js 16.3+ prop `retry` заново запрашивает и рендерит сегмент. В более ранних версиях доступен `reset`: он очищает состояние boundary и перерисовывает детей без повторной загрузки данных. Ошибки из серверных компонентов в production приходят клиенту с обезличенным сообщением и хешем `error.digest`, который помогает сопоставить их с серверными логами.
 
-#### not-found.tsx — страница 404
+Для ошибок в корневом layout или template используют `app/global-error.tsx`. Он тоже клиентский, заменяет корневой layout при срабатывании и должен сам рендерить `<html>` и `<body>`. Локальный `error.tsx` создают, когда секции нужна своя логика восстановления или ссылки; общий boundary достаточен, если поведение одинаково.
 
-Страница 404 для сегмента. Вызывается программно через `notFound()`:
+### not-found.tsx
+
+`not-found.tsx` показывает UI для ожидаемо отсутствующего ресурса. В серверном компоненте вызывают `notFound()` из `next/navigation`, и Next.js ищет ближайший `not-found.tsx` в текущем сегменте или выше; в Route Handler этот вызов возвращает ответ 404:
 
 ```tsx
-// app/blog/not-found.tsx
-export default function BlogNotFound() {
-  return (
-    <div>
-      <h2>Пост не найден</h2>
-      <p>Запрашиваемый пост не существует</p>
-    </div>
-  )
-}
-
 // app/blog/[slug]/page.tsx
 import { notFound } from 'next/navigation'
 
-export default async function BlogPost({
-  params
-}: {
-  params: { slug: string }
-}) {
-  const post = await getPost(params.slug)
-  
-  if (!post) {
-    notFound() // Вызовет not-found.tsx
-  }
-  
+export default async function PostPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params
+  const post = await getPost(slug)
+  if (!post) notFound()
   return <article>{post.content}</article>
 }
 ```
 
-#### Best Practice
-
-**Глобальные файлы** — обязательны в `app/`:
-
-```tsx
-// app/not-found.tsx
-import Link from 'next/link'
-
-export default function GlobalNotFound() {
-  return (
-    <div className="flex flex-col items-center justify-center min-h-screen">
-      <h1 className="text-6xl font-bold">404</h1>
-      <p className="text-xl mt-4">Страница не найдена</p>
-      <Link href="/" className="mt-8 px-6 py-3 bg-blue-500 text-white rounded">
-        На главную
-      </Link>
-    </div>
-  )
-}
-
-// app/error.tsx
-'use client'
-
-export default function GlobalError({
-  error,
-  reset
-}: {
-  error: Error
-  reset: () => void
-}) {
-  return (
-    <div className="flex flex-col items-center justify-center min-h-screen">
-      <h1 className="text-4xl font-bold">Что-то пошло не так</h1>
-      <p className="text-xl mt-4">{error.message}</p>
-      <button onClick={reset} className="mt-8 px-6 py-3 bg-blue-500 text-white rounded">
-        Попробовать снова
-      </button>
-    </div>
-  )
-}
-```
-
-**Локальные файлы** — создавай когда нужна специфика:
-
-```tsx
-// app/blog/not-found.tsx — есть рекомендации
-export default function BlogNotFound() {
-  return (
-    <div>
-      <h1>Пост не найден</h1>
-      <p>Возможно, он был удален или перемещен</p>
-      <div className="mt-8">
-        <h2>Популярные посты:</h2>
-        <PopularPosts />
-      </div>
-      <Link href="/blog">Все посты</Link>
-    </div>
-  )
-}
-
-// app/blog/error.tsx — специфичная логика восстановления
-'use client'
-
-export default function BlogError({ error, reset }: { error: Error; reset: () => void }) {
-  return (
-    <div>
-      <h2>Ошибка загрузки поста</h2>
-      <p>{error.message}</p>
-      <button onClick={reset}>Попробовать снова</button>
-      <Link href="/blog">Вернуться к списку постов</Link>
-    </div>
-  )
-}
-
-// app/shop/not-found.tsx — есть похожие товары
-export default function ShopNotFound() {
-  return (
-    <div>
-      <h1>Товар не найден</h1>
-      <p>Этот товар больше не доступен</p>
-      <div className="mt-8">
-        <h2>Похожие товары:</h2>
-        <SimilarProducts />
-      </div>
-      <Link href="/shop">Вернуться в магазин</Link>
-    </div>
-  )
-}
-
-// app/shop/error.tsx — другая логика
-'use client'
-
-export default function ShopError({ error, reset }: { error: Error; reset: () => void }) {
-  return (
-    <div>
-      <h2>Ошибка загрузки товара</h2>
-      <p>{error.message}</p>
-      <button onClick={reset}>Перезагрузить</button>
-      <Link href="/shop">Вернуться в каталог</Link>
-    </div>
-  )
-}
-```
-
-#### Когда создавать локальные файлы
-
-**Создавай локальный `not-found.tsx`, если:**
-- ✅ Можно предложить релевантные альтернативы (похожие товары, популярные посты)
-- ✅ Есть специфичный поиск по разделу
-- ✅ Нужен контекстный текст (не просто "404")
-- ✅ Можно восстановить пользователя с полезными ссылками
-
-**Создавай локальный `error.tsx`, если:**
-- ✅ Нужна специфичная кнопка retry (перезагрузить виджет, пост, товар)
-- ✅ Есть контекстные ссылки (вернуться к списку, в каталог)
-- ✅ Разная логика восстановления для разных секций
-- ✅ Нужен разный UI для разных типов ошибок
-
-**Не создавай локальные файлы, если:**
-- ❌ Дизайн одинаковый для всех страниц
-- ❌ Нет специфичной логики
-- ❌ Просто хочешь "на всякий случай"
-- ❌ Глобальные файлы достаточно хороши
-
-**Правило:** локальные файлы должны **помогать пользователю**, а не просто говорить "не найдено" или "ошибка". Если не можешь предложить ценность — используй глобальные.
-
-**Важное отличие:** локальные `error.tsx` нужны **чаще**, чем локальные `not-found.tsx`, потому что разные секции приложения требуют разной логики восстановления.
-
-## Layouts и Templates
-
-### Вложенные layouts
-
-Layouts поддерживают вложенность. Каждый layout получает `children` от вложенных страниц:
-
-```
-app/
-├── layout.tsx                # Корневой layout
-├── shop/
-│   ├── layout.tsx            # Layout для /shop/*
-│   ├── page.tsx              # /shop
-│   └── [category]/
-│       ├── layout.tsx        # Layout для /shop/[category]/*
-│       ├── page.tsx          # /shop/[category]
-│       └── [productId]/
-│           └── page.tsx      # /shop/[category]/[productId]
-```
-
-**Реализация:**
-
-```tsx
-// app/layout.tsx
-export default function RootLayout({
-  children
-}: {
-  children: React.ReactNode
-}) {
-  return (
-    <html lang="ru">
-      <body>
-        <Header />
-        {children}
-        <Footer />
-      </body>
-    </html>
-  )
-}
-
-// app/shop/layout.tsx
-export default function ShopLayout({
-  children
-}: {
-  children: React.ReactNode
-}) {
-  return (
-    <div>
-      <ShopNav />
-      <main>{children}</main>
-    </div>
-  )
-}
-
-// app/shop/[category]/layout.tsx
-export default function CategoryLayout({
-  children
-}: {
-  children: React.ReactNode
-}) {
-  return (
-    <div className="flex">
-      <CategorySidebar />
-      <div className="flex-1">{children}</div>
-    </div>
-  )
-}
-```
-
-### Разница между Layout и Template
-
-**Layout:**
-- Сохраняет состояние при навигации
-- Не пересоздается
-- Лучше для общего UI (sidebar, header)
-
-**Template:**
-- Пересоздается при каждой навигации
-- Сбрасывает состояние
-- Лучше для анимаций и fetch
-
-```tsx
-// app/dashboard/layout.tsx — сохраняется
-export default function DashboardLayout({ children }) {
-  const [sidebarOpen, setSidebarOpen] = useState(true)
-  
-  return (
-    <div>
-      <Sidebar isOpen={sidebarOpen} />
-      {children}
-    </div>
-  )
-}
-
-// app/dashboard/template.tsx — пересоздается
-export default function DashboardTemplate({ children }) {
-  useEffect(() => {
-    console.log('Template mounted') // Вызовется при каждом переходе
-  }, [])
-  
-  return <div className="animate-fade-in">{children}</div>
-}
-```
-
-## Loading и Error UI
-
-### Глобальные loading и error
-
-```tsx
-// app/loading.tsx
-export default function GlobalLoading() {
-  return <div className="spinner">Загрузка...</div>
-}
-
-// app/error.tsx
-'use client'
-
-export default function GlobalError({
-  error,
-  reset
-}: {
-  error: Error
-  reset: () => void
-}) {
-  return (
-    <div>
-      <h1>Ошибка приложения</h1>
-      <button onClick={reset}>Перезагрузить</button>
-    </div>
-  )
-}
-```
-
-### Вложенные loading и error
-
-Каждый сегмент может иметь свои loading и error:
-
-```
-app/
-├── loading.tsx               # Глобальный loading
-├── error.tsx                 # Глобальный error
-├── blog/
-│   ├── loading.tsx           # Loading для /blog
-│   ├── error.tsx             # Error для /blog
-│   └── [slug]/
-│       ├── loading.tsx       # Loading для /blog/[slug]
-│       └── error.tsx         # Error для /blog/[slug]
-```
-
-### Обработка ошибок в Server Components
-
-```tsx
-// app/blog/[slug]/page.tsx
-export default async function BlogPost({
-  params
-}: {
-  params: { slug: string }
-}) {
-  try {
-    const post = await fetchPost(params.slug)
-    return <article>{post.content}</article>
-  } catch (error) {
-    // Ошибка автоматически попадет в error.tsx
-    throw error
-  }
-}
-```
+Файл не принимает props и по умолчанию является серверным компонентом. Корневой `app/not-found.tsx` также обслуживает URL, которым не нашлось ни одного маршрута, поэтому его оформляют как общую страницу 404. Вложенный `not-found.tsx` полезен, когда вместо общего текста можно предложить популярные посты, похожие товары или поиск по разделу.
 
 ## Route Handlers
 
-Route Handlers позволяют создавать API endpoints:
+Route Handler создаёт HTTP-эндпоинт в файле `route.ts`. Он экспортирует функции с именами HTTP-методов: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD` и `OPTIONS`. В одном сегменте нельзя одновременно разместить `page.tsx` и `route.ts`, потому что оба файла претендуют на один URL.
 
-```tsx
+```ts
 // app/api/users/route.ts
-import { NextRequest, NextResponse } from 'next/server'
-
 export async function GET() {
-  const users = await db.users.findMany()
-  return NextResponse.json(users)
+  const users = await db.user.findMany()
+  return Response.json(users)
 }
-
-export async function POST(request: NextRequest) {
-  const body = await request.json()
-  const user = await db.users.create({ data: body })
-  return NextResponse.json(user, { status: 201 })
+export async function POST(request: Request) {
+  const data = await request.json()
+  const user = await db.user.create({ data })
+  return Response.json(user, { status: 201 })
 }
 ```
 
-### Динамические Route Handlers
+Обработчик работает с Web API `Request` и `Response`; `NextRequest` и `NextResponse` из `next/server` добавляют удобный доступ к `nextUrl`, cookies и заголовкам. Query-параметры читают через `new URL(request.url).searchParams` или `request.nextUrl.searchParams`. В динамическом маршруте `app/api/users/[id]/route.ts` параметры приходят вторым аргументом как промис:
 
-```tsx
-// app/api/users/[id]/route.ts
+```ts
 export async function GET(
-  request: NextRequest,
-  { params }: { params: { id: string } }
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
 ) {
-  const user = await db.users.findUnique({
-    where: { id: params.id }
-  })
-  
-  if (!user) {
-    return NextResponse.json(
-      { error: 'User not found' },
-      { status: 404 }
-    )
-  }
-  
-  return NextResponse.json(user)
-}
-
-export async function PUT(
-  request: NextRequest,
-  { params }: { params: { id: string } }
-) {
-  const body = await request.json()
-  const user = await db.users.update({
-    where: { id: params.id },
-    data: body
-  })
-  
-  return NextResponse.json(user)
-}
-
-export async function DELETE(
-  request: NextRequest,
-  { params }: { params: { id: string } }
-) {
-  await db.users.delete({
-    where: { id: params.id }
-  })
-  
-  return new NextResponse(null, { status: 204 })
+  const { id } = await params
+  return Response.json({ id })
 }
 ```
 
-### Поддерживаемые HTTP методы
-
-- `GET`
-- `POST`
-- `PUT`
-- `PATCH`
-- `DELETE`
-- `HEAD`
-- `OPTIONS`
+С Next.js 15 `GET`-обработчики по умолчанию не кэшируются, поэтому ответы вроде списка пользователей вычисляются на каждый запрос, если не включить кэш явно. Если `OPTIONS` не экспортирован, Next.js формирует его автоматически на основе остальных методов.
 
 ## Навигация
 
-### Компонент Link
-
-Используйте `next/link` для клиентской навигации:
+Компонент `Link` из `next/link` выполняет клиентский переход без полной перезагрузки документа: общие layout сохраняются, а Next.js загружает RSC payload нового маршрута. Ссылки, попавшие во viewport, предзагружаются в фоне. Статические маршруты предзагружаются целиком, динамические — частично, если у сегмента есть `loading.tsx`.
 
 ```tsx
 import Link from 'next/link'
@@ -1191,367 +367,79 @@ import Link from 'next/link'
 export default function Navigation() {
   return (
     <nav>
-      <Link href="/">Главная</Link>
-      <Link href="/about">О нас</Link>
-      <Link href="/blog" prefetch={false}>
-        Блог (без prefetch)
-      </Link>
+      <Link href="/blog">Блог</Link>
+      <Link href={{ pathname: '/shop', query: { sort: 'price' } }}>Каталог</Link>
     </nav>
   )
 }
 ```
 
-### Динамические ссылки
+`Link` рендерит обычный `<a>`, поэтому работает с клавиатурой, контекстным меню и открытием в новой вкладке. Для длинного списка ссылок предзагрузку можно отключить через `prefetch={false}`, чтобы не тратить ресурсы на маршруты, которые пользователь не откроет. Текущий путь в клиентском компоненте читают через `usePathname`.
 
-```tsx
-<Link href={`/blog/${post.slug}`}>
-  {post.title}
-</Link>
+Программная навигация в клиентском компоненте использует `useRouter` из `next/navigation`: методы `push` добавляют запись в историю, `replace` заменяет текущую, `back` возвращает назад, `refresh` заново запрашивает серверный рендер текущего маршрута. В серверном компоненте для редиректа вызывают `redirect('/login')`, а для 404 — `notFound()`. Обычные ссылки навигации остаются предпочтительнее `router.push`, потому что `Link` заранее предзагружает маршрут.
 
-// С query параметрами
-<Link href={{
-  pathname: '/shop',
-  query: { category: 'electronics', sort: 'price' }
-}}>
-  Электроника
-</Link>
-```
+## Proxy и middleware
 
-### Программная навигация
+В Next.js 16 файл `middleware.ts` переименован в `proxy.ts`, а функция `middleware` — в `proxy`. Механика прежняя: код выполняется на сервере до рендера маршрута и может перенаправить запрос, переписать URL, изменить заголовки или cookies либо сразу вернуть ответ. Файл кладут в корень проекта или в `src/` на одном уровне с `app/`. В Next.js 16 proxy по умолчанию работает в Node.js runtime.
 
-```tsx
-'use client'
+```ts
+// proxy.ts
+import { NextResponse, type NextRequest } from 'next/server'
 
-import { useRouter } from 'next/navigation'
-
-export default function ClientComponent() {
-  const router = useRouter()
-  
-  return (
-    <button onClick={() => {
-      router.push('/dashboard')
-      // router.replace('/login') — заменить текущий маршрут
-      // router.back() — назад
-      // router.refresh() — обновить текущий маршрут
-    }}>
-      Перейти в dashboard
-    </button>
-  )
-}
-```
-
-### Redirect в Server Components
-
-```tsx
-import { redirect } from 'next/navigation'
-
-export default async function ProtectedPage() {
-  const user = await getUser()
-  
-  if (!user) {
-    redirect('/login')
-  }
-  
-  return <div>Защищенная страница</div>
-}
-```
-
-## Middleware
-
-Middleware выполняется перед каждым запросом:
-
-```tsx
-// middleware.ts (в корне проекта)
-import { NextResponse } from 'next/server'
-import type { NextRequest } from 'next/server'
-
-export function middleware(request: NextRequest) {
-  const token = request.cookies.get('token')
-  
-  // Защита routes
-  if (!token && request.nextUrl.pathname.startsWith('/dashboard')) {
+export function proxy(request: NextRequest) {
+  if (!request.cookies.has('session')) {
     return NextResponse.redirect(new URL('/login', request.url))
   }
-  
-  // Добавление headers
-  const response = NextResponse.next()
-  response.headers.set('x-custom-header', 'value')
-  
-  return response
-}
-
-export const config = {
-  matcher: [
-    '/dashboard/:path*',  // Все routes в /dashboard
-    '/api/protected/:path*'
-  ]
-}
-```
-
-### Практические примеры middleware
-
-**Аутентификация:**
-
-```tsx
-import { NextResponse } from 'next/server'
-import type { NextRequest } from 'next/server'
-import { verifyToken } from '@/lib/auth'
-
-export async function middleware(request: NextRequest) {
-  const token = request.cookies.get('auth-token')?.value
-  
-  if (!token) {
-    return NextResponse.redirect(new URL('/login', request.url))
-  }
-  
-  try {
-    const user = await verifyToken(token)
-    
-    // Передаем информацию о пользователе в headers
-    const response = NextResponse.next()
-    response.headers.set('x-user-id', user.id)
-    
-    return response
-  } catch (error) {
-    return NextResponse.redirect(new URL('/login', request.url))
-  }
-}
-
-export const config = {
-  matcher: ['/dashboard/:path*', '/settings/:path*']
-}
-```
-
-**Геолокация:**
-
-```tsx
-export function middleware(request: NextRequest) {
-  const country = request.geo?.country || 'US'
-  const url = request.nextUrl.clone()
-  
-  // Редирект на локализованную версию
-  if (country === 'RU' && !url.pathname.startsWith('/ru')) {
-    url.pathname = `/ru${url.pathname}`
-    return NextResponse.redirect(url)
-  }
-  
   return NextResponse.next()
 }
+export const config = { matcher: ['/dashboard/:path*'] }
 ```
 
-## Best Practices
+Без `matcher` proxy вызывается на каждом запросе, включая статику `_next/static`, оптимизацию изображений и файлы из `public/`. Шаблон `matcher` должен быть статической константой, чтобы Next.js мог проанализировать его на этапе сборки. Для исключения служебных путей обычно используют отрицательный lookahead, например `'/((?!api|_next/static|_next/image|favicon.ico).*)'`.
 
-### 1. Организация структуры
+Proxy подходит для ранних редиректов по cookie, A/B-переписывания и общих заголовков. Проверку прав в приложении proxy не заменяет: Server Action вызывается POST-запросом на текущий маршрут и может не попасть под `matcher`, а медленные запросы к сессии в proxy увеличивают задержку каждого запроса. Аутентификацию и проверку ролей повторяют в Server Components, Server Actions и Route Handlers, особенно перед чтением или изменением данных.
 
-```
-app/
-├── (marketing)/          # Публичные страницы
-│   ├── about/
-│   ├── pricing/
-│   └── blog/
-├── (app)/                # Приложение
-│   ├── dashboard/
-│   ├── settings/
-│   └── profile/
-├── (auth)/               # Аутентификация
-│   ├── login/
-│   └── register/
-└── api/                  # API endpoints
-    ├── auth/
-    └── users/
-```
+## Разбор вопросов с собеседований
 
-### 2. Colocation файлов
+### Почему `error.tsx` не ловит ошибку в `layout.tsx` того же сегмента?
 
-Размещайте компоненты и утилиты рядом с местом использования:
+Типичный поверхностный ответ: «`error.tsx` оборачивает весь сегмент, значит, перехватывает всё». На деле React error boundary не может поймать ошибку компонента, внутри которого сам находится. В иерархии `layout` рендерит `template`, затем `error`, затем `loading` и страницу, поэтому ошибка layout всплывает выше его собственного boundary.
 
-```
-app/
-├── blog/
-│   ├── page.tsx
-│   ├── components/
-│   │   ├── BlogCard.tsx
-│   │   └── BlogList.tsx
-│   ├── utils/
-│   │   └── format-date.ts
-│   └── [slug]/
-│       └── page.tsx
-```
+Правильное решение — перенести проблемный код из layout в страницу, обернуть часть layout в отдельный `<Suspense>` или error boundary либо добавить `global-error.tsx` для ошибок корневого layout. `global-error` рендерит собственный документ вместо корневого layout, поэтому в нём нужны свои `<html>` и `<body>`.
 
-### 3. Использование loading states
+### Где размещать перехватывающий маршрут `(.)photo`?
 
-```tsx
-// app/dashboard/page.tsx
-import { Suspense } from 'react'
-import { StatsCard, StatsCardSkeleton } from './components/StatsCard'
+Частая ошибка — отсчитывать уровни от файловой системы и ставить `(.)photo` внутрь `feed`, ожидая перехват соседнего `/photo`. В таком случае `(.)` означает тот же сегмент `feed`, и маршрут соответствует `/feed/photo`, а не `/photo`.
 
-export default function DashboardPage() {
-  return (
-    <div>
-      <h1>Dashboard</h1>
-      
-      <Suspense fallback={<StatsCardSkeleton />}>
-        <StatsCard />
-      </Suspense>
-    </div>
-  )
-}
-```
+Считать нужно по сегментам URL. В официальной схеме с модалкой `@modal` не считается сегментом, поэтому `app/@modal/(.)photo/[id]` перехватывает `/photo/[id]` на одном уровне с корнем. Если обходиться без слота и перехватывать из `feed`, нужен переход на уровень выше: `app/feed/(..)photo/[id]`.
 
-### 4. Обработка ошибок
+### Достаточно ли проверять сессию только в proxy или middleware?
 
-```tsx
-// app/blog/[slug]/page.tsx
-import { notFound } from 'next/navigation'
+Обычно отвечают, что «весь трафик проходит через middleware», и на этом ограничиваются. Это неверная модель безопасности: `matcher` может исключать часть путей, а Server Action нельзя считать отдельным маршрутом, который обязательно попадёт под проверку. Кроме того, ошибка в шаблоне `matcher` или перенос действия в другой маршрут незаметно снимает защиту.
 
-export default async function BlogPost({
-  params
-}: {
-  params: { slug: string }
-}) {
-  const post = await getPost(params.slug)
-  
-  if (!post) {
-    notFound()
-  }
-  
-  if (post.isDraft) {
-    return (
-      <div>
-        <p>Этот пост еще не опубликован</p>
-        <Link href="/blog">Вернуться к списку</Link>
-      </div>
-    )
-  }
-  
-  return <article>{post.content}</article>
-}
-```
-
-### 5. Оптимизация навигации
-
-```tsx
-// Используйте prefetch для важных ссылок
-<Link href="/dashboard" prefetch={true}>
-  Dashboard
-</Link>
-
-// Отключите prefetch для редко используемых
-<Link href="/admin" prefetch={false}>
-  Admin
-</Link>
-```
-
-### 6. Типизация params и searchParams
-
-```tsx
-// app/blog/[slug]/page.tsx
-type PageProps = {
-  params: { slug: string }
-  searchParams: { [key: string]: string | string[] | undefined }
-}
-
-export default async function BlogPost({
-  params,
-  searchParams
-}: PageProps) {
-  const { slug } = params
-  const { view = 'default' } = searchParams
-  
-  // ...
-}
-```
-
-### 7. Избегание client components
-
-```tsx
-// Плохо: весь компонент клиентский
-'use client'
-
-export default function BlogPage() {
-  const [posts, setPosts] = useState([])
-  
-  useEffect(() => {
-    fetch('/api/posts')
-      .then(r => r.json())
-      .then(setPosts)
-  }, [])
-  
-  return <ul>{posts.map(...)}</ul>
-}
-
-// Хорошо: серверный компонент
-export default async function BlogPage() {
-  const posts = await fetch('https://api.example.com/posts')
-    .then(r => r.json())
-  
-  return <ul>{posts.map(...)}</ul>
-}
-```
-
-### 8. Использование generateMetadata
-
-```tsx
-// app/blog/[slug]/page.tsx
-import type { Metadata } from 'next'
-
-export async function generateMetadata({
-  params
-}: {
-  params: { slug: string }
-}): Promise<Metadata> {
-  const post = await getPost(params.slug)
-  
-  return {
-    title: post.title,
-    description: post.excerpt,
-    openGraph: {
-      images: [post.coverImage]
-    }
-  }
-}
-
-export default async function BlogPost({ params }) {
-  // ...
-}
-```
+Proxy используют для оптимистичного редиректа: быстро отправить пользователя без cookie на страницу входа. Окончательную проверку сессии и прав выполняют в слое доступа к данным или в каждом обработчике перед чтением и записью, а в proxy не делают тяжёлых запросов к базе.
 
 ## Ключевые тезисы для интервью
 
-- App Router в Next.js 13+ строит маршруты на основе файловой системы в директории `app`: папка — сегмент URL, а `page.tsx` делает его доступным
-- По умолчанию компоненты в `app` — серверные, что даёт прямой доступ к данным, меньший бандл и лучшую производительность
-- Динамические сегменты (`[slug]`), catch-all (`[...slug]`) и optional catch-all (`[[...slug]]`) покрывают параметризованные, вложённые и опциональные URL
-- Приоритет маршрутов: статические > динамические > catch-all, поэтому конкретные пути должны быть более специфичными
-- Route Groups `(group)` позволяют группировать роуты для общего layout без влияния на URL
-- Параллельные роуты через `@slot` рендерят независимые секции одной страницы, не создавая отдельных URL и изолируя loading/error UI
-- Перехватывающие роуты `(.)`, `(..)`, `(...)` показывают контент в другом UI-контексте при клиентской навигации, но при прямом переходе или обновлении рендерится полная страница
-- `layout.tsx` сохраняет состояние между навигациями, а `template.tsx` пересоздаётся при каждом переходе
-- `loading.tsx` автоматически оборачивает страницу в Suspense, а `error.tsx` работает как клиентский error boundary
-- Route Handlers в `app/api` заменяют API Routes из Pages Router и поддерживают стандартные HTTP-методы
-- `next/link`, `useRouter` и `redirect` покрывают клиентскую, программную и серверную навигацию соответственно
-- Middleware выполняется перед запросом и через `matcher` применяется только к заданным путям
-
----
+- Папки в `app/` задают сегменты URL, а публичный маршрут появляется при наличии `page.tsx` или `route.ts`; вложенность папок создаёт вложенные пути.
+- `[slug]` захватывает один сегмент, `[...slug]` — один и более, `[[...slug]]` — ноль и более; статические сегменты приоритетнее динамических, а динамические — catch-all. В Next.js 15+ `params` и `searchParams` являются промисами.
+- Route Groups `(group)` исключают папку из URL и дают отдельный layout; одинаковый итоговый путь из двух групп приводит к ошибке сборки.
+- Параллельные роуты `@slot` передают секции как props layout, не добавляют имя слота в URL и изолируют loading/error; для несовпадающих слотов при полной загрузке нужен `default.tsx`.
+- Перехватывающие роуты считают уровни по сегментам маршрута, а не по файловой системе; при клиентском переходе открывается перехваченный UI, при прямом заходе — обычная страница.
+- `layout.tsx` сохраняет состояние между переходами, `template.tsx` пересоздаётся при смене сегмента, а `error.tsx` не перехватывает ошибки своего layout; для корня нужен `global-error.tsx`.
+- В Next.js 16 `middleware.ts` переименован в `proxy.ts`; proxy служит для редиректов, переписывания и заголовков, а проверка доступа к данным остаётся в приложении.
 
 ## Заключение
 
-App Router в Next.js предоставляет мощную и гибкую систему маршрутизации. Ключевые преимущества:
-
-- **Интуитивная структура**: файлы и папки = маршруты
-- **Серверные компоненты**: лучшая производительность из коробки
-- **Вложенные layouts**: переиспользование UI без перерендеринга
-- **Параллельные роуты**: независимая загрузка секций
-- **Перехватывающие роуты**: сложные UX паттерны
-- **Автоматическая оптимизация**: prefetching, стриминг, code splitting
-
-Изучайте документацию и экспериментируйте с различными паттернами для создания оптимальной архитектуры вашего приложения.
+App Router связывает URL с деревом папок `app/`, где специальные файлы добавляют layout, загрузку, обработку ошибок и API. Динамические сегменты и Route Groups задают структуру путей, а параллельные и перехватывающие роуты позволяют собирать сложные интерфейсы из независимых частей без потери URL-контекста. Границы `error.tsx`, `loading.tsx` и `not-found.tsx` работают на уровне сегментов, поэтому место файла определяет, какую часть страницы он защищает. Proxy остаётся инструментом для ранних редиректов и заголовков, а проверка данных и доступов живёт в серверном коде.
 
 ## Полезные ссылки
 
-- [Routing Fundamentals – Next.js Docs](https://nextjs.org/docs/app/building-your-application/routing)
-- [Dynamic Routes – Next.js Docs](https://nextjs.org/docs/app/building-your-application/routing/dynamic-routes)
-- [Route Groups – Next.js Docs](https://nextjs.org/docs/app/building-your-application/routing/route-groups)
-- [Parallel Routes – Next.js Docs](https://nextjs.org/docs/app/building-your-application/routing/parallel-routes)
-- [Intercepting Routes – Next.js Docs](https://nextjs.org/docs/app/building-your-application/routing/intercepting-routes)
-- [Route Handlers – Next.js Docs](https://nextjs.org/docs/app/building-your-application/routing/route-handlers)
-- [Middleware – Next.js Docs](https://nextjs.org/docs/app/building-your-application/routing/middleware)
+- [Project Structure – Next.js Docs](https://nextjs.org/docs/app/getting-started/project-structure)
+- [Dynamic Route Segments – Next.js Docs](https://nextjs.org/docs/app/api-reference/file-conventions/dynamic-routes)
+- [Route Groups – Next.js Docs](https://nextjs.org/docs/app/api-reference/file-conventions/route-groups)
+- [Parallel Routes – Next.js Docs](https://nextjs.org/docs/app/api-reference/file-conventions/parallel-routes)
+- [Intercepting Routes – Next.js Docs](https://nextjs.org/docs/app/api-reference/file-conventions/intercepting-routes)
+- [Error Handling – Next.js Docs](https://nextjs.org/docs/app/getting-started/error-handling)
+- [Route Handlers – Next.js Docs](https://nextjs.org/docs/app/api-reference/file-conventions/route)
+- [Proxy – Next.js Docs](https://nextjs.org/docs/app/api-reference/file-conventions/proxy)

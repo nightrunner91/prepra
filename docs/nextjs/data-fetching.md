@@ -1,1726 +1,79 @@
 ---
 title: "Data Fetching в Next.js App Router"
 section: nextjs
-description: "Разбираем загрузку данных в Next.js App Router: серверные компоненты, кэширование, Server Actions, Route Handlers и Suspense."
+description: "Загрузка данных в Next.js App Router: серверные компоненты, кэширование, Server Actions, Route Handlers и Suspense."
 order: 5
 tags: ["data-fetching", "nextjs", "app-router", "server-components", "server-actions", "route-handlers"]
 questions:
   - "Чем загрузка данных в Server Components отличается от клиентского useEffect + fetch"
-  - "Какие уровни кэширования есть в Next.js и чем они отличаются"
+  - "Какие уровни кэширования есть в Next.js и как опции fetch влияют на них в Next.js 15+"
   - "Когда использовать Promise.all, а когда последовательные await"
   - "Как работают Server Actions и зачем нужен useActionState"
-  - "Зачем нужны Route Handlers и когда их стоит добавлять"
-  - "Как streaming с Suspense улучшает пользовательский опыт"
-  - "Какие основные антипаттерны загрузки данных в Next.js"
-  - "В чём ключевые различия между Next.js App Router и Nuxt 3"
-  - "Когда можно обойтись без REST API в Next.js"
-  - "Какие опции кэширования fetch используются в Next.js 15+"
+  - "Когда достаточно Server Components и Server Actions, а когда нужны Route Handlers"
+  - "Как streaming с Suspense меняет загрузку страницы"
+  - "Чем загрузка данных в Next.js App Router отличается от Nuxt 3"
 answers:
-  - "Server Components — async-функции, которые выполняют fetch/await прямо в теле на сервере и отдают готовый HTML; useEffect + fetch грузит данные в браузере после монтирования, требуя лишнего JS, loading-состояний и оставляя SEO-пустую первую отрисовку."
-  - "Четыре уровня: Request Memoization (память сервера, дедупликация одинаковых fetch в одном рендере, автоматически), Data Cache (диск сервера, fetch-ответы, через cache/revalidate/tags), Full Route Cache (сервер, HTML + RSC Payload), Router Cache (клиент, RSC Payload для мгновенной навигации, очищается router.refresh())."
-  - "Promise.all — когда запросы независимы: три параллельных запроса по 200ms дают 200ms вместо 600ms при последовательном await. Последовательный await — когда следующий запрос зависит от результата предыдущего (user → его посты → комментарии)."
-  - "Server Actions — функции с 'use server', вызываемые из форм или клиента; Next.js отправляет скрытый POST и обновляет UI. useActionState (React 19) связывает action с состоянием формы: возвращает state, action и isPending для вывода ошибок и блокировки кнопки."
-  - "Route Handlers (app/api/*/route.ts) нужны, когда данные потребляет внешний клиент: мобильное приложение, другой фронтенд, webhooks (Stripe) или публичный API. Если клиент только свой — достаточно Server Components и Server Actions."
-  - "Каждый блок внутри Suspense рендерится и отправляется отдельно: пользователь мгновенно видит skeleton, а контент подгружается по мере готовности, не блокируя остальную страницу. Первый контент (TTFB) появляется быстрее, чем при полном ожидании страницы."
-  - "Клиентский fetch для статических данных (лишний JS), последовательные независимые запросы (waterfall), дублирование fetch в разных компонентах, 'use client' на весь файл без необходимости и revalidate: 0 вместо cache: 'no-store'."
-  - "В Next.js все компоненты серверные по умолчанию + 'use client', загрузка через async/await прямо в компоненте; в Nuxt — универсальные компоненты с useFetch/useAsyncData в setup, данные сериализуются в payload и восстанавливаются на клиенте без повторного запроса. У Nuxt нет Server Actions, встроенного Data Cache и разделения на серверные/клиентские компоненты."
-  - "Когда приложение монолитное: нет мобильного клиента, другого фронтенда и публичного API. Server Components читают БД напрямую, Server Actions пишут, а Route Handlers добавляются только при появлении конкретной причины (webhook, публичный API)."
-  - "По умолчанию fetch больше не кэшируется при build; явно: cache: 'force-cache' (кэш навсегда), cache: 'no-store' (без кэша), next: { revalidate: N } (TTL) и next: { tags } (для on-demand ревалидации). На уровне сегмента работает export const revalidate."
+  - "Server Component — async-функция, которая читает БД или вызывает fetch прямо на сервере и отдаёт готовый HTML и RSC payload без клиентского JS этого компонента. useEffect + fetch грузит данные уже в браузере после монтирования, добавляет лишний JS и состояния загрузки, а первая отрисовка остаётся пустой для SEO."
+  - "Уровней четыре: Request Memoization дедуплицирует одинаковые fetch в одном рендере, Data Cache хранит ответы fetch на сервере, Full Route Cache — готовые HTML и RSC payload маршрута, Router Cache — RSC payload на клиенте для переходов. В Next.js 15+ fetch по умолчанию не кэшируется, поэтому Data Cache включают явно через cache: 'force-cache', next.revalidate или теги на кэшируемом запросе."
+  - "Promise.all запускает независимые запросы одновременно: три запроса по 200 мс занимают около 200 мс вместо 600 мс при последовательных await. Последовательный await нужен, когда следующий запрос зависит от результата предыдущего, например посты пользователя по его id."
+  - "Server Action — асинхронная функция с директивой 'use server', которую можно передать в форму или вызвать из клиентского кода; Next.js отправляет её вызов отдельным POST-запросом. useActionState из React 19 связывает действие с формой и возвращает состояние, обёрнутый action и флаг isPending для ошибок и блокировки кнопки."
+  - "Server Components и Server Actions закрывают чтение и запись для собственного интерфейса без отдельного API. Route Handlers нужны, когда данные или мутации потребляет внешний клиент: мобильное приложение, другой фронтенд, webhook или публичный API."
+  - "Каждый блок внутри Suspense отдаёт fallback сразу, а готовый контент приходит отдельным куском ответа. Пользователь видит страницу и скелетоны раньше, а медленный запрос одного виджета не задерживает остальную разметку."
+  - "В Next.js компоненты по умолчанию серверные, данные загружаются через async/await в теле компонента и не требуют клиентского JS. В Nuxt компоненты универсальные, данные получают через useFetch или useAsyncData в setup, сериализуют в payload и восстанавливают на клиенте; Server Actions и серверного Data Cache в том же виде там нет."
 ---
+
 # Data Fetching в Next.js App Router
 
-Загрузка данных в Next.js App Router кардинально отличается от традиционных React-приложений. Серверные компоненты позволяют загружать данные напрямую в компоненте через `async/await`, без `useEffect`, `useState` и клиентских хуков. Этот документ разбирает все подходы, паттерны и подводные камни.
+Страница списка товаров на клиентском React сначала рисует пустой каркас, затем запускает `useEffect`, ждёт ответа API и только потом показывает данные. Next.js App Router переносит эту загрузку на сервер: компонент делает `await` и отдаёт готовый HTML, а браузер получает меньше JavaScript. Такой подход меняет не только синтаксис, но и расположение кэша, момент выполнения мутаций и способ отдавать медленные части страницы.
 
 ## Содержание
 
-1. [Архитектура данных в Next.js](#архитектура-данных-в-nextjs)
-2. [Data Fetching на сервере](#data-fetching-на-сервере)
-3. [Кэширование данных](#кэширование-данных)
-4. [Параллельная загрузка данных](#параллельная-загрузка-данных)
-5. [Последовательная загрузка данных](#последовательная-загрузка-данных)
-6. [Data Fetching на клиенте](#data-fetching-на-клиенте)
-7. [Server Actions и мутации](#server-actions-и-мутации)
-8. [Route Handlers](#route-handlers)
-9. [Streaming и Suspense](#streaming-и-suspense)
-10. [Практические паттерны](#практические-паттерны)
-11. [Best Practices](#best-practices)
-12. [Антипаттерны](#антипаттерны)
-13. [Сравнение с Nuxt.js](#сравнение-с-nuxtjs)
-14. [Ключевые тезисы для интервью](#ключевые-тезисы-для-интервью)
-15. [Заключение](#заключение)
-16. [Полезные ссылки](#полезные-ссылки)
+1. [Как устроена загрузка данных](#как-устроена-загрузка-данных)
+2. [Загрузка данных на сервере](#загрузка-данных-на-сервере)
+3. [Прямой доступ к БД и отказ от REST API](#прямой-доступ-к-бд-и-отказ-от-rest-api)
+4. [Кэширование данных](#кэширование-данных)
+5. [Параллельная загрузка данных](#параллельная-загрузка-данных)
+6. [Последовательная загрузка данных](#последовательная-загрузка-данных)
+7. [Загрузка данных на клиенте](#загрузка-данных-на-клиенте)
+8. [Server Actions и мутации](#server-actions-и-мутации)
+9. [Route Handlers](#route-handlers)
+10. [Streaming и Suspense](#streaming-и-suspense)
+11. [Практические паттерны](#практические-паттерны)
+12. [Правила и антипаттерны](#правила-и-антипаттерны)
+13. [Сравнение с Nuxt 3](#сравнение-с-nuxt-3)
+14. [Разбор вопросов с собеседований](#разбор-вопросов-с-собеседований)
+15. [Ключевые тезисы для интервью](#ключевые-тезисы-для-интервью)
+16. [Заключение](#заключение)
+17. [Полезные ссылки](#полезные-ссылки)
 
 ---
 
-## Архитектура данных в Next.js
+## Как устроена загрузка данных
 
-### Серверные vs Клиентские компоненты
+В App Router все компоненты по умолчанию серверные. Они выполняются на сервере при рендере маршрута, могут обращаться к базе данных, файловой системе и переменным окружения, а результат уходит в RSC payload — сериализованное описание React-дерева — и в HTML. Код такого компонента не попадает в клиентский бандл.
 
-В Next.js App Router все компоненты — **серверные по умолчанию**. Это фундаментальное отличие от Pages Router и традиционного React.
+Клиентским компонент становится только после директивы `'use client'` в начале файла. Тогда он выполняется и на сервере при первом рендере, и в браузере при гидратации, а его код и зависимости попадают в клиентский JavaScript. Клиентский компонент нужен для состояния, обработчиков событий, браузерных API и интерактивных библиотек. Серверный компонент может передать ему сериализуемые props, но не может передать функцию или объект с методами.
 
-```
-┌─────────────────────────────────────────────────────┐
-│                    Сервер (Node.js)                  │
-│                                                      │
-│  ┌──────────────────┐   ┌──────────────────┐        │
-│  │ Server Component  │   │ Server Component  │        │
-│  │ (async/await)    │──→│ (fetch, DB query) │        │
-│  └──────────────────┘   └──────────────────┘        │
-│           │                                          │
-│           │ RSC Payload (сериализованный React tree) │
-│           ▼                                          │
-├─────────────────────────────────────────────────────┤
-│                    Клиент (Браузер)                   │
-│                                                      │
-│  ┌──────────────────┐   ┌──────────────────┐        │
-│  │ Client Component  │   │ Client Component  │        │
-│  │ ('use client')   │   │ (useState, etc)  │        │
-│  └──────────────────┘   └──────────────────┘        │
-└─────────────────────────────────────────────────────┘
-```
+| Место | Где выполняется | Для чего использовать |
+|-------|-----------------|-----------------------|
+| Server Component | Сервер во время рендера | Основная загрузка данных, чтение БД и API |
+| Client Component | Браузер и сервер при гидратации | Интерактивность, события, клиентские API |
+| Server Action | Сервер при вызове из формы или клиента | Мутации и отправка форм |
+| Route Handler | Сервер по HTTP-запросу | Внешние клиенты, webhooks, публичный API |
+| Middleware | До выполнения маршрута | Проверка сессии, редиректы, заголовки |
 
-### Где можно загружать данные
+Практическое правило: данные для первого рендера загружай в серверном компоненте, а клиентский код оставляй для мест, где действительно нужны события пользователя. Исключения — данные, зависящие от действий в браузере, обновления в реальном времени и библиотеки, которым нужен доступ к `window` или `localStorage`.
 
-| Место | Где выполняется | Когда использовать |
-|-------|-----------------|-------------------|
-| Server Component | Сервер при рендере | Основная загрузка данных |
-| Client Component | Браузер | Интерактивность, пользовательские события |
-| Route Handler | Сервер по запросу | API endpoints, webhooks |
-| Server Action | Сервер при мутации | Form submissions, изменения данных |
-| Middleware | Edge при запросе | Аутентификация, редиректы |
+## Загрузка данных на сервере
 
-> **Nuxt:** В Nuxt используется другой подход — **Composition API**. Вместо Server Components есть `useFetch` и `useAsyncData`, которые работают и на сервере (SSR), и на клиенте (гидратация). Данные загружаются в `setup()` и автоматически сериализуются в HTML, затем восстанавливаются на клиенте без повторного запроса. Нет разделения на `'use client'` и серверные компоненты — все компоненты универсальны.
+### Async-компонент и прямой fetch
 
-## Data Fetching на сервере
-
-### Базовый async/await в Server Components
-
-Серверные компоненты могут быть `async` функциями. Это позволяет использовать `await` напрямую:
+Серверный компонент может быть `async`-функцией. Тогда `await` работает прямо в теле компонента, без `useState`, `useEffect` и ручных состояний загрузки:
 
 ```tsx
-// app/posts/page.tsx — Server Component (по умолчанию)
-export default async function PostsPage() {
-  const posts = await fetch('https://api.example.com/posts').then(r => r.json())
-
-  return (
-    <ul>
-      {posts.map(post => (
-        <li key={post.id}>{post.title}</li>
-      ))}
-    </ul>
-  )
-}
-```
-
-**Что происходит под капотом:**
-
-1. Next.js получает запрос на `/posts`
-2. Выполняет `PostsPage` на сервере
-3. `fetch` делает запрос к API
-4. Компонент рендерится в HTML
-5. HTML отправляется клиенту
-6. Клиент получает готовый HTML без JavaScript для этого компонента
-
-> **Pages Router (устарело):** В старом Pages Router (Next.js 12 и ниже) использовались `getServerSideProps` и `getStaticProps` вместо `async` компонентов:
-> ```tsx
-> // pages/posts/index.tsx — Pages Router (устарело)
-> export async function getServerSideProps() {
->   const posts = await fetch('https://api.example.com/posts').then(r => r.json())
->   return { props: { posts } } // SSR: выполняется при каждом запросе
-> }
-> 
-> export async function getStaticProps() {
->   const posts = await fetch('https://api.example.com/posts').then(r => r.json())
->   return { props: { posts }, revalidate: 3600 } // SSG: выполняется при сборке
-> }
-> 
-> export default function PostsPage({ posts }) {
->   return <ul>{posts.map(p => <li key={p.id}>{p.title}</li>)}</ul>
-> }
-> ```
-> В App Router (Next.js 13+) эти функции **не нужны**. Вместо них используй `async` компоненты с опциями кэширования:
-> - `cache: 'no-store'` → аналог `getServerSideProps` (динамические данные)
-> - `next: { revalidate: N }` → аналог `getStaticProps` с ISR (статические данные с TTL)
-
-> **Nuxt:** Аналогичный результат достигается через `useFetch` / `useAsyncData` в `<script setup>`. Данные загружаются на сервере при SSR, сериализуются в `<script>` тег (payload), и на клиенте восстанавливаются из payload без повторного запроса. Синтаксис: `const { data } = await useFetch('/api/posts')`.
-
-### Fetch с параметрами
-
-```tsx
-// app/posts/[category]/page.tsx
-export default async function CategoryPosts({
-  params
-}: {
-  params: { category: string }
-}) {
-  const posts = await fetch(
-    `https://api.example.com/posts?category=${params.category}`
-  ).then(r => r.json())
-
-  return (
-    <div>
-      <h1>Категория: {params.category}</h1>
-      <ul>
-        {posts.map(post => (
-          <li key={post.id}>{post.title}</li>
-        ))}
-      </ul>
-    </div>
-  )
-}
-```
-
-### Fetch с searchParams
-
-```tsx
-// app/search/page.tsx
-export default async function SearchPage({
-  searchParams
-}: {
-  searchParams: { q?: string; page?: string }
-}) {
-  const query = searchParams.q || ''
-  const page = Number(searchParams.page) || 1
-
-  const results = query
-    ? await fetch(`https://api.example.com/search?q=${query}&page=${page}`)
-        .then(r => r.json())
-    : []
-
-  return (
-    <div>
-      <h1>Результаты поиска: {query}</h1>
-      {results.map(item => (
-        <div key={item.id}>{item.title}</div>
-      ))}
-    </div>
-  )
-}
-```
-
-### Загрузка из базы данных
-
-Серверные компоненты имеют прямой доступ к базе данных:
-
-```tsx
-// app/users/page.tsx
-import { db } from '@/lib/db'
-
-export default async function UsersPage() {
-  const users = await db.user.findMany({
-    orderBy: { createdAt: 'desc' },
-    take: 20,
-  })
-
-  return (
-    <ul>
-      {users.map(user => (
-        <li key={user.id}>{user.name} — {user.email}</li>
-      ))}
-    </ul>
-  )
-}
-```
-
-### Обработка ошибок при fetch
-
-```tsx
-// app/products/page.tsx
-export default async function ProductsPage() {
-  const res = await fetch('https://api.example.com/products')
-
-  if (!res.ok) {
-    // Эта ошибка будет перехвачена error.tsx
-    throw new Error('Не удалось загрузить товары')
-  }
-
-  const products = await res.json()
-
-  return (
-    <ul>
-      {products.map(product => (
-        <li key={product.id}>{product.name}</li>
-      ))}
-    </ul>
-  )
-}
-```
-
-### notFound() для отсутствующих данных
-
-```tsx
-// app/products/[id]/page.tsx
-import { notFound } from 'next/navigation'
-
-export default async function ProductPage({
-  params
-}: {
-  params: { id: string }
-}) {
-  const product = await fetch(`https://api.example.com/products/${params.id}`)
-    .then(r => r.json())
-
-  if (!product) {
-    notFound()
-  }
-
-  return (
-    <div>
-      <h1>{product.name}</h1>
-      <p>{product.description}</p>
-    </div>
-  )
-}
-```
-
-### Можно ли обойтись без REST API?
-
-Да, в большинстве случаев можно. Серверные компоненты имеют прямой доступ к БД, что позволяет строить **монолитные приложения** без отдельного API-слоя.
-
-**Когда можно обойтись без API:**
-- Монолитное приложение (блог, дашборд, e-commerce, SaaS)
-- Нет мобильного приложения или другого клиента
-- Нет необходимости в публичном API
-- Нет внешних webhook'ов
-
-**Когда API всё-таки нужен:**
-- Мобильное приложение (React Native, Flutter)
-- Другой фронтенд (Vue, React на другом домене)
-- Webhooks от внешних сервисов (Stripe, GitHub)
-- Публичный API для третьих сторон
-- Real-time (WebSocket, Server-Sent Events)
-- Микросервисная архитектура
-
-**Рекомендуемая стратегия:** начни с Server Components + Server Actions. Добавь Route Handlers, когда появится конкретная причина.
-
-**Паттерн: data access layer** — выноси логику работы с БД в переиспользуемые функции:
-
-```tsx
-// lib/data/posts.ts
-import { db } from '@/lib/db'
-
-export async function getPosts() {
-  return db.post.findMany({ orderBy: { createdAt: 'desc' } })
-}
-
-export async function getPost(id: string) {
-  return db.post.findUnique({ where: { id } })
-}
-
-// app/posts/page.tsx — используем напрямую
-import { getPosts } from '@/lib/data/posts'
-export default async function PostsPage() {
-  const posts = await getPosts()
-  return <ul>...</ul>
-}
-
-// app/api/posts/route.ts — когда понадобится API
-import { getPosts } from '@/lib/data/posts'
-export async function GET() {
-  return Response.json(await getPosts())
-}
-```
-
-Так ты начинаешь без API, но когда он понадобится — выносишь ту же логику в Route Handler за минуты.
-
-## Кэширование данных
-
-Next.js расширяет нативный `fetch` API, добавляя многоуровневую систему кэширования. Это одно из ключевых отличий от обычного React.
-
-> **Nuxt:** В Nuxt кэширование работает иначе. `useFetch` автоматически кэширует данные в **payload** (передаётся с SSR). На клиенте данные восстанавливаются из payload без повторного запроса. Для HTTP-кэширования используется `useFetch(url, { $fetch: { headers: { 'Cache-Control': '...' } } })` или Nitro caching rules в `nuxt.config.ts`. Нет встроенного Data Cache как в Next.js — кэширование делегируется CDN/браузеру или серверным middleware.
-
-### Основные опции кэширования
-
-| Опция | Поведение | Когда использовать |
-|-------|-----------|-------------------|
-| По умолчанию | `force-cache` — кэшируется навсегда | Статические данные |
-| `cache: 'no-store'` | Без кэша | Динамические данные, данные пользователя |
-| `next: { revalidate: N }` | Кэш с TTL | Данные, которые меняются редко |
-| `next: { tags: [...] }` | Кэш с тегами для on-demand revalidation | Данные с зависимостями |
-
-```tsx
-// Кэшируется (по умолчанию)
-const data = await fetch('https://api.example.com/data').then(r => r.json())
-
-// Без кэширования — запрос выполняется при каждом рендере
-const data = await fetch('https://api.example.com/data', {
-  cache: 'no-store'
-}).then(r => r.json())
-
-// Кэш обновляется каждые 60 секунд
-const data = await fetch('https://api.example.com/data', {
-  next: { revalidate: 60 }
-}).then(r => r.json())
-```
-
-> **Важно:** В Next.js 15+ поведение по умолчанию изменилось. `fetch` больше **не кэшируется** по умолчанию при `build`. Для кэширования нужно явно указывать `cache: 'force-cache'` или `next: { revalidate: ... }`.
-
-### 4 уровня кэша
-
-В Next.js **4 уровня кэша**, каждый со своим расположением и временем жизни:
-
-| Кэш | Где | Что | Duration | Как управлять |
-|-----|-----|-----|----------|---------------|
-| **Request Memoization** | Сервер | Дедупликация fetch | Один render | Автоматически |
-| **Data Cache** | Сервер (диск) | fetch responses | Permanent / revalidate | `cache`, `next.revalidate`, `next.tags` |
-| **Full Route Cache** | Сервер (диск) | HTML + RSC | Permanent | `dynamic`, `revalidate` |
-| **Router Cache** | Клиент (браузер) | RSC payload | Session | `router.refresh()` |
-
-Подробный разбор каждого уровня кэша, их взаимодействие и полные примеры — в отдельной статье: **[Кэширование данных в Next.js: полное руководство](./caching.md)**.
-
-## Параллельная загрузка данных
-
-### Promise.all для параллельных запросов
-
-Когда данные не зависят друг от друга, загружайте их параллельно:
-
-```tsx
-// app/dashboard/page.tsx
-export default async function DashboardPage() {
-  const [users, posts, stats] = await Promise.all([
-    fetch('https://api.example.com/users').then(r => r.json()),
-    fetch('https://api.example.com/posts').then(r => r.json()),
-    fetch('https://api.example.com/stats').then(r => r.json()),
-  ])
-
-  return (
-    <div>
-      <StatsPanel stats={stats} />
-      <UsersList users={users} />
-      <PostsList posts={posts} />
-    </div>
-  )
-}
-```
-
-### Параллельная загрузка с отдельными функциями
-
-```tsx
-// lib/data.ts
-async function getUsers() {
-  return fetch('https://api.example.com/users').then(r => r.json())
-}
-
-async function getPosts() {
-  return fetch('https://api.example.com/posts').then(r => r.json())
-}
-
-async function getStats() {
-  return fetch('https://api.example.com/stats').then(r => r.json())
-}
-
-// app/dashboard/page.tsx
-import { getUsers, getPosts, getStats } from '@/lib/data'
-
-export default async function DashboardPage() {
-  const [users, posts, stats] = await Promise.all([
-    getUsers(),
-    getPosts(),
-    getStats(),
-  ])
-
-  return (
-    <div>
-      <StatsPanel stats={stats} />
-      <UsersList users={users} />
-      <PostsList posts={posts} />
-    </div>
-  )
-}
-```
-
-### Почему это важно
-
-```
-Последовательная загрузка (❌ медленно):
-  getUsers()  ────────→ 200ms
-  getPosts()            ────────→ 200ms
-  getStats()                      ────────→ 200ms
-  Итого: 600ms
-
-Параллельная загрузка (✅ быстро):
-  getUsers()  ────────→ 200ms
-  getPosts()  ────────→ 200ms
-  getStats()  ────────→ 200ms
-  Итого: 200ms
-```
-
-## Последовательная загрузка данных
-
-Когда данные зависят друг от друга, загружайте последовательно:
-
-```tsx
-// app/user/[id]/page.tsx
-export default async function UserPage({
-  params
-}: {
-  params: { id: string }
-}) {
-  // 1. Сначала загружаем пользователя
-  const user = await fetch(`https://api.example.com/users/${params.id}`)
-    .then(r => r.json())
-
-  // 2. Затем загружаем посты пользователя (зависит от user)
-  const posts = await fetch(`https://api.example.com/users/${user.id}/posts`)
-    .then(r => r.json())
-
-  // 3. Затем загружаем комментарии к постам (зависит от posts)
-  const comments = await Promise.all(
-    posts.map(post =>
-      fetch(`https://api.example.com/posts/${post.id}/comments`)
-        .then(r => r.json())
-    )
-  )
-
-  return (
-    <div>
-      <h1>{user.name}</h1>
-      {posts.map((post, i) => (
-        <div key={post.id}>
-          <h2>{post.title}</h2>
-          <ul>
-            {comments[i].map(comment => (
-              <li key={comment.id}>{comment.text}</li>
-            ))}
-          </ul>
-        </div>
-      ))}
-    </div>
-  )
-}
-```
-
-### Оптимизация: Waterfall vs Pipeline
-
-```
-Waterfall (❌ каждый запрос ждёт предыдущий):
-  user ──→ posts ──→ comments
-  200ms   200ms     200ms = 600ms
-
-Pipeline (✅ минимизируем зависимости):
-  user ──→ posts ──→ comments
-  200ms   │  200ms   │  200ms = 600ms
-          │          │
-  Но если posts и comments можно параллельно:
-  user ──→ [posts, comments]
-  200ms     200ms = 400ms
-```
-
-## Data Fetching на клиенте
-
-### Когда использовать клиентский fetch
-
-Клиентская загрузка данных нужна, когда:
-- Данные зависят от действий пользователя
-- Нужна интерактивность (пагинация, фильтрация, поиск)
-- Данные обновляются в реальном времени
-
-### Базовый useEffect + fetch
-
-```tsx
-'use client'
-
-import { useState, useEffect } from 'react'
-
-export default function ClientDataComponent() {
-  const [data, setData] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
-
-  useEffect(() => {
-    fetch('https://api.example.com/data')
-      .then(r => r.json())
-      .then(setData)
-      .catch(setError)
-      .finally(() => setLoading(false))
-  }, [])
-
-  if (loading) return <div>Загрузка...</div>
-  if (error) return <div>Ошибка</div>
-
-  return <div>{JSON.stringify(data)}</div>
-}
-```
-
-### Клиентский fetch с зависимостями
-
-```tsx
-'use client'
-
-import { useState, useEffect } from 'react'
-
-export default function SearchResults({ query }: { query: string }) {
-  const [results, setResults] = useState([])
-  const [loading, setLoading] = useState(false)
-
-  useEffect(() => {
-    if (!query) return
-
-    setLoading(true)
-    fetch(`https://api.example.com/search?q=${query}`)
-      .then(r => r.json())
-      .then(setResults)
-      .finally(() => setLoading(false))
-  }, [query])
-
-  return (
-    <div>
-      {loading ? <Spinner /> : (
-        <ul>
-          {results.map(item => (
-            <li key={item.id}>{item.title}</li>
-          ))}
-        </ul>
-      )}
-    </div>
-  )
-}
-```
-
-### Клиентский fetch с abort
-
-```tsx
-'use client'
-
-import { useState, useEffect } from 'react'
-
-export default function SearchComponent() {
-  const [query, setQuery] = useState('')
-  const [results, setResults] = useState([])
-
-  useEffect(() => {
-    if (!query) {
-      setResults([])
-      return
-    }
-
-    const controller = new AbortController()
-
-    fetch(`https://api.example.com/search?q=${query}`, {
-      signal: controller.signal
-    })
-      .then(r => r.json())
-      .then(setResults)
-      .catch(err => {
-        if (err.name !== 'AbortError') throw err
-      })
-
-    return () => controller.abort()
-  }, [query])
-
-  return (
-    <div>
-      <input
-        value={query}
-        onChange={e => setQuery(e.target.value)}
-        placeholder="Поиск..."
-      />
-      <ul>
-        {results.map(item => (
-          <li key={item.id}>{item.title}</li>
-        ))}
-      </ul>
-    </div>
-  )
-}
-```
-
-### Использование SWR на клиенте
-
-```tsx
-'use client'
-
-import useSWR from 'swr'
-
-const fetcher = (url: string) => fetch(url).then(r => r.json())
-
-export default function UserList() {
-  const { data, error, isLoading, mutate } = useSWR('/api/users', fetcher)
-
-  if (isLoading) return <div>Загрузка...</div>
-  if (error) return <div>Ошибка</div>
-
-  return (
-    <div>
-      <button onClick={() => mutate()}>Обновить</button>
-      <ul>
-        {data.map((user: any) => (
-          <li key={user.id}>{user.name}</li>
-        ))}
-      </ul>
-    </div>
-  )
-}
-```
-
-## Server Actions и мутации
-
-> **Nuxt:** В Nuxt нет прямого аналога Server Actions. Мутации выполняются через: 1) **Form composable** (`useForm` из `@vueuse/core`) + API вызовы к `/server/api`; 2) **Server routes** (`/server/api/**`) для обработки POST/PUT/DELETE; 3) **Nitro event handlers** для сложной логики. Форма отправляется через обычный `<form>` с `@submit.prevent` и `$fetch` вызовом. Нет встроенной интеграции с формами как в Next.js `useActionState`.
-
-### Базовая Server Action
-
-```tsx
-// app/actions/create-post.ts
-'use server'
-
-export async function createPost(formData: FormData) {
-  const title = formData.get('title') as string
-  const content = formData.get('content') as string
-
-  await db.post.create({
-    data: { title, content },
-  })
-}
-```
-
-### Использование в форме
-
-```tsx
-// app/posts/new/page.tsx
-import { createPost } from '@/app/actions/create-post'
-
-export default function NewPostPage() {
-  return (
-    <form action={createPost}>
-      <input name="title" placeholder="Заголовок" />
-      <textarea name="content" placeholder="Содержание" />
-      <button type="submit">Создать пост</button>
-    </form>
-  )
-}
-```
-
-### Server Action с revalidation
-
-```tsx
-// app/actions/create-post.ts
-'use server'
-
-import { revalidatePath } from 'next/cache'
-import { redirect } from 'next/navigation'
-
-export async function createPost(formData: FormData) {
-  const title = formData.get('title') as string
-  const content = formData.get('content') as string
-
-  const post = await db.post.create({
-    data: { title, content },
-  })
-
-  revalidatePath('/posts')
-  redirect(`/posts/${post.id}`)
-}
-```
-
-### Server Action с валидацией
-
-```tsx
-'use server'
-
-import { z } from 'zod'
-
-const PostSchema = z.object({
-  title: z.string().min(1).max(200),
-  content: z.string().min(1),
-})
-
-export async function createPost(formData: FormData) {
-  const rawData = {
-    title: formData.get('title') as string,
-    content: formData.get('content') as string,
-  }
-
-  const validated = PostSchema.parse(rawData)
-
-  const post = await db.post.create({
-    data: validated,
-  })
-
-  return post
-}
-```
-
-### Server Action с обработкой ошибок
-
-```tsx
-'use server'
-
-export type ActionState = {
-  error?: string
-  success?: boolean
-}
-
-export async function createPost(
-  prevState: ActionState,
-  formData: FormData
-): Promise<ActionState> {
-  try {
-    const title = formData.get('title') as string
-    const content = formData.get('content') as string
-
-    if (!title || title.length < 3) {
-      return { error: 'Заголовок слишком короткий' }
-    }
-
-    await db.post.create({ data: { title, content } })
-
-    return { success: true }
-  } catch (error) {
-    return { error: 'Произошла ошибка при создании поста' }
-  }
-}
-```
-
-### Использование useActionState (React 19)
-
-```tsx
-'use client'
-
-import { useActionState } from 'react'
-import { createPost, type ActionState } from '@/app/actions/create-post'
-
-export default function NewPostForm() {
-  const [state, action, isPending] = useActionState<ActionState, FormData>(
-    createPost,
-    {}
-  )
-
-  return (
-    <form action={action}>
-      <input name="title" placeholder="Заголовок" />
-      <textarea name="content" placeholder="Содержание" />
-
-      {state.error && <p className="text-red-500">{state.error}</p>}
-      {state.success && <p className="text-green-500">Пост создан!</p>}
-
-      <button type="submit" disabled={isPending}>
-        {isPending ? 'Создание...' : 'Создать'}
-      </button>
-    </form>
-  )
-}
-```
-
-## Route Handlers
-
-> **Nuxt:** Аналог Route Handlers — **Server Routes** в директории `/server/api/`. Файл `/server/api/users.get.ts` создаёт endpoint `GET /api/users`. Поддерживаются все HTTP-методы через суффиксы: `.get.ts`, `.post.ts`, `.put.ts`, `.delete.ts`. Внутри используется `defineEventHandler` и `readBody(event)` для парсинга тела запроса. В отличие от Next.js, Nuxt server routes работают на **Nitro** (универсальный HTTP-сервер), что позволяет деплоить на больше платформ (Cloudflare Workers, Deno, Node.js).
-
-### Базовый Route Handler
-
-```tsx
-// app/api/users/route.ts
-import { NextResponse } from 'next/server'
-
-export async function GET() {
-  const users = await db.user.findMany()
-  return NextResponse.json(users)
-}
-
-export async function POST(request: Request) {
-  const body = await request.json()
-  const user = await db.user.create({ data: body })
-  return NextResponse.json(user, { status: 201 })
-}
-```
-
-### Route Handler с параметрами
-
-```tsx
-// app/api/users/[id]/route.ts
-import { NextResponse } from 'next/server'
-
-export async function GET(
-  request: Request,
-  { params }: { params: { id: string } }
-) {
-  const user = await db.user.findUnique({
-    where: { id: params.id },
-  })
-
-  if (!user) {
-    return NextResponse.json(
-      { error: 'User not found' },
-      { status: 404 }
-    )
-  }
-
-  return NextResponse.json(user)
-}
-
-export async function PUT(
-  request: Request,
-  { params }: { params: { id: string } }
-) {
-  const body = await request.json()
-  const user = await db.user.update({
-    where: { id: params.id },
-    data: body,
-  })
-
-  return NextResponse.json(user)
-}
-
-export async function DELETE(
-  request: Request,
-  { params }: { params: { id: string } }
-) {
-  await db.user.delete({
-    where: { id: params.id },
-  })
-
-  return new NextResponse(null, { status: 204 })
-}
-```
-
-### Route Handler с кэшированием
-
-```tsx
-// app/api/products/route.ts
-import { NextResponse } from 'next/server'
-
-export async function GET() {
-  const products = await fetch('https://api.example.com/products', {
-    next: { revalidate: 60 },
-  }).then(r => r.json())
-
-  return NextResponse.json(products)
-}
-```
-
-### Route Handler с query параметрами
-
-```tsx
-// app/api/search/route.ts
-import { NextRequest, NextResponse } from 'next/server'
-
-export async function GET(request: NextRequest) {
-  const searchParams = request.nextUrl.searchParams
-  const query = searchParams.get('q') || ''
-  const page = Number(searchParams.get('page')) || 1
-  const limit = Number(searchParams.get('limit')) || 20
-
-  const results = await search(query, page, limit)
-
-  return NextResponse.json({
-    results,
-    page,
-    limit,
-    total: results.total,
-  })
-}
-```
-
-## Streaming и Suspense
-
-> **Nuxt:** В Nuxt нет React Suspense. Вместо этого используется **`<Suspense>` из Vue 3** (экспериментальный в Vue 3.3+, стабилен в 3.5+) или **`<DevOnly>`** для условного рендеринга. Для гранулярной загрузки данных используется `useAsyncData` с `lazy: true` — данные загружаются асинхронно без блокировки рендера. Стриминг HTML работает через SSR, но без progressive rendering как в React. Для loading states используется `useFetch` + `status` / `pending` ref.
-
-### Базовый Suspense для streaming
-
-```tsx
-// app/dashboard/page.tsx
-import { Suspense } from 'react'
-
-export default async function DashboardPage() {
-  return (
-    <div>
-      <h1>Dashboard</h1>
-
-      <Suspense fallback={<StatsSkeleton />}>
-        <StatsWidget />
-      </Suspense>
-
-      <Suspense fallback={<ChartSkeleton />}>
-        <ChartWidget />
-      </Suspense>
-
-      <Suspense fallback={<ActivitySkeleton />}>
-        <ActivityFeed />
-      </Suspense>
-    </div>
-  )
-}
-
-async function StatsWidget() {
-  const stats = await fetch('https://api.example.com/stats').then(r => r.json())
-  return <StatsPanel stats={stats} />
-}
-
-async function ChartWidget() {
-  const data = await fetch('https://api.example.com/chart').then(r => r.json())
-  return <Chart data={data} />
-}
-
-async function ActivityFeed() {
-  const activities = await fetch('https://api.example.com/activity').then(r => r.json())
-  return <ActivityList activities={activities} />
-}
-```
-
-### Как работает streaming
-
-```
-Время →
-
-0ms     ┌─ HTML с fallback (skeleton) отправлен клиенту
-        │
-100ms   ├─ StatsWidget загрузился → заменили skeleton на контент
-        │
-200ms   ├─ ChartWidget загрузился → заменили skeleton на контент
-        │
-500ms   └─ ActivityFeed загрузился → заменили skeleton на контент
-
-Пользователь видит контент постепенно, а не ждёт полной загрузки.
-```
-
-### loading.tsx как автоматический Suspense
-
-```tsx
-// app/dashboard/loading.tsx
-export default function DashboardLoading() {
-  return (
-    <div>
-      <div className="skeleton h-8 w-48" />
-      <div className="skeleton h-64 w-full mt-4" />
-    </div>
-  )
-}
-
-// app/dashboard/page.tsx
-// loading.tsx автоматически оборачивает page.tsx в Suspense
-export default async function DashboardPage() {
-  const data = await fetchSlowData()
-  return <Dashboard data={data} />
-}
-```
-
-### Вложенный Suspense для гранулярного streaming
-
-```tsx
-// app/shop/page.tsx
-import { Suspense } from 'react'
-
-export default async function ShopPage() {
-  return (
-    <div>
-      <Suspense fallback={<CategorySkeleton />}>
-        <CategoryList />
-      </Suspense>
-
-      <Suspense fallback={<ProductsSkeleton />}>
-        <ProductGrid />
-      </Suspense>
-    </div>
-  )
-}
-
-async function CategoryList() {
-  const categories = await fetch('https://api.example.com/categories', {
-    next: { revalidate: 3600 },
-  }).then(r => r.json())
-
-  return (
-    <nav>
-      {categories.map(cat => (
-        <a key={cat.id} href={`/shop/${cat.slug}`}>{cat.name}</a>
-      ))}
-    </nav>
-  )
-}
-
-async function ProductGrid() {
-  const products = await fetch('https://api.example.com/products', {
-    cache: 'no-store',
-  }).then(r => r.json())
-
-  return (
-    <div className="grid grid-cols-3">
-      {products.map(product => (
-        <ProductCard key={product.id} product={product} />
-      ))}
-    </div>
-  )
-}
-```
-
-## Практические паттерны
-
-### Паттерн 1: Статическая генерация с ISR
-
-```tsx
-// app/blog/page.tsx
-export const revalidate = 3600 // Перегенерация каждый час
-
-export default async function BlogPage() {
-  const posts = await fetch('https://api.example.com/posts', {
-    next: { revalidate: 3600 },
-  }).then(r => r.json())
-
-  return (
-    <ul>
-      {posts.map(post => (
-        <li key={post.id}>{post.title}</li>
-      ))}
-    </ul>
-  )
-}
-```
-
-### Паттерн 2: Динамическая страница с данными пользователя
-
-```tsx
-// app/profile/page.tsx
-import { cookies } from 'next/headers'
-
-export const dynamic = 'force-dynamic'
-
-export default async function ProfilePage() {
-  const token = cookies().get('auth-token')?.value
-
-  if (!token) {
-    redirect('/login')
-  }
-
-  const user = await fetch('https://api.example.com/me', {
-    headers: { Authorization: `Bearer ${token}` },
-    cache: 'no-store',
-  }).then(r => r.json())
-
-  return (
-    <div>
-      <h1>{user.name}</h1>
-      <p>{user.email}</p>
-    </div>
-  )
-}
-```
-
-### Паттерн 3: Гибридный подход (сервер + клиент)
-
-```tsx
-// app/products/page.tsx — Серверная загрузка списка
-import { Suspense } from 'react'
-import { ProductFilters } from './components/ProductFilters'
-
-export default async function ProductsPage() {
-  const products = await fetch('https://api.example.com/products', {
-    next: { revalidate: 60 },
-  }).then(r => r.json())
-
-  return (
-    <div>
-      <ProductFilters />
-      <Suspense fallback={<ProductsSkeleton />}>
-        <ProductList initialProducts={products} />
-      </Suspense>
-    </div>
-  )
-}
-
-// app/products/components/ProductFilters.tsx — Клиентская фильтрация
-'use client'
-
-import { useState } from 'react'
-
-export function ProductFilters() {
-  const [category, setCategory] = useState('all')
-  const [sort, setSort] = useState('name')
-
-  return (
-    <div>
-      <select value={category} onChange={e => setCategory(e.target.value)}>
-        <option value="all">Все</option>
-        <option value="electronics">Электроника</option>
-      </select>
-      <select value={sort} onChange={e => setSort(e.target.value)}>
-        <option value="name">По имени</option>
-        <option value="price">По цене</option>
-      </select>
-    </div>
-  )
-}
-```
-
-### Паттерн 4: Prefetching при наведении
-
-```tsx
-// app/components/ProductLink.tsx
-'use client'
-
-import Link from 'next/link'
-import { useRouter } from 'next/navigation'
-
-export function ProductLink({ id, name }: { id: string; name: string }) {
-  const router = useRouter()
-
-  const handleMouseEnter = () => {
-    router.prefetch(`/products/${id}`)
-  }
-
-  return (
-    <Link
-      href={`/products/${id}`}
-      onMouseEnter={handleMouseEnter}
-    >
-      {name}
-    </Link>
-  )
-}
-```
-
-### Паттерн 5: Оптимистичные обновления через Server Actions
-
-```tsx
-// app/actions/toggle-todo.ts
-'use server'
-
-import { revalidateTag } from 'next/cache'
-
-export async function toggleTodo(todoId: string) {
-  const todo = await db.todo.findUnique({ where: { id: todoId } })
-
-  await db.todo.update({
-    where: { id: todoId },
-    data: { done: !todo.done },
-  })
-
-  revalidateTag('todos')
-}
-
-// app/todos/page.tsx
-import { Suspense } from 'react'
-import { TodoList } from './TodoList'
-
-export default async function TodosPage() {
-  return (
-    <div>
-      <h1>Мои задачи</h1>
-      <Suspense fallback={<div>Загрузка...</div>}>
-        <TodoList />
-      </Suspense>
-    </div>
-  )
-}
-
-// app/todos/TodoList.tsx
-import { toggleTodo } from '@/app/actions/toggle-todo'
-import { db } from '@/lib/db'
-
-export async function TodoList() {
-  const todos = await db.todo.findMany()
-
-  return (
-    <ul>
-      {todos.map(todo => (
-        <li key={todo.id}>
-          <form>
-            <input
-              type="checkbox"
-              defaultChecked={todo.done}
-              onChange={async () => {
-                'use server'
-                await toggleTodo(todo.id)
-              }}
-            />
-            <span className={todo.done ? 'line-through' : ''}>
-              {todo.title}
-            </span>
-          </form>
-        </li>
-      ))}
-    </ul>
-  )
-}
-```
-
-### Паттерн 6: Обработка ошибок с retry
-
-```tsx
-// lib/fetch-with-retry.ts
-export async function fetchWithRetry(
-  url: string,
-  options?: RequestInit,
-  retries = 3
-): Promise<Response> {
-  for (let i = 0; i < retries; i++) {
-    try {
-      const res = await fetch(url, options)
-      if (res.ok) return res
-      if (res.status >= 500 && i < retries - 1) {
-        await new Promise(r => setTimeout(r, 1000 * (i + 1)))
-        continue
-      }
-      return res
-    } catch (error) {
-      if (i === retries - 1) throw error
-      await new Promise(r => setTimeout(r, 1000 * (i + 1)))
-    }
-  }
-  throw new Error('Max retries exceeded')
-}
-
-// app/data/page.tsx
-import { fetchWithRetry } from '@/lib/fetch-with-retry'
-
-export default async function DataPage() {
-  const data = await fetchWithRetry('https://api.example.com/unstable-data')
-    .then(r => r.json())
-
-  return <div>{JSON.stringify(data)}</div>
-}
-```
-
-## Best Practices
-
-### 1. Приоритет серверных компонентов
-
-```tsx
-// ❌ Плохо: клиентский компонент для загрузки данных
-'use client'
-
-export default function PostsPage() {
-  const [posts, setPosts] = useState([])
-
-  useEffect(() => {
-    fetch('/api/posts').then(r => r.json()).then(setPosts)
-  }, [])
-
-  return <ul>{posts.map(p => <li key={p.id}>{p.title}</li>)}</ul>
-}
-
-// ✅ Хорошо: серверный компонент
-export default async function PostsPage() {
-  const posts = await fetch('https://api.example.com/posts').then(r => r.json())
-
-  return <ul>{posts.map(p => <li key={p.id}>{p.title}</li>)}</ul>
-}
-```
-
-### 2. Колocation данных и компонентов
-
-```
-app/
-├── products/
-│   ├── page.tsx              # Серверный: загрузка списка
-│   ├── [id]/
-│   │   └── page.tsx          # Серверный: загрузка товара
-│   ├── components/
-│   │   ├── ProductCard.tsx   # Клиентский: интерактивность
-│   │   └── ProductGrid.tsx   # Серверный: layout
-│   └── actions/
-│       └── add-to-cart.ts    # Server Action
-```
-
-### 3. Использование loading states
-
-```tsx
-// app/dashboard/page.tsx
-import { Suspense } from 'react'
-
-export default function DashboardPage() {
-  return (
-    <div>
-      <h1>Dashboard</h1>
-
-      <Suspense fallback={<StatsSkeleton />}>
-        <StatsSection />
-      </Suspense>
-
-      <Suspense fallback={<ChartSkeleton />}>
-        <ChartSection />
-      </Suspense>
-    </div>
-  )
-}
-```
-
-### 4. Типизация данных
-
-```tsx
-// types/post.ts
-export interface Post {
-  id: string
-  title: string
-  content: string
-  author: {
-    id: string
-    name: string
-  }
-  createdAt: string
-}
-
-// lib/posts.ts
-export async function getPosts(): Promise<Post[]> {
-  const res = await fetch('https://api.example.com/posts', {
-    next: { revalidate: 60 },
-  })
-
-  if (!res.ok) throw new Error('Failed to fetch posts')
-
-  return res.json()
-}
-
 // app/posts/page.tsx
-import { getPosts } from '@/lib/posts'
-import type { Post } from '@/types/post'
-
-export default async function PostsPage() {
-  const posts: Post[] = await getPosts()
-
-  return (
-    <ul>
-      {posts.map(post => (
-        <li key={post.id}>{post.title}</li>
-      ))}
-    </ul>
-  )
-}
-```
-
-### 5. Разделение статических и динамических данных
-
-```tsx
-// app/page.tsx
-import { Suspense } from 'react'
-
-export default async function HomePage() {
-  return (
-    <div>
-      {/* Статический контент — кэшируется */}
-      <HeroSection />
-
-      {/* Динамический контент — не кэшируется */}
-      <Suspense fallback={<FeedSkeleton />}>
-        <UserFeed />
-      </Suspense>
-    </div>
-  )
-}
-
-async function HeroSection() {
-  // Статические данные — кэшируются на build
-  const features = await fetch('https://api.example.com/features', {
-    cache: 'force-cache',
-  }).then(r => r.json())
-
-  return <Hero features={features} />
-}
-
-async function UserFeed() {
-  // Динамические данные — без кэша
-  const feed = await fetch('https://api.example.com/feed', {
-    cache: 'no-store',
-    headers: { Authorization: `Bearer ${getToken()}` },
-  }).then(r => r.json())
-
-  return <Feed items={feed} />
-}
-```
-
-### 6. Использование generateMetadata для SEO
-
-```tsx
-// app/products/[id]/page.tsx
-import type { Metadata } from 'next'
-
-export async function generateMetadata({
-  params,
-}: {
-  params: { id: string }
-}): Promise<Metadata> {
-  const product = await getProduct(params.id)
-
-  return {
-    title: product.name,
-    description: product.description,
-    openGraph: {
-      images: [product.image],
-    },
-  }
-}
-
-export default async function ProductPage({
-  params,
-}: {
-  params: { id: string }
-}) {
-  const product = await getProduct(params.id)
-
-  return (
-    <div>
-      <h1>{product.name}</h1>
-      <p>{product.description}</p>
-    </div>
-  )
-}
-
-// Функция для загрузки данных — мемоизируется
-async function getProduct(id: string) {
-  return fetch(`https://api.example.com/products/${id}`, {
-    next: { revalidate: 60 },
-  }).then(r => r.json())
-}
-```
-
-### 7. Обработка ошибок на разных уровнях
-
-```tsx
-// app/error.tsx — глобальный error boundary
-'use client'
-
-export default function GlobalError({
-  error,
-  reset,
-}: {
-  error: Error
-  reset: () => void
-}) {
-  return (
-    <div>
-      <h1>Что-то пошло не так</h1>
-      <button onClick={reset}>Попробовать снова</button>
-    </div>
-  )
-}
-
-// app/products/error.tsx — специфичный для секции
-'use client'
-
-export default function ProductsError({
-  error,
-  reset,
-}: {
-  error: Error
-  reset: () => void
-}) {
-  return (
-    <div>
-      <h2>Ошибка загрузки товаров</h2>
-      <p>{error.message}</p>
-      <button onClick={reset}>Повторить</button>
-    </div>
-  )
-}
-```
-
-## Антипаттерны
-
-### 1. Клиентский fetch для статических данных
-
-```tsx
-// ❌ Плохо: лишний JavaScript на клиенте
-'use client'
-
-export default function AboutPage() {
-  const [content, setContent] = useState(null)
-
-  useEffect(() => {
-    fetch('/api/about').then(r => r.json()).then(setContent)
-  }, [])
-
-  return <div>{content?.text}</div>
-}
-
-// ✅ Хорошо: серверный компонент, нет JS на клиенте
-export default async function AboutPage() {
-  const content = await fetch('https://api.example.com/about').then(r => r.json())
-  return <div>{content.text}</div>
-}
-```
-
-### 2. Waterfall запросов без необходимости
-
-```tsx
-// ❌ Плохо: последовательные независимые запросы
-export default async function Page() {
-  const users = await fetch('/api/users').then(r => r.json())    // 200ms
-  const posts = await fetch('/api/posts').then(r => r.json())    // 200ms
-  const stats = await fetch('/api/stats').then(r => r.json())    // 200ms
-  // Итого: 600ms
-
-  return <div>...</div>
-}
-
-// ✅ Хорошо: параллельные запросы
-export default async function Page() {
-  const [users, posts, stats] = await Promise.all([
-    fetch('/api/users').then(r => r.json()),  // ┐
-    fetch('/api/posts').then(r => r.json()),   // ├─ 200ms
-    fetch('/api/stats').then(r => r.json()),   // ┘
-  ])
-  // Итого: 200ms
-
-  return <div>...</div>
-}
-```
-
-### 3. Дублирование fetch запросов
-
-```tsx
-// ❌ Плохо: один и тот же fetch в разных компонентах
-async function Header() {
-  const user = await fetch('/api/me').then(r => r.json())
-  return <div>{user.name}</div>
-}
-
-async function Sidebar() {
-  const user = await fetch('/api/me').then(r => r.json())
-  return <div>{user.email}</div>
-}
-
-// ✅ Хорошо: один fetch, данные передаются через props
-export default async function Page() {
-  const user = await fetch('/api/me').then(r => r.json())
-
-  return (
-    <div>
-      <Header user={user} />
-      <Sidebar user={user} />
-    </div>
-  )
-}
-```
-
-> **Примечание:** Next.js автоматически мемоизирует одинаковые `fetch` запросы в пределах одного render. Но явная передача данных через props всё равно предпочтительнее для читаемости.
-
-### 4. Отсутствие обработки ошибок
-
-```tsx
-// ❌ Плохо: нет обработки ошибок
-export default async function Page() {
-  const data = await fetch('https://api.example.com/data').then(r => r.json())
-  return <div>{data.value}</div>
-}
-
-// ✅ Хорошо: обработка ошибок
-export default async function Page() {
-  let data
-  try {
-    const res = await fetch('https://api.example.com/data')
-    if (!res.ok) throw new Error('Failed to fetch')
-    data = await res.json()
-  } catch (error) {
-    // Ошибка попадёт в error.tsx
-    throw error
-  }
-
-  return <div>{data.value}</div>
-}
-```
-
-### 5. Использование 'use client' без необходимости
-
-```tsx
-// ❌ Плохо: весь компонент клиентский из-за одной кнопки
-'use client'
-
-export default async function ProductPage({ params }) {
-  const product = await fetch(`/api/products/${params.id}`).then(r => r.json())
-  const [quantity, setQuantity] = useState(1)
-
-  return (
-    <div>
-      <h1>{product.name}</h1>
-      <button onClick={() => setQuantity(q => q + 1)}>+</button>
-    </div>
-  )
-}
-
-// ✅ Хорошо: серверный компонент + клиентский подкомпонент
-export default async function ProductPage({ params }) {
-  const product = await fetch(`/api/products/${params.id}`).then(r => r.json())
-
-  return (
-    <div>
-      <h1>{product.name}</h1>
-      <AddToCartButton productId={product.id} />
-    </div>
-  )
-}
-
-// components/AddToCartButton.tsx
-'use client'
-
-import { useState } from 'react'
-
-export function AddToCartButton({ productId }: { productId: string }) {
-  const [quantity, setQuantity] = useState(1)
-
-  return (
-    <button onClick={() => setQuantity(q => q + 1)}>+</button>
-  )
-}
-```
-
-### 6. Неправильное использование revalidate
-
-```tsx
-// ❌ Плохо: revalidate: 0 — кэш сразу невалиден
-const data = await fetch('/api/data', {
-  next: { revalidate: 0 }  // Бессмысленно
-}).then(r => r.json())
-
-// ✅ Хорошо: revalidate для редко меняющихся данных
-const data = await fetch('/api/data', {
-  next: { revalidate: 3600 }  // Обновление раз в час
-}).then(r => r.json())
-
-// ✅ Хорошо: no-store для динамических данных
-const data = await fetch('/api/data', {
-  cache: 'no-store'
-}).then(r => r.json())
-```
-
-### 7. Загрузка данных на клиенте через Route Handler
-
-```tsx
-// ❌ Плохо: лишнее звено — Route Handler для простого fetch
-// app/api/posts/route.ts
-export async function GET() {
-  const posts = await fetch('https://external-api.com/posts').then(r => r.json())
-  return NextResponse.json(posts)
-}
-
-// app/posts/page.tsx — клиентский компонент
-'use client'
-useEffect(() => {
-  fetch('/api/posts').then(r => r.json()).then(setPosts)
-}, [])
-
-// ✅ Хорошо: прямой fetch из серверного компонента
-export default async function PostsPage() {
-  const posts = await fetch('https://external-api.com/posts').then(r => r.json())
-  return <ul>{posts.map(p => <li key={p.id}>{p.title}</li>)}</ul>
-}
-```
-
----
-
-## Сравнение с Nuxt.js
-
-### Архитектурные различия
-
-| Аспект | Next.js (App Router) | Nuxt 3 |
-|--------|---------------------|--------|
-| **Модель компонентов** | Server Components + `'use client'` | Универсальные компоненты (SSR + гидратация) |
-| **Загрузка данных на сервере** | `async` компоненты + `await fetch()` | `useFetch()` / `useAsyncData()` в `<script setup>` |
-| **Загрузка данных на клиенте** | Client Components + `useEffect` / SWR | Те же `useFetch()` / `useAsyncData()` (работают везде) |
-| **Мутации** | Server Actions (`'use server'`) | Server Routes (`/server/api/**`) + `$fetch` |
-| **API endpoints** | Route Handlers (`app/api/**/route.ts`) | Server Routes (`/server/api/**.get.ts`) |
-| **Кэширование данных** | Data Cache (серверный, persistent) | Payload cache (передаётся с SSR) + Nitro caching |
-| **Клиентский кэш** | Router Cache (RSC payload в браузере) | Нет отдельного клиентского кэша |
-| **Streaming** | React Suspense + `loading.tsx` | Vue `<Suspense>` (экспериментальный) + `lazy: true` |
-| **Runtime** | Node.js / Edge (Vercel) | Nitro (Node.js, Deno, Cloudflare Workers, Bun) |
-| **Revalidation** | `revalidatePath`, `revalidateTag` | `refreshNuxtData()`, `clearNuxtData()`, `routeRules.isr` |
-
-### Синтаксис: загрузка данных
-
-**Next.js:**
-
-```tsx
-// app/posts/page.tsx — Server Component
 export default async function PostsPage() {
   const posts = await fetch('https://api.example.com/posts').then(r => r.json())
-
   return (
     <ul>
       {posts.map(post => <li key={post.id}>{post.title}</li>)}
@@ -1729,43 +82,190 @@ export default async function PostsPage() {
 }
 ```
 
-**Nuxt:**
+При запросе `/posts` Next.js выполняет `PostsPage` на сервере, получает данные, рендерит HTML и RSC payload и отправляет их клиенту. Браузер сразу получает разметку с постами, а JavaScript этого компонента ему не нужен. Пока сервер ждёт медленный ответ, страницу можно показать через `Suspense` или `loading.tsx`.
 
-```vue
-<!-- pages/posts/index.vue -->
-<script setup>
-const { data: posts } = await useFetch('https://api.example.com/posts')
-</script>
+### Параметры маршрута и searchParams
 
-<template>
-  <ul>
-    <li v-for="post in posts" :key="post.id">{{ post.title }}</li>
-  </ul>
-</template>
-```
-
-**Ключевые отличия:**
-- Next.js использует `async` функции и `await` напрямую в компоненте
-- Nuxt использует Composition API (`useFetch`, `useAsyncData`) в `<script setup>`
-- В Next.js компонент **либо** серверный, **либо** клиентский (`'use client'`)
-- В Nuxt компонент **универсальный** — работает на сервере (SSR) и на клиенте (гидратация)
-
-### Синтаксис: мутации
-
-**Next.js (Server Actions):**
+Динамический сегмент приходит в prop `params`, а query-параметры — в `searchParams`. В Next.js 15 и новее оба значения являются `Promise`, поэтому их нужно дождаться через `await`. До Next.js 15 они были синхронными объектами.
 
 ```tsx
-// app/actions/create-post.ts
+// app/posts/[category]/page.tsx
+export default async function CategoryPage({
+  params,
+}: {
+  params: Promise<{ category: string }>
+}) {
+  const { category } = await params
+  const posts = await getPosts(category)
+  return <PostList posts={posts} />
+}
+```
+
+Значения `searchParams` всегда приходят строками или массивами строк, поэтому числа нужно явно преобразовывать, а пользовательский ввод в URL — кодировать через `URLSearchParams`. `getPosts` здесь — функция слоя доступа к данным. Чтение `searchParams` при рендере делает маршрут динамическим: страница собирается под конкретный запрос, а не один раз при сборке.
+
+### Ошибки и отсутствующие данные
+
+`fetch` не выбрасывает исключение при ответах 4xx и 5xx: промис успешно резолвится с `res.ok === false`. Проверь статус и выбрось ошибку, если данные не получены; ближайший `error.tsx` перехватит её и покажет fallback. Файл `error.tsx` должен быть клиентским компонентом и получает `error` и `reset` для повторной попытки.
+
+Для отсутствующего ресурса используй `notFound()` из `next/navigation`. Она рендерит ближайший `not-found.tsx` и возвращает статус 404. Вызывай `notFound()` вне `try/catch`, потому что технически это выброс специального исключения, которое не стоит перехватывать:
+
+```tsx
+const product = await getProduct(id)
+if (!product) notFound()
+return <ProductDetails product={product} />
+```
+
+Если отсутствие данных — ожидаемая часть интерфейса, например пустой список фильтров, достаточно вернуть пустое состояние без 404.
+
+## Прямой доступ к БД и отказ от REST API
+
+Серверный компонент выполняется в том же процессе, что и серверный код приложения, поэтому может импортировать ORM-клиент и читать базу напрямую. Внутренний HTTP-переход к собственному `/api` для этого не нужен: исчезают сериализация, сетевой хоп и дублирование контрактов, а секреты и SQL остаются на сервере.
+
+Логику запросов удобно собирать в слой доступа к данным. Так одна функция используется страницами, Server Actions и будущими Route Handlers, а проверка прав и выборка полей живут в одном месте:
+
+```ts
+// lib/data/posts.ts
+import { db } from '@/lib/db'
+
+export async function getPosts() {
+  return db.post.findMany({ orderBy: { createdAt: 'desc' } })
+}
+```
+
+Серверный компонент импортирует `getPosts` и вызывает её через `await`. Если позже понадобится публичный API, Route Handler переиспользует ту же функцию и вернёт результат в JSON. Авторизацию в таком слое лучше проверять внутри функций чтения и записи: компонент или обработчик может забыть проверку, а общий слой — нет.
+
+Без отдельного REST API можно жить, когда приложение монолитное, у него один клиент и нет внешних потребителей. API становится нужен при мобильном приложении, другом фронтенде, публичном API, входящих webhooks или микросервисной архитектуре. Поток событий через Server-Sent Events тоже можно отдавать из Route Handler, а для WebSocket обычно нужен отдельный сервер или управляемый сервис.
+
+## Кэширование данных
+
+Next.js расширяет `fetch` опциями `cache` и `next`. В Next.js 15 и новее `fetch` по умолчанию не кэшируется: каждый рендер с таким запросом обращается к источнику. Кэширование включается явно, поэтому поведение видно прямо в коде.
+
+| Опция | Поведение | Когда использовать |
+|-------|-----------|--------------------|
+| Без опций в Next.js 15+ | Запрос выполняется при каждом рендере | Свежие и персональные данные |
+| `cache: 'no-store'` | Явный отказ от Data Cache | Когда важно подчеркнуть отсутствие кэша |
+| `cache: 'force-cache'` | Ответ кэшируется до ревалидации | Статические данные |
+| `next: { revalidate: N }` | Кэш с TTL в N секунд | Данные, меняющиеся редко |
+| `next: { tags: ['posts'] }` | Метка для `revalidateTag` на кэшируемом запросе | Данные с зависимостями |
+
+```ts
+await fetch(url, { cache: 'force-cache' })
+await fetch(url, { cache: 'no-store' })
+await fetch(url, { next: { revalidate: 60 } })
+await fetch(url, { next: { revalidate: 60, tags: ['posts'] } })
+```
+
+`force-cache` живёт до ревалидации или инвалидации, `no-store` отключает сохранение ответа, а `revalidate` задаёт интервал обновления. Теги добавляют к кэшируемому запросу вместе с `force-cache` или `revalidate` и инвалидируют через `revalidateTag('posts')`, а привязать обновление к маршруту можно через `revalidatePath('/posts')`. На уровне сегмента маршрута доступны `export const revalidate = 3600` и `export const dynamic = 'force-dynamic'`; они управляют кэшем всего маршрута, а не отдельного запроса. В Next.js 16 с включённым Cache Components кэширование дополнительно описывают директивой `'use cache'`, а опции `fetch` остаются моделью для проектов без этого флага.
+
+В Next.js четыре уровня кэша. Они отвечают на разные вопросы: кто выполнил запрос, где лежит результат и когда он устаревает.
+
+| Кэш | Где | Что хранит | Время жизни | Управление |
+|-----|-----|------------|-------------|------------|
+| Request Memoization | Сервер, память рендера | Результат одинаковых `fetch` | Один рендер | Автоматически |
+| Data Cache | Сервер, постоянное хранилище | Ответы `fetch` | До ревалидации или инвалидации | `cache`, `revalidate`, `tags` |
+| Full Route Cache | Сервер, при сборке и ревалидации | HTML и RSC payload маршрута | До ревалидации или динамического рендера | `dynamic`, `revalidate`, `revalidatePath` |
+| Router Cache | Клиент, память браузера | RSC payload для переходов | Настраивается `staleTimes`, сбрасывается `router.refresh()` | `staleTimes`, `router.refresh()` |
+
+Request Memoization дедуплицирует одинаковые `fetch` в пределах одного рендера, Data Cache переиспользует ответы между запросами, Full Route Cache отдаёт готовый статический маршрут, а Router Cache ускоряет навигацию в браузере. `router.refresh()` очищает клиентский Router Cache и запрашивает свежий RSC payload, но не удаляет Data Cache. Подробный разбор взаимодействия уровней и ручной инвалидации находится в статье [Кэширование данных в Next.js](./caching.md).
+
+## Параллельная загрузка данных
+
+Если два запроса не зависят друг от друга, последовательные `await` складывают их время ожидания. `Promise.all` запускает запросы одновременно и ждёт завершения самого медленного:
+
+```tsx
+// app/dashboard/page.tsx
+export default async function DashboardPage() {
+  const [users, posts, stats] = await Promise.all([
+    getUsers(),
+    getPosts(),
+    getStats(),
+  ])
+  return <Dashboard users={users} posts={posts} stats={stats} />
+}
+```
+
+Каждая функция возвращает промис, поэтому вызов `getUsers()`, `getPosts()` и `getStats()` стартует запросы ещё до `await`. Три ответа по 200 мс дадут около 200 мс вместо 600 мс. Если падение одного запроса не должно отменять остальные, используют `Promise.allSettled` и отдельно обрабатывают ошибки каждого результата.
+
+Тот же принцип работает через границы `Suspense`: два независимых виджета в отдельных границах загружаются параллельно, даже если общий `Promise.all` не используется. Важно не ставить `await` перед возвратом JSX родителя, иначе родитель не успеет отдать fallback и разметку.
+
+## Последовательная загрузка данных
+
+Зависимые запросы нельзя распараллелить: пока неизвестен `user.id`, нельзя запросить его посты. Здесь последовательный `await` выражает саму зависимость:
+
+```tsx
+export default async function UserPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  const user = await getUser(id)
+  const posts = await getPosts(user.id)
+  const comments = await Promise.all(posts.map(post => getComments(post.id)))
+  return <UserProfile user={user} posts={posts} comments={comments} />
+}
+```
+
+Комментарии к разным постам уже не зависят друг от друга, поэтому для них используется `Promise.all`. Если вместо этого написать `for (const post of posts) { await getComments(post.id) }`, запросы уйдут в сеть по очереди и время вырастет пропорционально числу постов.
+
+Водопад запросов становится проблемой, когда зависимость искусственная. Если API умеет отдавать посты вместе с пользователем или комментарии включаются в ответ постов, один запрос заменит цепочку. Когда зависимость реальная, оптимизация сводится к сокращению числа шагов и параллельной загрузке соседних веток.
+
+## Загрузка данных на клиенте
+
+Клиентский `fetch` нужен, когда данные появляются после действия пользователя: autocomplete, бесконечная лента, переключение фильтров без перезагрузки, опрос сервера или подписка на real-time. Ещё один случай — браузерные данные вроде геолокации и `localStorage`, которых нет на сервере. Начальные данные для страницы при этом лучше принять из серверного компонента через props, чтобы не показывать пустой экран и не дублировать запрос.
+
+В простом клиентском компоненте достаточно `useEffect` и локального состояния:
+
+```tsx
+'use client'
+import { useEffect, useState } from 'react'
+
+export function UserCard({ id }: { id: string }) {
+  const [user, setUser] = useState<User | null>(null)
+  useEffect(() => {
+    fetch(`/api/users/${id}`).then(r => r.json()).then(setUser)
+  }, [id])
+  return user ? <span>{user.name}</span> : <span>Загрузка...</span>
+}
+```
+
+Пример не обрабатывает ошибки сети и HTTP-статусы: `fetch` не отклонит промис при 404, а пользователю нужен отдельный fallback. Если запрос зависит от ввода, отменяй предыдущий при изменении параметра, иначе поздний ответ может перезаписать свежий результат:
+
+```tsx
+useEffect(() => {
+  const controller = new AbortController()
+  fetch(`/api/search?q=${query}`, { signal: controller.signal })
+    .then(r => r.json())
+    .then(setResults)
+    .catch(err => { if (err.name !== 'AbortError') setError(err) })
+  return () => controller.abort()
+}, [query])
+```
+
+Функция очистки вызывает `abort()` при размонтировании и перед следующим запросом, поэтому устаревший ответ не попадёт в состояние. Для повторяющихся сценариев с кэшем, дедупликацией и повторными попытками удобнее использовать SWR или TanStack Query: например, `useSWR('/api/users', fetcher)` возвращает `data`, `error`, `isLoading` и `mutate` для ручного обновления. Для одиночного запроса по клику такие библиотеки избыточны. Промис, созданный на сервере, можно передать клиентскому компоненту и прочитать через `use` внутри `Suspense`, чтобы получить потоковый контент без отдельного клиентского запроса.
+
+## Server Actions и мутации
+
+Для изменения данных на сервере в App Router есть Server Actions — асинхронные функции с директивой `'use server'`. Их можно передать в атрибут `action` формы или вызвать из обработчика клиентского компонента. Под капотом Next.js превращает вызов в POST-запрос к серверному endpoint и после завершения обновляет текущий маршрут, если вызвана ревалидация.
+
+Server Action — публичный HTTP-endpoint. Проверяй сессию и права внутри каждого действия, валидируй входные данные и не полагайся на скрытые поля формы или скрытые кнопки в интерфейсе. Клиент может вызвать действие с произвольными аргументами.
+
+### Action и форма
+
+Действие принимает `FormData`, пишет в базу и инвалидирует кэш списка:
+
+```ts
+// app/actions/posts.ts
 'use server'
+import { revalidatePath } from 'next/cache'
 
 export async function createPost(formData: FormData) {
-  const title = formData.get('title') as string
+  const title = String(formData.get('title') ?? '')
   await db.post.create({ data: { title } })
   revalidatePath('/posts')
 }
+```
 
-// app/posts/new/page.tsx
-import { createPost } from '@/app/actions/create-post'
+Серверная страница передаёт действие прямо в форму. Next.js не требует ручного `onSubmit` и сам отправляет поля по имени:
+
+```tsx
+import { createPost } from '@/app/actions/posts'
 
 export default function NewPostPage() {
   return (
@@ -1777,248 +277,230 @@ export default function NewPostPage() {
 }
 ```
 
-**Nuxt (Server Routes + $fetch):**
+После успешного создания можно вызвать `redirect('/posts')` из `next/navigation`, а для точечного обновления данных с тегами — `revalidateTag('posts')`. Оба вызова работают в Server Action после записи в базу.
+
+### Валидация и useActionState
+
+Для ошибок валидации удобно возвращать состояние из действия, а не выбрасывать исключение. `useActionState` из React 19 принимает действие и начальное состояние, возвращает текущее состояние, обёрнутый action для формы и флаг `isPending`. Действие при этом получает первым аргументом предыдущее состояние, вторым — `FormData`:
 
 ```ts
-// server/api/posts.post.ts
-export default defineEventHandler(async (event) => {
-  const body = await readBody(event)
-  return await db.post.create({ data: body })
-})
+'use server'
+export type PostState = { error?: string; success?: boolean }
 
-// pages/posts/new.vue
-<script setup>
-const title = ref('')
-
-async function handleSubmit() {
-  await $fetch('/api/posts', {
-    method: 'POST',
-    body: { title: title.value }
-  })
-  await refreshNuxtData('posts') // Обновить кэш
+export async function createPost(_prev: PostState, formData: FormData) {
+  const title = String(formData.get('title') ?? '')
+  if (title.length < 3) return { error: 'Заголовок слишком короткий' }
+  await db.post.create({ data: { title } })
+  revalidatePath('/posts')
+  return { success: true }
 }
-</script>
-
-<template>
-  <form @submit.prevent="handleSubmit">
-    <input v-model="title" />
-    <button type="submit">Создать</button>
-  </form>
-</template>
 ```
 
-**Ключевые отличия:**
-- Next.js Server Actions — **типобезопасные функции**, вызываемые напрямую из компонентов
-- Nuxt — **HTTP-вызовы** к server routes через `$fetch`
-- Next.js имеет встроенную интеграцию с формами (`<form action={...}>`)
-- Nuxt использует стандартные формы с `@submit.prevent` и JavaScript-обработчиками
-
-### Кэширование
-
-**Next.js:**
+Клиентская форма показывает ошибку и блокирует кнопку на время отправки:
 
 ```tsx
-// Кэш по умолчанию (force-cache)
-const data = await fetch('/api/data').then(r => r.json())
-
-// Без кэша
-const data = await fetch('/api/data', { cache: 'no-store' }).then(r => r.json())
-
-// Кэш с revalidation
-const data = await fetch('/api/data', { next: { revalidate: 60 } }).then(r => r.json())
-
-// On-demand revalidation
-revalidatePath('/data')
-revalidateTag('data')
+'use client'
+import { useActionState } from 'react'
+export function NewPostForm() {
+  const [state, action, pending] = useActionState(createPost, {})
+  return <form action={action}>
+    <input name="title" />
+    <button disabled={pending}>Создать</button>
+    {state.error && <p>{state.error}</p>}
+  </form>
+}
 ```
 
-**Nuxt:**
+`pending` заменяет ручной `useState` для загрузки, а `state` сохраняет результат после завершения действия. Для мгновенного отображения изменения до ответа сервера используй `useOptimistic`, а для кнопок внутри формы — `useFormStatus`. Подробные примеры мутаций и optimistic UI собраны в статье [Route Handlers и Server Actions](./route-handlers-server-actions.md).
+
+## Route Handlers
+
+Route Handlers — файлы `route.ts` внутри `app`, экспортирующие функции `GET`, `POST`, `PUT`, `PATCH` и `DELETE`. Они получают стандартные `Request` и `Response` или обёртки `NextRequest` и `NextResponse`. Обработчик нужен, когда данные потребляет внешний клиент: мобильное приложение, другой фронтенд, публичный API, webhook от Stripe или GitHub, cron-задача. Для собственного интерфейса он обычно лишний: серверный компонент читает данные напрямую, а мутацию выполняет Server Action.
 
 ```ts
-// useFetch автоматически кэширует в payload (SSR → клиент)
-const { data } = await useFetch('/api/data')
+// app/api/users/route.ts
+import { NextResponse } from 'next/server'
 
-// Без кэша (каждый раз новый запрос)
-const { data } = await useFetch('/api/data', { 
-  $fetch: { headers: { 'Cache-Control': 'no-store' } } 
-})
-
-// Серверное кэширование через routeRules (nuxt.config.ts)
-export default defineNuxtConfig({
-  routeRules: {
-    '/api/data': { swr: true },              // Stale-while-revalidate
-    '/blog/**': { isr: 3600 },               // Incremental Static Regeneration
-    '/static/**': { static: true },          // Полностью статический
-  }
-})
-
-// Обновление данных на клиенте
-await refreshNuxtData('data-key')
+export async function GET() {
+  return NextResponse.json(await getUsers())
+}
+export async function POST(request: Request) {
+  const body = await request.json()
+  return NextResponse.json(await createUser(body), { status: 201 })
+}
 ```
 
-**Ключевые отличия:**
-- Next.js имеет **Data Cache** — серверный кэш fetch-запросов с granular control
-- Nuxt кэширует данные в **payload** (передаётся с SSR) и делегирует HTTP-кэширование Nitro
-- Next.js: `revalidatePath` / `revalidateTag` для on-demand revalidation
-- Nuxt: `refreshNuxtData()` для клиентского обновления, `routeRules.isr` для серверного
+В динамическом сегменте `params` в Next.js 15+ тоже приходит промисом: `{ params }: { params: Promise<{ id: string }> }` и `const { id } = await params`. Query-параметры удобно читать через `request.nextUrl.searchParams`. В Next.js 15 GET-обработчик по умолчанию не кэшируется; кэш включается опциями `fetch` внутри обработчика или настройками сегмента. Для webhook проверяй подпись запроса и обрабатывай событие идемпотентно, а для SSE возвращай `Response` с `ReadableStream`.
 
-### Streaming и Loading States
+## Streaming и Suspense
 
-**Next.js:**
+Обычный серверный рендер ждёт все данные страницы, прежде чем отправить первый байт HTML. Если один виджет обращается к медленному API, пользователь видит пустую вкладку всё время ожидания. React `Suspense` делит страницу на независимые части: сервер сразу отправляет fallback, а когда данные готовы, досылает готовый фрагмент и заменяет им skeleton в браузере.
 
 ```tsx
+// app/dashboard/page.tsx
 import { Suspense } from 'react'
-
-export default function Page() {
+export default function DashboardPage() {
   return (
-    <div>
-      <Suspense fallback={<Skeleton />}>
-        <SlowComponent />
-      </Suspense>
-    </div>
+    <main>
+      <Suspense fallback={<StatsSkeleton />}><StatsWidget /></Suspense>
+      <Suspense fallback={<FeedSkeleton />}><FeedWidget /></Suspense>
+    </main>
   )
 }
-
-// loading.tsx — автоматический Suspense fallback
-export default function Loading() {
-  return <Skeleton />
-}
 ```
 
-**Nuxt:**
+`StatsWidget` и `FeedWidget` — асинхронные серверные компоненты, которые делают `await fetch` внутри себя. Каждый обёрнут в свою границу, поэтому быстрый виджет появляется, не дожидаясь медленного. Время до первого байта сокращается до времени рендера оболочки и fallback, а полный HTML приходит частями. Если перенести `await` в родительский компонент до возврата JSX, он перестанет отдавать fallback и streaming для этих виджетов пропадёт.
 
-```vue
-<script setup>
-// lazy: true — не блокирует рендер, данные загружаются асинхронно
-const { data, pending } = await useFetch('/api/data', { lazy: true })
-</script>
+Файл `loading.tsx` в папке маршрута автоматически оборачивает `page.tsx` и вложенные сегменты в `Suspense` с этим компонентом загрузки. Он удобен для перехода между страницами, а вложенные `<Suspense>` внутри страницы дают более мелкую гранулярность для отдельных блоков.
 
-<template>
-  <div>
-    <div v-if="pending">Загрузка...</div>
-    <div v-else>{{ data }}</div>
-  </div>
-</template>
-```
+## Практические паттерны
 
-**Ключевые отличия:**
-- Next.js использует **React Suspense** для granular streaming (прогрессивная загрузка секций)
-- Nuxt использует **`lazy: true`** в `useFetch` — данные загружаются без блокировки, но без progressive HTML streaming
-- Next.js: `loading.tsx` автоматически оборачивает страницу в Suspense
-- Nuxt: `pending` ref для ручного управления loading state
-- Next.js поддерживает **progressive HTML streaming** (сервер отправляет HTML по частям)
-- Nuxt: SSR отдаёт полный HTML после загрузки всех данных (нет progressive streaming из коробки)
+### Статика с ISR
 
-### Обработка ошибок
-
-**Next.js:**
+Страницу блога можно перегенерировать раз в час, не пересобирая приложение:
 
 ```tsx
-// app/error.tsx — Error Boundary
-'use client'
-export default function Error({ error, reset }) {
-  return <button onClick={reset}>Попробовать снова</button>
-}
+// app/blog/page.tsx
+export const revalidate = 3600
 
-// app/not-found.tsx — 404 страница
-export default function NotFound() {
-  return <div>Страница не найдена</div>
+export default async function BlogPage() {
+  const posts = await getPosts()
+  return <PostList posts={posts} />
 }
-
-// В серверном компоненте
-import { notFound } from 'next/navigation'
-if (!data) notFound()
 ```
 
-**Nuxt:**
+Конфиг сегмента действует на весь маршрут и его Full Route Cache. Если внутри страницы есть `fetch` с `cache: 'no-store'` или чтение `cookies()`/`headers()`, маршрут станет динамическим и `revalidate` на уровне страницы не спасёт статику. Следи, чтобы все запросы страницы допускали кэширование с тем же TTL.
 
-```vue
-<!-- error.vue — глобальная страница ошибок -->
-<script setup>
-const props = defineProps({ error: Object })
-const handleError = () => clearError({ redirect: '/' })
-</script>
+### Динамическая страница пользователя
 
-<template>
-  <div>
-    <h1>{{ error.statusCode }}</h1>
-    <button @click="handleError">Исправить</button>
-  </div>
-</template>
+Персональные данные читают cookie или сессию и не должны попасть в общий кэш:
 
-<!-- В useFetch -->
-<script setup>
-const { data, error } = await useFetch('/api/data')
-if (error.value) {
-  // Обработка ошибки
+```tsx
+import { cookies } from 'next/headers'
+import { redirect } from 'next/navigation'
+
+export default async function ProfilePage() {
+  const token = (await cookies()).get('auth-token')?.value
+  if (!token) redirect('/login')
+  const user = await getUser(token)
+  return <Profile user={user} />
 }
-</script>
 ```
 
-**Ключевые отличия:**
-- Next.js: `error.tsx` — React Error Boundary (клиентский компонент)
-- Nuxt: `error.vue` — глобальная страница ошибок (универсальный компонент)
-- Next.js: `notFound()` — программный вызов 404
-- Nuxt: `createError({ statusCode: 404 })` — создание ошибки
-- Next.js: `reset()` в error boundary для retry
-- Nuxt: `clearError()` для сброса ошибки
+В Next.js 15+ `cookies()` асинхронная. Чтение cookie уже переводит маршрут в динамический рендер, поэтому дополнительный `export const dynamic = 'force-dynamic'` обычно не нужен, но его можно оставить для явности. Запрос пользователя по токену выполняй без общего Data Cache или с ключом, уникальным для сессии.
 
-### Когда что использовать
+### Гибрид сервера и клиента
 
-| Сценарий | Next.js | Nuxt |
-|----------|---------|------|
-| **Статический контент** | `async` компонент + `force-cache` | `useFetch` + `routeRules: { static: true }` |
-| **Динамические данные** | `cache: 'no-store'` | `useFetch` + `$fetch: { headers: { 'Cache-Control': 'no-store' } }` |
-| **Данные с TTL** | `next: { revalidate: 60 }` | `routeRules: { isr: 60 }` |
-| **Мутации** | Server Actions | Server Routes + `$fetch` |
-| **Real-time данные** | Client Component + WebSocket | `useFetch` + WebSocket / SSE |
-| **Form submissions** | `<form action={serverAction}>` | `<form @submit.prevent="handler">` + `$fetch` |
-| **On-demand revalidation** | `revalidatePath` / `revalidateTag` | `refreshNuxtData()` |
+Фильтры и сортировку можно держать в URL, а данные загружать на сервере при каждом изменении параметров:
 
-### Миграция между фреймворками
+```tsx
+export default async function ProductsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ category?: string }>
+}) {
+  const { category = 'all' } = await searchParams
+  const products = await getProducts(category)
+  return <><ProductFilters category={category} /><ProductList items={products} /></>
+}
+```
 
-**Из Next.js в Nuxt:**
-- `async` Server Components → `useFetch` / `useAsyncData` в `<script setup>`
-- `'use client'` компоненты → универсальные компоненты (нет разделения)
-- Server Actions → Server Routes (`/server/api/**`) + `$fetch`
-- Route Handlers → Server Routes (`.get.ts`, `.post.ts`)
-- `revalidatePath` → `refreshNuxtData()` + `routeRules.isr`
-- React Suspense → `lazy: true` в `useFetch` + `pending` ref
+`ProductFilters` — маленький клиентский компонент, который обновляет query-параметр через `router.push` или `router.replace`. Сервер получает новый `searchParams`, заново рендерит страницу и отдаёт список с фильтром. Так интерактивность остаётся в клиентском островке, а загрузка данных и доступ к базе — на сервере.
 
-**Из Nuxt в Next.js:**
-- `useFetch` → `async` Server Components + `await fetch()`
-- `<script setup>` → `async function Component() { ... }`
-- Server Routes → Route Handlers (`app/api/**/route.ts`)
-- `$fetch` → Server Actions (для мутаций) или `fetch` (для GET)
-- `routeRules.isr` → `next: { revalidate: N }` в fetch
-- `refreshNuxtData()` → `revalidatePath` / `revalidateTag`
+### Обновления после мутации и повторные запросы
 
+После Server Action вызывай `revalidatePath` или `revalidateTag`, чтобы следующий рендер получил свежие данные. Для мгновенной реакции интерфейса используй `useOptimistic`: временное значение показывается до ответа сервера и откатывается при ошибке. Автоматические повторы запросов имеет смысл делать только для сетевых сбоев и ответов 5xx, с экспоненциальной задержкой, ограничением числа попыток и таймаутом; ответы 4xx повторять бессмысленно, пока не изменились входные данные. `Link` префетчит видимые ссылки сам, а `router.prefetch` пригодится для ссылок, появляющихся по действию пользователя.
 
----
+## Правила и антипаттерны
+
+### Клиентский fetch для начальных данных
+
+Загрузка списка через `useEffect` в клиентском компоненте оставляет первую отрисовку пустой, добавляет клиентский JS и состояния загрузки и ошибки. Серверный компонент решает ту же задачу короче и отдаёт готовый HTML поисковикам и пользователю. Клиентский запрос оправдан только для данных, которые зависят от действий пользователя или доступны лишь в браузере.
+
+### Водопад независимых запросов
+
+Последовательные `await` для независимых источников умножают задержку. Проверь, зависят ли запросы друг от друга: если нет, объединяй их в `Promise.all`. Для зависимых данных водопад неизбежен, пока API не позволяет получить всё одним запросом.
+
+### Дублирование fetch
+
+Одинаковый `fetch` в нескольких компонентах одного рендера Next.js мемоизирует автоматически, но явная передача данных через props или общая функция слоя доступа к данным всё равно понятнее. Для прямых запросов к базе, где автоматической мемоизации `fetch` нет, оберни функцию в `cache` из React, чтобы несколько компонентов в одном запросе использовали один результат. Мемоизация живёт один рендер и не заменяет Data Cache между запросами.
+
+### Проглоченные ошибки
+
+Цепочка `.then(r => r.json())` без проверки `r.ok` превращает HTML-страницу ошибки API в неожиданные данные. Проверяй статус и выбрасывай ошибку, чтобы её перехватил `error.tsx`, а отсутствие сущности обрабатывай через `notFound()`. В Server Actions ошибки валидации возвращай как состояние формы, а неожиданные сбои логируй.
+
+### Избыточный use client
+
+Директива `'use client'` помечает границу и отправляет в бандл компонент вместе с импортами, которым нужен браузер. Если интерактивна одна кнопка, вынеси её в отдельный клиентский компонент, а страницу и загрузку данных оставь серверными. Клиентский компонент не может быть `async`-функцией: `await` в нём недоступен.
+
+### revalidate вместо осознанного кэша
+
+`next: { revalidate: 0 }` отключает кэш похожим образом на `cache: 'no-store'`, но читается как интервал обновления. Выбирай `no-store` для явного отказа и `revalidate: N` для TTL. Не ставь `force-cache` на персональные данные и ответы с авторизацией.
+
+### Route Handler как прокси для своего UI
+
+Когда клиентская страница ходит в собственный `app/api/posts/route.ts`, который просто пересылает запрос к внешнему API, появляется лишний хоп и дублирование сериализации. Серверный компонент может сходить к внешнему API или базе напрямую. Оставляй Route Handler для внешних клиентов, webhooks и публичного контракта, а авторизацию и валидацию проверяй на границе каждого endpoint.
+
+## Сравнение с Nuxt 3
+
+Nuxt решает похожую задачу другим способом: компоненты универсальные по умолчанию и выполняются на сервере при SSR и в браузере при гидратации. Отдельной границы `'use client'` для обычной страницы нет, а данные загружаются через композаблы `useFetch` и `useAsyncData` в `<script setup>`.
+
+| Аспект | Next.js App Router | Nuxt 3 |
+|--------|--------------------|--------|
+| Модель компонентов | Серверные по умолчанию, клиентские по `'use client'` | Универсальные по умолчанию, серверные компоненты опционально |
+| Загрузка данных | `async` компонент и `await` в теле | `useFetch` / `useAsyncData` в `setup` |
+| Передача данных с SSR | RSC payload и HTML | Payload, сериализованный в HTML |
+| Мутации | Server Actions с `'use server'` | Server Routes `/server/api` и `$fetch` |
+| API endpoints | Route Handlers `app/**/route.ts` | Server Routes `server/api/**/*.get.ts` |
+| Кэширование | Data Cache, Full Route Cache, Router Cache | Payload при гидратации, `routeRules` в Nitro |
+| Инвалидация | `revalidatePath`, `revalidateTag` | `refreshNuxtData`, `clearNuxtData`, `routeRules` |
+| Streaming | React Suspense и `loading.tsx` | `lazy: true` и `pending`, без аналога `loading.tsx` |
+| Ошибки | `error.tsx`, `not-found.tsx`, `notFound()` | `error.vue`, `createError`, `clearError` |
+| Runtime | Node.js / Edge, serverless-деплой | Nitro: Node.js, Workers, Deno, Bun |
+
+В Next.js серверный компонент пишет `await fetch(...)` прямо в теле и получает данные до отрисовки HTML. В Nuxt композаблы работают в `setup`, а результат при SSR сериализуется в payload и восстанавливается на клиенте без повторного запроса. Разделение на серверные и клиентские компоненты в Next.js влияет на бандл и доступ к секретам; в Nuxt для похожей изоляции используют `.server.vue`, `server: true` или отдельные server routes.
+
+Мутации в Next.js выражаются типобезопасными функциями Server Actions и встроенной формой с `action={createPost}`. В Nuxt аналога Server Actions нет: форма отправляет `$fetch('/api/posts', { method: 'POST', body })` на `server/api`, а после успеха вызывает `refreshNuxtData('posts')` или инвалидацию через `routeRules`. Кэширование в Nuxt опирается на payload для гидратации и Nitro-правила `swr`, `isr`, `static` для HTTP-ответов; отдельного серверного Data Cache для `fetch` с тегами, как в Next.js, нет.
+
+Streaming в App Router строится на Suspense и серверных компонентах: оболочка и fallback уходят сразу, а части страницы досылаются по мере готовности. В Nuxt `useFetch('/api/data', { lazy: true })` не блокирует переход и отдаёт `pending` для индикатора загрузки, но обвязки уровня маршрута и серверных компонентов, сравнимой с `Suspense` и `loading.tsx`, нет. Ошибки в Next.js ловит клиентский `error.tsx` с функцией `reset`, а в Nuxt — универсальный `error.vue` и `createError` со сбросом через `clearError`.
+
+При миграции из Next.js в Nuxt `async`-компоненты заменяют `useFetch`/`useAsyncData`, Server Actions — server routes и `$fetch`, `revalidatePath` — на `refreshNuxtData` и `routeRules`, а Suspense — на `lazy: true` с `pending`. В обратную сторону `useFetch` превращается в `await fetch` в серверном компоненте, server routes — в Route Handlers, `$fetch` для мутаций — в Server Actions, а `routeRules.isr` — в `next: { revalidate: N }`.
+
+## Разбор вопросов с собеседований
+
+### Зачем Server Components, если данные можно получить в useEffect
+
+Поверхностный ответ называет меньше кода и SEO, но пропускает механизм. Серверный компонент выполняется до отправки HTML: браузер не получает его JavaScript, не запускает запрос второй раз после гидратации и не показывает пустой каркас. При этом интерактивность всё равно требует клиентского компонента, а данные между ними передаются сериализуемыми props. Если данные нужны только по клику или приходят с браузерными API, `useEffect` остаётся правильным инструментом.
+
+### Всегда ли Promise.all быстрее последовательных await
+
+Скорость зависит от зависимостей. `Promise.all` сокращает время для независимых запросов, потому что они уходят в сеть одновременно. Если второй запрос использует id из первого ответа, параллелить их нельзя: без id его просто невозможно сформировать. На собеседовании стоит уточнить, есть ли зависимость, и отдельно назвать параллелизацию однотипных запросов внутри `map` через `Promise.all`.
+
+### Как в Next.js 15 кэшируется fetch
+
+Частый устаревший ответ — «fetch кэшируется навсегда по умолчанию». В Next.js 15 поведение по умолчанию изменилось: без опций запрос не попадает в Data Cache и выполняется при рендере. Кэш включают через `cache: 'force-cache'`, `next: { revalidate: N }` или теги. При этом Request Memoization продолжает дедуплицировать одинаковые `fetch` в одном рендере, а Router Cache на клиенте хранит RSC payload для переходов независимо от Data Cache.
 
 ## Ключевые тезисы для интервью
 
-- В Next.js App Router компоненты по умолчанию серверные, поэтому `async/await` и прямые запросы к БД работают без `'use client'`.
-- `fetch` в Next.js расширен опциями `cache`, `next.revalidate` и `next.tags`, что даёт четыре уровня кэширования.
-- Request Memoization дедуплицирует одинаковые fetch в рамках одного рендера, Data Cache хранит ответы на диске, Full Route Cache хранит HTML/RSC, Router Cache живёт в браузере.
-- Независимые запросы загружают через `Promise.all`, зависимые — последовательными `await`.
-- Клиентский fetch нужен только для интерактивности; для начальной загрузки предпочтительнее Server Components.
-- Server Actions позволяют вызывать серверные функции прямо из JSX-форм и инвалидировать кэш через `revalidatePath` / `revalidateTag`.
-- Route Handlers стоит добавлять, когда нужен публичный API, webhook, мобильный клиент или real-time слой.
-- `Suspense` и `loading.tsx` дают streaming: пользователь видит HTML постепенно, а не ждёт полной загрузки страницы.
-- Основные антипаттерны: клиентский fetch для статики, лишние waterfall-запросы, дублирование fetch, избыточное `use client` и бессмысленный `revalidate: 0`.
-- Next.js разделяет серверные и клиентские компоненты, тогда как Nuxt использует универсальные компоненты с `useFetch` / `useAsyncData`.
+- В App Router компоненты серверные по умолчанию: `async/await`, прямой доступ к БД и API работают без `'use client'`, а код компонента не попадает в клиентский бандл.
+- В Next.js 15+ `fetch` не кэшируется без явной опции; кэширование задают через `cache`, `next.revalidate` и `next.tags`.
+- Request Memoization дедуплицирует запросы в одном рендере, Data Cache хранит ответы на сервере, Full Route Cache — HTML и RSC payload, Router Cache — payload для переходов в браузере.
+- Независимые запросы объединяют через `Promise.all`, зависимые выполняют последовательными `await`; однотипные дочерние запросы в `map` тоже распараллеливают.
+- Server Actions с `'use server'` меняют данные и инвалидируют кэш, `useActionState` даёт состояние формы и `isPending`; действие является публичным endpoint и требует проверки прав и валидации.
+- Route Handlers добавляют для внешних клиентов, webhooks и публичного API, а Suspense и `loading.tsx` отдают страницу частями и не блокируют быстрые виджеты медленными.
+- Основные ошибки: клиентский `fetch` для начальных данных, водопады независимых запросов, избыточный `'use client'`, проглоченные HTTP-ошибки и кэширование персональных данных.
 
 ## Заключение
 
-Data Fetching в Next.js App Router строится вокруг серверных компонентов: большинство данных можно и нужно загружать на сервере через `async/await`. Правильный выбор между `cache`, `no-store` и `revalidate` определяет производительность и актуальность контента. Для мутаций используйте Server Actions, а Route Handlers добавляйте только при внешней необходимости. Не забывайте про `Suspense` и параллельные запросы — они существенно улучшают пользовательский опыт. Попробуйте переписать один экран своего приложения с клиентского fetch на серверный компонент и замерьте разницу.
+В App Router основная загрузка данных живёт в серверных компонентах: они читают БД или API через `await` и отдают готовый HTML без лишнего клиентского JS. Выбор между `cache`, `no-store` и `revalidate` определяет актуальность данных и нагрузку на бэкенд, а параллельные запросы и `Suspense` сокращают время до первого контента. Мутации оформляй через Server Actions с проверкой прав и валидацией, а Route Handlers добавляй под внешних потребителей. Перенос одного экрана с клиентского `useEffect` на серверную загрузку обычно сразу показывает разницу по скорости и объёму JavaScript.
 
 ## Полезные ссылки
 
-- [Data Fetching in Next.js](https://nextjs.org/docs/app/building-your-application/data-fetching)
-- [Caching in Next.js](https://nextjs.org/docs/app/building-your-application/caching)
-- [Server Actions and Mutations](https://nextjs.org/docs/app/building-your-application/data-fetching/server-actions-and-mutations)
-- [Route Handlers](https://nextjs.org/docs/app/building-your-application/routing/route-handlers)
+- [Fetching Data in Next.js](https://nextjs.org/docs/app/getting-started/fetching-data)
+- [Caching in Next.js](https://nextjs.org/docs/app/guides/caching-without-cache-components)
+- [Mutating Data in Next.js](https://nextjs.org/docs/app/getting-started/mutating-data)
+- [Route Handlers](https://nextjs.org/docs/app/api-reference/file-conventions/route)
+- [useActionState](https://react.dev/reference/react/useActionState)
 - [React Suspense](https://react.dev/reference/react/Suspense)
 - [SWR](https://swr.vercel.app/)
 - [Nuxt Data Fetching](https://nuxt.com/docs/getting-started/data-fetching)

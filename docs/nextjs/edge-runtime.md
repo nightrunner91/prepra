@@ -1,577 +1,208 @@
 ﻿---
 title: "Edge Runtime в Next.js"
 section: nextjs
-description: "Разбираем Edge Runtime в Next.js: на чём основан, чем отличается от Node.js, где применять и какие ограничения влияют на выбор runtime."
+description: "Как устроен Edge Runtime в Next.js: V8 Isolate, ограничения API, отличия от Node.js и статус edge-маршрутов в Next.js 16."
 order: 11
-tags: ["edge-runtime", "nextjs", "middleware", "v8-isolates", "serverless"]
+tags: ["edge-runtime", "nextjs", "v8-isolate", "proxy", "serverless"]
 questions:
   - "Чем Edge Runtime отличается от Node.js runtime в Next.js"
-  - "Что такое V8 Isolate и почему Edge функции запускаются быстрее"
-  - "Какие сценарии подходят для Edge Runtime"
-  - "Какие Node.js API недоступны в Edge Runtime"
-  - "Как включить Edge Runtime для Route Handler, страницы или middleware"
-  - "Когда лучше использовать Serverless Node.js вместо Edge"
-  - "Какие лимиты существуют у Edge функций на Vercel и Cloudflare"
+  - "Почему Edge Runtime запускается быстрее Node.js"
+  - "Какие API доступны в Edge Runtime, а какие недоступны"
+  - "Как включить Edge Runtime для Route Handler и страницы"
+  - "Почему middleware в Next.js 16 переименовали в proxy и какой runtime он использует"
+  - "Какие лимиты действуют у Edge Functions на Vercel и Cloudflare Workers"
+  - "Когда выбирать Edge Runtime, а когда Node.js"
 answers:
-  - "Node.js — полноценный серверный runtime с файловой системой и всеми API, запуск 100-500ms с заметным холодным стартом; Edge — легковесный runtime на V8 Isolate с только Web API, без fs, запуск 5-50ms, работает на CDN-узлах по всему миру ближе к пользователю."
-  - "V8 Isolate — лёгкая изолированная среда выполнения JS: не нужно загружать весь Node.js runtime, каждый isolate занимает ~1-5MB против 50-100MB у Node.js, на одном сервере размещаются тысячи изолятов. Это даёт минимальный холодный старт и низкую задержку."
-  - "Middleware (аутентификация, геолокация, A/B-тесты, редиректы, feature flags), простые API-роуты и страницы с низкой задержкой. Не подходит для тяжёлых вычислений, работы с файловой системой, больших зависимостей вроде Prisma и долгих операций."
-  - "fs (файловая система), child_process, cluster, net/tls (сетевые сокеты); из process доступен только process.env. Доступны Web API: fetch, Request/Response, URL/URLSearchParams, Headers, Web Crypto, TextEncoder/TextDecoder и таймеры с ограничениями."
-  - "Для Route Handler и страницы — export const runtime = 'edge' (или 'nodejs'); middleware всегда выполняется на Edge и настраивается через export const config = { matcher }."
-  - "Когда нужны сложная бизнес-логика, работа с БД, обработка файлов, тяжёлые вычисления или интеграции с внешними сервисами — там необходим полный Node.js runtime. Edge подходит для простых задач, где критична задержка."
-  - "Vercel Edge Functions: бандл до 4MB (сжатый), время выполнения до 30 секунд, память до 128MB. Cloudflare Workers: скрипт до 1MB (free) / 5MB (paid), время выполнения до 30 секунд (free) / 50ms CPU (paid), память до 128MB."
+  - "Node.js runtime по умолчанию выполняет код приложения с полным набором Node.js API, файловой системой и поддержкой Cache Components. Edge Runtime работает на V8 Isolate, предоставляет только часть Web API и в Next.js 16 объявлен устаревшим."
+  - "V8 Isolate запускает только собранный бандл функции внутри уже работающего движка V8, без загрузки процесса Node.js и установки зависимостей. Поэтому холодный старт короче, но точное время зависит от размера бандла, провайдера и кэша изолята."
+  - "Доступны Web API: fetch, Request, Response, Headers, URL, потоковые API, Web Crypto, TextEncoder и таймеры. Недоступны fs, child_process, cluster, net и tls, нативные аддоны Node.js, require, eval и динамическая компиляция WebAssembly из буфера."
+  - "В Next.js до 16 runtime включают экспортом export const runtime = 'edge' в page.tsx или route.ts. В Next.js 16 этот экспорт объявлен устаревшим: маршруты работают на Node.js, а режим Edge несовместим с Cache Components."
+  - "Название middleware путало с Express middleware, поэтому в Next.js 16 файл переименовали в proxy.ts. Proxy по умолчанию выполняется на Node.js runtime, а параметр runtime в его конфигурации запрещён."
+  - "Vercel ограничивает размер Edge-бандла после gzip до 1 MB на Hobby, 2 MB на Pro и 4 MB на Enterprise; ответ нужно начать отправлять за 25 секунд. Cloudflare Workers даёт 128 MB памяти на изолят, 10 ms CPU на Free, до 5 минут CPU на Paid и до 64 MiB размера скрипта."
+  - "Edge выбирают для лёгкой логики у пользователя: редиректов, A/B-тестов, проверки токенов и простых read-only эндпоинтов. Node.js нужен для работы с базой данных, файлами, тяжёлыми библиотеками, ISR и полным набором API."
 ---
 
 # Edge Runtime в Next.js
 
-Next.js позволяет запускать код не только на классическом Node.js, но и в легковесной среде Edge Runtime, которая работает ближе к пользователю на CDN-узлах. Эта возможность особенно ценна для middleware, простых API-обработчиков и задач, где критична низкая задержка. В статье разберём архитектуру Edge Runtime, его ограничения и практические примеры использования.
+Запрос из Сиднея может получить статический файл с ближайшего CDN-узла за десятки миллисекунд, а затем потратить сотни миллисекунд на обращение к API, развёрнутому в Айове. Next.js предлагал сократить этот путь, выполняя часть серверного кода прямо на edge-узлах в среде Edge Runtime. С Next.js 16 роль этого runtime изменилась: он объявлен устаревшим, а Node.js runtime стал вариантом по умолчанию для маршрутов и Proxy.
 
 ## Содержание
 
 1. [Что такое Edge Runtime](#что-такое-edge-runtime)
-2. [Как работает Edge Runtime](#как-работает-edge-runtime)
-3. [Когда использовать Edge Runtime](#когда-использовать-edge-runtime)
-4. [Ограничения Edge Runtime](#ограничения-edge-runtime)
+2. [Как работает V8 Isolate](#как-работает-v8-isolate)
+3. [Ограничения Edge Runtime](#ограничения-edge-runtime)
+4. [Что изменилось в Next.js 16](#что-изменилось-в-nextjs-16)
 5. [Конфигурация](#конфигурация)
 6. [Практические примеры](#практические-примеры)
 7. [Edge vs Serverless](#edge-vs-serverless)
-8. [Оптимизация Edge функций](#оптимизация-edge-функций)
-9. [Deployment](#deployment)
-10. [Лучшие практики](#лучшие-практики)
-11. [Ключевые тезисы для интервью](#ключевые-тезисы-для-интервью)
-12. [Заключение](#заключение)
-13. [Полезные ссылки](#полезные-ссылки)
+8. [Лимиты провайдеров](#лимиты-провайдеров)
+9. [Разбор вопросов с собеседований](#разбор-вопросов-с-собеседований)
+10. [Ключевые тезисы для интервью](#ключевые-тезисы-для-интервью)
+11. [Заключение](#заключение)
+12. [Полезные ссылки](#полезные-ссылки)
 
 ---
 
 ## Что такое Edge Runtime
 
-Edge Runtime — это среда выполнения JavaScript, оптимизированная для низкой задержки (latency) и быстрого запуска. В отличие от традиционного Node.js сервера, Edge функции выполняются на "edge" — ближе к пользователю, на CDN-серверах по всему миру.
+У Next.js два серверных runtime. Node.js runtime по умолчанию выполняет рендеринг и Route Handlers в обычном процессе Node.js: ему доступны файловая система, сокеты, нативные модули, база данных и весь остальной Node.js API. Edge Runtime представляет собой облегчённую среду на движке V8 с ограниченным набором Web API. В нём нет файловой системы и большей части Node.js API, зато запуск функции не требует поднимать полный процесс Node.js.
 
-### Ключевые отличия от Node.js
+Edge-функции разворачивают на узлах сети доставки контента, распределённых по миру. Код выполняется рядом с пользователем, поэтому проверка cookie, редирект или выбор A/B-варианта не требуют похода в один центральный регион. Обратная сторона проявляется при обращении к данным: если база находится в одном регионе, а функция выполняется в другом, выигрыш от близости к пользователю теряется или превращается в проигрыш.
 
-**Node.js Runtime:**
-- Полноценный серверный runtime
-- Доступ ко всей файловой системе
-- Поддержка всех Node.js API
-- Запускается на одном или нескольких серверах
-- Время запуска: ~100-500ms
-- Холодный старт: заметная задержка
+В Next.js 16 канонический Node.js runtime вернулся на первое место. Экспорт `runtime = 'edge'` для страниц и Route Handlers помечен как deprecated, Cache Components работает только на Node.js, а Vercel рекомендует переносить функции с Edge на Node.js. Сама технология V8 Isolate и edge-платформы никуда не исчезли, но в новых приложениях Next.js Edge Runtime используется как исключение для узкого круга задач.
 
-**Edge Runtime:**
-- Легковесный runtime на основе V8 Isolate
-- Ограниченный доступ к API (Web API только)
-- Нет файловой системы
-- Запускается на CDN по всему миру
-- Время запуска: ~5-50ms
-- Холодный старт: минимальный
+## Как работает V8 Isolate
 
-## Как работает Edge Runtime
+Edge Runtime не запускает отдельный контейнер или виртуальную машину на каждый запрос. Он выполняет несколько изолированных экземпляров JavaScript внутри одного процесса рантайма. Каждый V8 Isolate получает собственный JavaScript heap и глобальное окружение, но делит с остальными сам движок V8 и инфраструктуру процесса. Контейнер несёт операционную систему, runtime и зависимости, а изолят содержит только загруженный бандл функции и её состояние.
 
-### Архитектура
+Из этой архитектуры следуют основные свойства Edge. Запуск изолята быстрее холодного старта контейнера, потому что не нужно загружать полный Node.js и поднимать окружение. На одном сервере помещается гораздо больше изолятов, чем контейнеров, поэтому платформа дешевле масштабируется по числу одновременных запросов. Изоляция памяти не даёт одной функции читать данные другой. Конкретные миллисекунды холодного старта и объём памяти зависят от платформы, размера бандла и того, прогрелся ли изолят предыдущими запросами, поэтому абсолютные числа вроде «5 ms против 500 ms» нельзя считать универсальными.
 
-```
-┌─────────────────────────────────────────────────────┐
-│                    Пользователь                      │
-│                  (Москва, Россия)                    │
-└──────────────────────┬──────────────────────────────┘
-                       │
-                       ▼
-        ┌──────────────────────────┐
-        │   Edge Location (CDN)    │
-        │   Москва / Санкт-Петербург│
-        │                          │
-        │  ┌────────────────────┐  │
-        │  │  Edge Function     │  │
-        │  │  (V8 Isolate)      │  │
-        │  │  - Быстрый запуск  │  │
-        │  │  - Минимум памяти  │  │
-        │  └────────────────────┘  │
-        └──────────────────────────┘
-```
+У изолята есть важное следствие для состояния. Глобальные переменные, `Map`, счётчики и соединения живут только внутри конкретного изолята и не разделяются между регионами и экземплярами. Запрос того же пользователя может попасть в другой изолят, особенно после масштабирования или перезапуска. Хранить лимиты запросов, сессии или кэш в памяти модуля на Edge нельзя: для этого нужен внешний сервис вроде Redis или платформенный KV.
 
-### V8 Isolate
+## Ограничения Edge Runtime
 
-Edge Runtime использует V8 Isolates — легковесные изолированные среды выполнения JavaScript:
+Главное ограничение вытекает из отсутствия Node.js. В Edge Runtime доступен JavaScript-движок и Web API, но нет модулей, которые опираются на операционную систему или нативные библиотеки. Попытка импортировать `fs`, `child_process`, `net` или пакет с нативным аддоном завершится ошибкой сборки или выполнения.
 
-- **Быстрый запуск** — не нужно загружать весь Node.js runtime
-- **Минимум памяти** — каждый isolate занимает ~1-5MB (vs ~50-100MB для Node.js)
-- **Параллелизм** — тысячи isolates на одном сервере
-- **Безопасность** — изолированы друг от друга
+| Группа | Что доступно |
+|--------|--------------|
+| Сеть | `fetch`, `Request`, `Response`, `Headers`, `FormData`, `Blob`, `File`, `WebSocket` |
+| Потоки и кодирование | `ReadableStream`, `WritableStream`, `TransformStream`, `TextEncoder`, `TextDecoder`, `atob`, `btoa` |
+| Веб-платформа | `URL`, `URLSearchParams`, `crypto` и Web Crypto, `Intl`, `AbortController`, таймеры, `structuredClone` |
+| Node.js-совместимость | `process.env`; на Vercel дополнительно `AsyncLocalStorage`, `events`, `buffer`, `assert`, `util` и глобальный `Buffer` |
+| Недоступно | `fs`, `child_process`, `cluster`, `net`, `tls`, нативные аддоны, `require`, `eval`, `new Function` |
 
-## Когда использовать Edge Runtime
+Ограничения касаются не только импортов. Код в Edge обязан использовать ES Modules: прямой `require` запрещён. Динамическое исполнение кода отключено из соображений безопасности, поэтому библиотеки, которые собирают функцию из строки или подгружают модули во время выполнения, падают. Компиляция WebAssembly из буфера тоже недоступна, хотя импортированный заранее модуль WebAssembly использовать можно.
 
-### Подходит для
+Ещё одно ограничение связано с кэшированием Next.js: Edge Runtime не поддерживает инкрементальную статическую регенерацию (ISR). Страницы и данные, которым нужна эта модель, должны выполняться на Node.js. По той же причине Cache Components и PPR несовместимы с Edge: им нужен Node.js runtime.
 
-**1. Middleware**
-```tsx
-// middleware.ts
-export const config = {
-  matcher: ['/((?!api|_next/static|favicon.ico).*)'],
-}
+## Что изменилось в Next.js 16
 
-export function middleware(request) {
-  // Геолокация
-  const country = request.geo?.country || 'US'
-  
-  // A/B тестирование
-  const variant = Math.random() > 0.5 ? 'A' : 'B'
-  
-  // Аутентификация
-  const token = request.cookies.get('token')
-  if (!token) {
-    return NextResponse.redirect('/login')
-  }
-  
-  return NextResponse.next()
-}
-```
+До появления Next.js 16 middleware всегда работал в Edge Runtime. В Next.js 15.5 появилась стабильная поддержка Node.js runtime для middleware, а в Next.js 16 файл `middleware.ts` переименовали в `proxy.ts`. Новое имя точнее описывает роль: код выполняется перед маршрутом, меняет запрос или ответ и не является middleware в смысле Express. Функция теперь называется `proxy`, а старый вариант переносится кодовой командой `npx @next/codemod@canary middleware-to-proxy .`.
 
-**2. API Routes с низкой задержкой**
-```tsx
+Proxy по умолчанию выполняется на Node.js runtime. Экспорт `runtime` в конфигурации Proxy запрещён и приводит к ошибке, поэтому переключить его на Edge через `export const runtime = 'edge'` нельзя. Вместе с этим для страниц и Route Handlers опция `runtime: 'edge'` объявлена устаревшей: в новых проектах её удаляют, чтобы код работал на Node.js. При включённых Cache Components экспорт `runtime` нужно убрать полностью, включая `'nodejs'`.
+
+Причины отказа от Edge в типовых сценариях связаны с практикой. Node.js Functions на Vercel теперь используют Fluid compute и переиспользуют инстансы, поэтому холодный старт и стоимость стали предсказуемее. Node.js даёт доступ к базе данных, файлам, полному набору API и кэшированию Next.js. Edge остаётся полезен там, где функция действительно работает рядом с пользователем и не тянет за собой тяжёлые зависимости, но Vercel прямо рекомендует переносить существующие Edge-функции на Node.js.
+
+## Конфигурация
+
+В проектах на Next.js до 16 runtime выбирали экспортом сегмента в `route.ts` или `page.tsx`. Значение `'edge'` переключало маршрут на Edge Runtime, а `'nodejs'` возвращало к Node.js. В Next.js 16 этот экспорт устарел: код ниже показывает старый способ, а не рекомендацию для нового проекта.
+
+```ts
 // app/api/geo/route.ts
 export const runtime = 'edge'
 
 export async function GET(request: Request) {
-  const country = request.geo?.country
-  const city = request.geo?.city
-  
-  return Response.json({ country, city })
+  const country = request.headers.get('x-vercel-ip-country') ?? 'US'
+  return Response.json({ country })
 }
 ```
 
-**3. Простые страницы**
-```tsx
-// app/page.tsx
-export const runtime = 'edge'
-
-export default function Page() {
-  return <h1>Быстрая страница</h1>
-}
-```
-
-**4. A/B тестирование**
-```tsx
-export const runtime = 'edge'
-
-export async function GET(request) {
-  const bucket = Math.random() > 0.5 ? 'control' : 'variant'
-  
-  return new Response(JSON.stringify({ bucket }), {
-    headers: {
-      'Content-Type': 'application/json',
-      'Set-Cookie': `ab-test=${bucket}; Path=/`,
-    },
-  })
-}
-```
-
-**5. Геолокация и локализация**
-```tsx
-export const runtime = 'edge'
-
-export async function GET(request) {
-  const country = request.geo?.country
-  const locale = country === 'RU' ? 'ru' : 'en'
-  
-  const content = await getLocalizedContent(locale)
-  
-  return Response.json(content)
-}
-```
-
-### НЕ подходит для
-
-**1. Тяжелые вычисления**
-```tsx
-// Плохо — Edge не для этого
-export const runtime = 'edge'
-
-export async function POST(request) {
-  const data = await request.json()
-  
-  // Тяжелая обработка изображений
-  const processed = await sharp(data.image)
-    .resize(1000, 1000)
-    .toBuffer()
-  
-  return Response.json({ processed })
-}
-```
-
-**2. Работа с файловой системой**
-```tsx
-// Плохо — нет fs в Edge
-export const runtime = 'edge'
-
-export async function GET() {
-  const file = await fs.readFile('./data.json') // Ошибка!
-  return Response.json(JSON.parse(file))
-}
-```
-
-**3. Большие зависимости**
-```tsx
-// Плохо — большие бандлы не поддерживаются
-export const runtime = 'edge'
-
-import { PrismaClient } from '@prisma/client' // Слишком большой
-
-export async function GET() {
-  const prisma = new PrismaClient()
-  const users = await prisma.user.findMany()
-  return Response.json(users)
-}
-```
-
-**4. Долгие операции**
-```tsx
-// Плохо — Edge имеет лимиты на время выполнения
-export const runtime = 'edge'
-
-export async function POST() {
-  // Генерация видео может занять минуты
-  await generateVideo() // Timeout!
-  
-  return Response.json({ done: true })
-}
-```
-
-## Ограничения Edge Runtime
-
-### Поддерживаемые API
-
-**Web API (поддерживаются):**
-- `fetch` — HTTP запросы
-- `Request`, `Response` — работа с HTTP
-- `URL`, `URLSearchParams` — парсинг URL
-- `Headers` — HTTP заголовки
-- `crypto` — Web Crypto API
-- `TextEncoder`, `TextDecoder` — работа с текстом
-- `setTimeout`, `setInterval` — таймеры (с ограничениями)
-
-**Node.js API (НЕ поддерживаются):**
-- `fs` — файловая система
-- `child_process` — дочерние процессы
-- `cluster` — кластеризация
-- `net`, `tls` — сетевые сокеты
-- `process` — частично (только `process.env`)
-
-### Лимиты
-
-**Vercel Edge Functions:**
-- Размер бандла: до 4MB (сжатый)
-- Время выполнения: до 30 секунд
-- Память: до 128MB
-- Количество запросов: зависит от плана
-
-**Cloudflare Workers:**
-- Размер скрипта: до 1MB (free), до 5MB (paid)
-- Время выполнения: до 30 секунд (free), до 50ms CPU (paid)
-- Память: до 128MB
-
-## Конфигурация
-
-### Route Handlers
-
-```tsx
-// app/api/data/route.ts
-export const runtime = 'edge' // 'nodejs' | 'edge'
-
-export async function GET(request: Request) {
-  return Response.json({ data: 'Hello from Edge' })
-}
-```
-
-### Pages
-
-```tsx
-// app/page.tsx
-export const runtime = 'edge'
-
-export default function Page() {
-  return <div>Edge Page</div>
-}
-```
-
-### Middleware
-
-```tsx
-// middleware.ts
-export const config = {
-  matcher: ['/((?!api|_next/static|favicon.ico).*)'],
-}
-
-export function middleware(request) {
-  return NextResponse.next()
-}
-```
+Страница переключалась так же, через `export const runtime = 'edge'` в `page.tsx`. В Next.js 16 экспорт убирают, и маршрут выполняется на Node.js по умолчанию. Для `proxy.ts` настраивается только `matcher`, а runtime не указывается.
 
 ## Практические примеры
 
-### Аутентификация через Middleware
+Логика, которая подходит для Edge, обычно короткая и не обращается к локальным данным. Типичный пример — редирект по стране из заголовка, который проставляет CDN. Ниже вариант для `proxy.ts`; в Next.js 16 он выполняется на Node.js, а в старых проектах с Edge middleware работает в изоляте.
 
-```tsx
-// middleware.ts
-import { NextResponse } from 'next/server'
-import { jwtVerify } from 'jose'
+```ts
+// proxy.ts
+import { NextResponse, type NextRequest } from 'next/server'
 
-export async function middleware(request) {
-  const token = request.cookies.get('auth-token')?.value
-  
-  if (!token) {
-    return NextResponse.redirect(new URL('/login', request.url))
-  }
-  
-  try {
-    const secret = new TextEncoder().encode(process.env.JWT_SECRET!)
-    await jwtVerify(token, secret)
-    
-    return NextResponse.next()
-  } catch (error) {
-    return NextResponse.redirect(new URL('/login', request.url))
-  }
-}
-
-export const config = {
-  matcher: ['/dashboard/:path*', '/profile/:path*'],
-}
-```
-
-### Геолокация и редирект
-
-```tsx
-// middleware.ts
-import { NextResponse } from 'next/server'
-
-export function middleware(request) {
-  const country = request.geo?.country || 'US'
-  
-  // Редирект для конкретных стран
+export function proxy(request: NextRequest) {
+  const country = request.headers.get('x-vercel-ip-country')
   if (country === 'RU') {
     return NextResponse.redirect(new URL('/ru', request.url))
   }
-  
-  if (country === 'CN') {
-    return NextResponse.redirect(new URL('/zh', request.url))
-  }
-  
   return NextResponse.next()
 }
+
+export const config = { matcher: ['/((?!api|_next/static|_next/image|favicon.ico).*)'] }
 ```
 
-### Feature Flags
+Обращение к `request.geo` и `request.ip` из старых примеров Next.js больше не работает: эти свойства удалили в Next.js 15. Геолокацию и IP передают заголовками платформы или получают через серверные функции провайдера, поэтому код выше читает заголовок напрямую. Заголовки `x-vercel-ip-country` существуют на Vercel; на другой платформе имя заголовка будет другим.
 
-```tsx
-// middleware.ts
+A/B-тест можно повесить на cookie в том же `proxy.ts`. Важно не хранить вариант в памяти модуля, а выставлять его клиенту и читать из запроса.
+
+```ts
+// proxy.ts
 import { NextResponse } from 'next/server'
+import type { NextRequest } from 'next/server'
 
-export function middleware(request) {
-  const userId = request.cookies.get('user-id')?.value
-  
-  // Простая логика feature flags
-  const enableNewUI = userId && parseInt(userId) % 10 < 3 // 30% пользователей
-  
+export function proxy(request: NextRequest) {
+  const existing = request.cookies.get('ab-bucket')?.value
+  if (existing) return NextResponse.next()
+
+  const bucket = Math.random() > 0.5 ? 'control' : 'variant'
   const response = NextResponse.next()
-  response.headers.set('x-feature-new-ui', enableNewUI ? 'true' : 'false')
-  
+  response.cookies.set('ab-bucket', bucket, { maxAge: 60 * 60 * 24 * 30 })
   return response
 }
 ```
 
-### Rate Limiting
-
-```tsx
-// middleware.ts
-import { NextResponse } from 'next/server'
-
-const rateLimit = new Map<string, { count: number; resetAt: number }>()
-
-export function middleware(request) {
-  const ip = request.ip || 'unknown'
-  const now = Date.now()
-  
-  let record = rateLimit.get(ip)
-  
-  if (!record || now > record.resetAt) {
-    record = { count: 0, resetAt: now + 60000 } // 1 минута
-    rateLimit.set(ip, record)
-  }
-  
-  record.count++
-  
-  if (record.count > 100) {
-    return new NextResponse('Too Many Requests', { status: 429 })
-  }
-  
-  return NextResponse.next()
-}
-```
-
-### A/B тестирование
-
-```tsx
-// middleware.ts
-import { NextResponse } from 'next/server'
-
-export function middleware(request) {
-  let bucket = request.cookies.get('ab-bucket')?.value
-  
-  if (!bucket) {
-    bucket = Math.random() > 0.5 ? 'control' : 'variant'
-    
-    const response = NextResponse.next()
-    response.cookies.set('ab-bucket', bucket, {
-      maxAge: 60 * 60 * 24 * 30, // 30 дней
-    })
-    
-    return response
-  }
-  
-  return NextResponse.next()
-}
-```
+Для аутентификации в Proxy проверяют только наличие и подпись токена, а полноценную авторизацию оставляют в Server Components, Server Actions и Route Handlers. Тяжёлые проверки, запросы к базе и rate limiting с внешним хранилищем в Proxy не переносят: официальная документация считает Proxy неподходящим местом для медленного получения данных. Rate limiting в памяти изолята тоже не работает как глобальный счётчик, потому что экземпляры не разделяют состояние.
 
 ## Edge vs Serverless
 
-### Edge Functions
+Сравнение имеет смысл для конкретной задачи, а не для выбора runtime на всё приложение. Node.js Functions на Vercel и других платформах запускаются в регионе, который выбирает команда или платформа, и переиспользуют инстансы между запросами. Edge-функции запускаются в ближайшем к пользователю регионе, но ограничены доступными API и размером бандла.
 
-**Плюсы:**
-- Мгновенный запуск (~5ms)
-- Глобальное распределение
-- Низкая задержка
-- Масштабирование до тысяч запросов
+| Критерий | Edge Runtime | Node.js (Serverless) |
+|----------|--------------|----------------------|
+| API | Web API и небольшой набор совместимости | Полный Node.js API и npm-экосистема |
+| Запуск | Изолят V8, короткий холодный старт | Процесс Node.js, холодный старт зависит от бандла |
+| География | Узел рядом с пользователем | Выбранный регион или несколько регионов |
+| Доступ к данным | Только по HTTP или через HTTP-совместимый драйвер | База данных, сокеты, файлы, ORM |
+| Кэширование Next.js | Без ISR | Поддерживает ISR, Cache Components, PPR |
+| Ограничения | Жёсткие лимиты CPU, памяти и размера бандла | Лимиты памяти и времени выполнения функции |
 
-**Минусы:**
-- Ограниченный runtime
-- Лимиты на размер и время
-- Нет доступа к Node.js API
+Edge выигрывает, когда одинаково быстрый ответ нужен пользователям по всему миру, а логика сводится к чтению заголовков, cookie и небольшому числу HTTP-вызовов. Node.js выигрывает, когда есть база данных, тяжёлые вычисления, генерация файлов, библиотеки с нативными модулями или зависимость от кэша Next.js. Большинству приложений Next.js достаточно Node.js runtime, а Edge оставляют для отдельных точечных маршрутов или используют возможности CDN-провайдера напрямую.
 
-### Serverless Functions (Node.js)
+## Лимиты провайдеров
 
-**Плюсы:**
-- Полный Node.js runtime
-- Нет ограничений на зависимости
-- Доступ ко всем API
+Лимиты задаёт платформа, а не сам Next.js. На Vercel Edge-функция должна начать отправлять ответ в течение 25 секунд и может продолжать стриминг до 300 секунд. Размер кода после gzip ограничен 1 MB на Hobby, 2 MB на Pro и 4 MB на Enterprise; в него входят код, импортированные библиотеки и ассеты вроде шрифтов.
 
-**Минусы:**
-- Холодный старт (~100-500ms)
-- Задержка от региона
-- Ограниченное количество инстансов
+| Параметр | Vercel Edge Functions | Cloudflare Workers |
+|----------|-----------------------|--------------------|
+| Размер кода | 1 MB Hobby, 2 MB Pro, 4 MB Enterprise после gzip | 64 MiB без сжатия на обоих планах |
+| Память | Публично не фиксируется отдельным лимитом | 128 MB на изолят |
+| CPU | Ограничен длительностью функции | 10 ms Free, до 5 минут Paid (по умолчанию 30 s) |
+| Время ответа | Начать ответ за 25 s, стриминг до 300 s | Для HTTP нет жёсткого лимита, пока клиент подключён |
+| Холодный старт | Изолят V8 на узлах Vercel | До 1 s на инициализацию скрипта |
 
-### Когда что использовать
+Цифры провайдеры меняют, поэтому при выборе платформы их сверяют с актуальной документацией. Для Cloudflare Workers важно различать CPU time и wall time: ожидание сети не расходует CPU, но может упираться в лимиты по времени жизни запроса и `waitUntil`. Для Vercel ограничение размера бандла после gzip действует на весь код функции, поэтому тяжёлая библиотека легко исчерпывает лимит ещё до написания бизнес-логики.
 
-**Edge Runtime:**
-- Middleware
-- Простые API endpoints
-- Геолокация
-- A/B тестирование
-- Аутентификация
-- Редиректы
+## Разбор вопросов с собеседований
 
-**Serverless (Node.js):**
-- Сложная бизнес-логика
-- Работа с БД
-- Обработка файлов
-- Тяжелые вычисления
-- Интеграции с внешними сервисами
+**Вопрос: middleware всегда выполняется в Edge Runtime, так ведь?**
 
-## Оптимизация Edge функций
+Типичная ошибка — ответить «да» по памяти о Next.js 13–14. В Next.js 15.5 Node.js runtime для middleware стал стабильным, а в Next.js 16 файл переименовали в `proxy.ts` и сделали Node.js runtime значением по умолчанию. Параметр `runtime` в конфигурации Proxy вообще недоступен, поэтому выбор Edge через него больше не работает.
 
-### Минимизируйте размер бандла
+**Вопрос: почему Prisma и `fs` не работают в Edge Runtime?**
 
-```tsx
-// Плохо
-import { PrismaClient } from '@prisma/client'
+Поверхностный ответ «потому что Edge не поддерживает Node.js» не объясняет механизм. Edge Runtime выполняет бандл внутри V8 Isolate без процесса Node.js: нет файловой системы, нативных аддонов, `require` и сокетов. Prisma Client в классическом режиме опирается на Node.js-движок и нативные бинарники, поэтому в такой среде не запускается; остаётся обращаться к данным по HTTP или через платформенный binding.
 
-// Хорошо — используйте HTTP клиент
-export const runtime = 'edge'
+**Вопрос: если перевести API-роут на Edge, ответы станут быстрее?**
 
-export async function GET() {
-  const users = await fetch('https://api.example.com/users').then(r => r.json())
-  return Response.json(users)
-}
-```
-
-### Используйте кэширование
-
-```tsx
-export const runtime = 'edge'
-
-export async function GET() {
-  const data = await fetch('https://api.example.com/data', {
-    next: { revalidate: 3600 }, // Кэш на 1 час
-  })
-  
-  return Response.json(await data.json())
-}
-```
-
-### Избегайте больших зависимостей
-
-```tsx
-// Вместо moment.js
-import { format } from 'date-fns'
-
-// Вместо lodash
-import { debounce } from 'lodash-es'
-```
-
-## Deployment
-
-### Vercel
-
-Edge функции автоматически деплоятся на Vercel Edge Network:
-
-```bash
-vercel deploy
-```
-
-### Cloudflare Workers
-
-```bash
-npm install @cloudflare/next-on-pages
-npx @cloudflare/next-on-pages
-```
-
-### Self-hosted
-
-Для self-hosted deployments используйте адаптеры:
-- `@edge-runtime/next-server`
-- Cloudflare Workers
-- Deno Deploy
-
-## Лучшие практики
-
-1. **Используйте Edge для middleware** — минимальная задержка
-2. **Минимизируйте зависимости** — меньше размер бандла
-3. **Кэшируйте ответы** — используйте `Cache-Control`
-4. **Обрабатывайте ошибки** — Edge функции могут падать
-5. **Тестируйте локально** — `next dev` поддерживает Edge runtime
-6. **Мониторьте метрики** — следите за временем выполнения
-7. **Не используйте для сложной логики** — Edge не для этого
+Перевод на Edge сокращает только путь до вычислителя и время запуска изолята. Если роут ходит в базу данных в одном регионе, а пользователь и Edge-узел находятся в другом, запрос к базе всё равно займёт сотни миллисекунд, а иногда станет медленнее из-за удалённости от данных. Кроме того, Edge не даёт ISR и ограничивает размер бандла, поэтому ускорение нужно измерять на конкретном сценарии.
 
 ## Ключевые тезисы для интервью
 
-- Edge Runtime в Next.js основан на V8 Isolates и работает на CDN-узлах, обеспечивая запуск за миллисекунды.
-- В отличие от Node.js runtime, Edge не имеет доступа к файловой системе и большинству Node.js API, доступны только Web API.
-- Edge идеально подходит для middleware, простых API-роутов, геолокации, редиректов, аутентификации и A/B-тестирования.
-- Для тяжёлых вычислений, работы с файлами, большими зависимостями и долгих операций лучше оставаться на Node.js runtime.
-- Включить Edge можно через `export const runtime = 'edge'` в Route Handler или странице; middleware всегда выполняется в Edge.
-- Edge функции имеют лимиты: размер бандла, память и время выполнения, которые отличаются у разных провайдеров.
-- Vercel Edge Functions ограничены 4 MB бандла и 128 MB памяти, Cloudflare Workers — до 1–5 MB скрипта и 128 MB памяти.
-- Для оптимизации Edge функций важно минимизировать размер бандла, избегать тяжёлых зависимостей и использовать кэширование.
-- Edge Runtime — не замена Node.js, а дополнительный инструмент для сценариев с критичной latency и глобальным распределением.
+- Edge Runtime основан на V8 Isolate и предоставляет ограниченный набор Web API вместо полного Node.js.
+- Изолят запускается быстрее процесса Node.js, но не разделяет глобальное состояние между экземплярами и регионами.
+- В Edge недоступны `fs`, `child_process`, `net`, нативные аддоны, `require`, `eval` и ISR.
+- В Next.js 16 `runtime = 'edge'` объявлен устаревшим, а Cache Components работает только на Node.js.
+- Middleware переименован в Proxy и по умолчанию выполняется на Node.js; настраивать `runtime` в Proxy нельзя.
+- Vercel ограничивает Edge-бандл размером от 1 до 4 MB после gzip и требует начать ответ за 25 секунд.
+- Cloudflare Workers ограничивает CPU временем, память изолята — 128 MB, а код — 64 MiB без сжатия.
 
 ## Заключение
 
-Edge Runtime — мощный инструмент для оптимизации задержки и масштабирования. Используйте его для middleware, простых API, геолокации и A/B тестирования. Для сложной бизнес-логики и работы с БД оставляйте Node.js runtime.
-
-Помните: Edge — это не замена Node.js, а дополнение для специфических задач, где важна низкая задержка и глобальное распределение.
+Edge Runtime сокращает задержку для короткой логики, которую можно выполнить рядом с пользователем. Его ограничения следуют из архитектуры V8 Isolate: нет файловой системы, нативных модулей, общей памяти между экземплярами и ISR. В Next.js 16 Edge уступил место Node.js runtime: Proxy и маршруты по умолчанию работают на Node.js, а экспорт `runtime = 'edge'` объявлен устаревшим. Выбирай Edge только для точечных сценариев, где проверена задержка и логика не зависит от Node.js API или локальной базы данных.
 
 ## Полезные ссылки
 
-- [Edge Runtime — Next.js Docs](https://nextjs.org/docs/app/building-your-application/rendering/edge-and-nodejs-runtimes)
-- [Vercel Edge Functions](https://vercel.com/docs/functions/edge-functions)
-- [Cloudflare Workers](https://developers.cloudflare.com/workers/)
+- [Edge Runtime — Next.js Docs](https://nextjs.org/docs/app/api-reference/edge)
+- [runtime — Next.js Docs](https://nextjs.org/docs/app/api-reference/file-conventions/route-segment-config/runtime)
+- [proxy.js — Next.js Docs](https://nextjs.org/docs/app/api-reference/file-conventions/proxy)
+- [Edge Runtime — Vercel Docs](https://vercel.com/docs/functions/runtimes/edge)
+- [Functions Limits — Vercel Docs](https://vercel.com/docs/functions/limitations)
+- [Workers Limits — Cloudflare Docs](https://developers.cloudflare.com/workers/platform/limits/)
 - [V8 Isolates](https://v8.dev/docs/isolation)
