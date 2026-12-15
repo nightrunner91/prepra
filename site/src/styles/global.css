@@ -620,6 +620,10 @@
     @apply bg-accent text-accent-ink hover:-translate-x-0.5 hover:-translate-y-0.5 hover:bg-accent-hover hover:text-accent-ink hover:shadow-[4px_4px_0px_var(--color-border)];
   }
 
+  .btn-neutral {
+    @apply bg-text text-canvas hover:-translate-x-0.5 hover:-translate-y-0.5 hover:bg-text-secondary hover:text-canvas hover:shadow-[4px_4px_0px_var(--color-border)];
+  }
+
   .btn-secondary {
     @apply bg-surface text-text hover:-translate-x-0.5 hover:-translate-y-0.5 hover:bg-surface-alt hover:shadow-[4px_4px_0px_var(--color-border)];
   }
@@ -1086,19 +1090,27 @@
 
 .prose code {
   background: var(--color-surface-alt);
-  padding: 2px 6px;
+  padding: 3px 6px;
   border-radius: 0;
   font-size: 0.875em;
   font-weight: 500;
-  border: 1px solid var(--color-border);
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+/* Typography-плагин оборачивает inline code в обратные кавычки через
+   ::before/::after. Убираем их: фон уже выделяет код. */
+.prose code::before,
+.prose code::after {
+  content: none;
 }
 
 .prose .table-scroll {
   width: 100%;
   max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -1107,6 +1119,16 @@
   padding: 0;
   border: none;
   white-space: pre;
+}
+
+/* Inline-код в таблицах не переносится: длинные команды ломаются
+   на дефисах и читаются хуже. Таблица расширяется, а скролл даёт
+   обёртка .table-scroll. Блоки pre внутри таблиц не трогаем. */
+.prose .table-scroll :not(pre) > code,
+.prose table :not(pre) > code {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 .prose pre[data-ascii-diagram] {

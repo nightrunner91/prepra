@@ -9,7 +9,7 @@ const signOutHref = withBase("/api/auth/sign-out");
 ---
 
 <div class="relative" data-auth-menu>
-  <a href={loginHref} class="btn btn-primary btn-md h-10">Войти</a>
+  <a href={loginHref} class="btn btn-neutral btn-md h-10">Войти</a>
 </div>
 
 <template data-auth-template>
@@ -204,7 +204,7 @@ const signOutHref = withBase("/api/auth/sign-out");
         root.replaceChildren();
         const link = document.createElement("a");
         link.href = loginHref;
-        link.className = "btn btn-primary btn-md h-10";
+        link.className = "btn btn-neutral btn-md h-10";
         link.textContent = "Войти";
         root.append(link);
         menu = null;
