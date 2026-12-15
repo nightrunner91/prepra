@@ -141,6 +141,8 @@
   --color-invert-text: #F2F2EC;
   --color-invert-line: #FFFFFF;
   --color-invert-accent: var(--color-theory);
+  --color-telegram: #229ED9;
+  --color-heart: #FF6B6B;
 
   --color-pale-red-bg: #FFE0E0;
   --color-pale-red-text: #B91C1C;
@@ -219,6 +221,8 @@
   --color-invert-text: #0A0A0A;
   --color-invert-line: #0A0A0A;
   --color-invert-accent: #2E6B18;
+  --color-telegram: #0B7FB5;
+  --color-heart: #D92D20;
 
   --color-pale-red-bg: #2E1313;
   --color-pale-red-text: #F87171;

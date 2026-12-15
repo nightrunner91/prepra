@@ -278,14 +278,16 @@ const formats = [
   .row-icon {
     position: relative;
     z-index: 1;
-    padding: calc(0.75rem + 16px);
+    padding: calc(1rem + 16px);
   }
   .row-icon-box {
     display: flex;
     align-items: center;
     justify-content: center;
     background-color: var(--row-bg);
-    transition: background-color 200ms var(--ease-out);
+    transition:
+      background-color 200ms var(--ease-out),
+      border-color 200ms var(--ease-out);
   }
   .row-icon svg {
     width: var(--icon);
@@ -327,6 +329,7 @@ const formats = [
   .format-row:focus-visible .row-icon-box,
   .format-row:active .row-icon-box {
     background-color: var(--row-bg-hover);
+    border-color: var(--row-ink);
   }
   .format-row:hover .row-note,
   .format-row:hover .row-meta,
