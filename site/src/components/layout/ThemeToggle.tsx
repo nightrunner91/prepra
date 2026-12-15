@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 
 export function ThemeToggle() {
   const [dark, setDark] = useState(false);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     const stored = localStorage.getItem('theme');
@@ -10,6 +11,10 @@ export function ThemeToggle() {
     const isDark = stored === 'dark' || (!stored && prefersDark);
     setDark(isDark);
     document.documentElement.classList.toggle('dark', isDark);
+    // Включаем переходы после синхронизации с темой страницы,
+    // чтобы на загрузке в тёмной теме иконка не мигала.
+    const frame = requestAnimationFrame(() => setReady(true));
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   const toggle = () => {
@@ -26,15 +31,18 @@ export function ThemeToggle() {
     <button
       type="button"
       onClick={toggle}
-      className="icon-btn"
+      className={`icon-btn${ready ? ' theme-toggle-ready' : ''}`}
       aria-label={dark ? 'Включить светлую тему' : 'Включить тёмную тему'}
       title={dark ? 'Светлая тема' : 'Тёмная тема'}
     >
-      {dark ? (
-        <Sun size={18} weight="bold" />
-      ) : (
-        <Moon size={18} weight="bold" />
-      )}
+      <span className="theme-toggle-icons" aria-hidden="true">
+        <span className={`theme-toggle-icon theme-toggle-sun${dark ? ' is-active' : ''}`}>
+          <Sun size={18} weight="bold" />
+        </span>
+        <span className={`theme-toggle-icon theme-toggle-moon${dark ? '' : ' is-active'}`}>
+          <Moon size={18} weight="bold" />
+        </span>
+      </span>
     </button>
   );
 }

@@ -93,20 +93,20 @@
      задаёт заливку, наведение, текст на заливке и текст на бумаге.
      Одна и та же палитра работает и в карточках-переходах на главной,
      и как акцент всего раздела. */
-  --color-theory: #85E65B;
-  --color-theory-hover: #6FDB43;
+  --color-theory: #9AE084;
+  --color-theory-hover: #86D46F;
   --color-theory-ink: #000000;
   --color-theory-strong: #2E6B18;
 
-  --color-practice: #C8F135;
-  --color-practice-hover: #B0DC1E;
+  --color-practice: #D2EB71;
+  --color-practice-hover: #BFDA5B;
   --color-practice-ink: #000000;
-  --color-practice-strong: #527000;
+  --color-practice-strong: #4F6B12;
 
-  --color-interview: #9CC2FF;
-  --color-interview-hover: #7FAEFF;
+  --color-interview: #AAC7F5;
+  --color-interview-hover: #93B6F0;
   --color-interview-ink: #000000;
-  --color-interview-strong: #1D4ED8;
+  --color-interview-strong: #244DB2;
 
   /* Оценка ответа — это действие, а не бейдж: заливка сплошная, без
      примеси бумаги, поэтому кнопки одинаково читаются в обеих темах.
@@ -199,17 +199,17 @@
   --color-text-secondary: #B0B0B0;
   --color-text-tertiary: #909090;
 
-  --color-theory: #A6F57A;
-  --color-theory-hover: #B8FF90;
-  --color-theory-strong: #A6F57A;
+  --color-theory: #96D17F;
+  --color-theory-hover: #A7DD92;
+  --color-theory-strong: #A6E18E;
 
-  --color-practice: #D6F94A;
-  --color-practice-hover: #E4FF7A;
-  --color-practice-strong: #D6F94A;
+  --color-practice: #CCE36A;
+  --color-practice-hover: #D9EC8A;
+  --color-practice-strong: #D6EC78;
 
-  --color-interview: #9CC2FF;
-  --color-interview-hover: #B4D2FF;
-  --color-interview-strong: #9CC2FF;
+  --color-interview: #99B8E8;
+  --color-interview-hover: #ACC7ED;
+  --color-interview-strong: #A8C4F0;
 
   --color-wash: #101508;
 
@@ -650,6 +650,51 @@
     @apply bg-text text-canvas hover:bg-text-secondary;
   }
 
+  /* Иконки темы лежат стопкой: активная видна, неактивная уходит с
+     небольшим поворотом и масштабом. Пара иконок вращается как циферблат:
+     при переключении в тёмную обе идут по часовой, обратно — против. */
+  .theme-toggle-icons {
+    position: relative;
+    display: inline-flex;
+    width: 18px;
+    height: 18px;
+  }
+
+  .theme-toggle-icon {
+    position: absolute;
+    inset: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: none;
+  }
+
+  .theme-toggle-sun {
+    transform: rotate(-45deg) scale(0.85);
+  }
+
+  .theme-toggle-moon {
+    transform: rotate(45deg) scale(0.85);
+  }
+
+  .theme-toggle-icon.is-active {
+    opacity: 1;
+    transform: none;
+  }
+
+  .theme-toggle-ready .theme-toggle-icon {
+    transition:
+      opacity 100ms var(--ease-in-out),
+      transform 100ms var(--ease-in-out);
+  }
+
+  .theme-toggle-ready .theme-toggle-icon.is-active {
+    transition:
+      opacity 150ms var(--ease-out),
+      transform 150ms var(--ease-out);
+  }
+
   .icon-btn-solid[aria-expanded="true"] {
     background-color: var(--color-accent);
     color: var(--color-accent-ink);
@@ -929,6 +974,16 @@
 
   .dropdown-menu {
     animation: none;
+  }
+
+  .theme-toggle-ready .theme-toggle-icon,
+  .theme-toggle-ready .theme-toggle-icon.is-active {
+    transition: opacity 120ms linear;
+  }
+
+  .theme-toggle-icon,
+  .theme-toggle-icon.is-active {
+    transform: none;
   }
 }
 
