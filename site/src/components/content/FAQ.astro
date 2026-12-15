@@ -13,7 +13,8 @@ interface Props {
 const { items } = Astro.props;
 ---
 
-<section class="mt-24 px-6 pb-24 lg:mt-40 lg:px-12 lg:pb-40">
+<section class="bg-surface px-6 pb-24 pt-24 lg:px-12 lg:pb-40 lg:pt-40">
+  <p class="eyebrow mb-3 text-accent-strong">Что важно знать</p>
   <h2
     class="font-mono text-4xl font-extrabold uppercase tracking-tight text-text sm:text-5xl lg:text-6xl"
   >
@@ -46,7 +47,7 @@ const { items } = Astro.props;
             aria-labelledby={`faq-btn-${i}`}
           >
             <div class="faq-panel-inner overflow-hidden">
-              <div class="max-w-[70ch] pb-7 text-base leading-relaxed text-text-secondary">
+              <div class="max-w-[70ch] pb-7 text-lg leading-relaxed text-text-secondary">
                 <Fragment set:html={item.answer} />
               </div>
             </div>

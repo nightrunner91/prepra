@@ -1,8 +1,8 @@
 ---
-import { ArrowUpRight } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowUpRight } from "@phosphor-icons/react";
 import { plural } from "../../lib/plural";
-import { SECTION_GROUPS } from "../../lib/sections";
 import type { SectionStat } from "../../lib/section-overview";
+import { SECTION_GROUPS } from "../../lib/sections";
 import { withBase } from "../../lib/urls";
 
 interface Props {
@@ -19,11 +19,15 @@ const groups = SECTION_GROUPS.map((group) => ({
   items: sections.filter((section) => section.group === group.id),
 })).filter((group) => group.items.length > 0);
 
-const summary = `${sections.length} ${plural(sections.length, "раздел", "раздела", "разделов")}, ${articleCount} ${plural(articleCount, "статья", "статьи", "статей")}, ${questionCount} ${plural(questionCount, "вопрос", "вопроса", "вопросов")} и ${taskCount} ${plural(taskCount, "задача", "задачи", "задач")}. Начни с JavaScript и добавляй темы под свою роль.`;
+const summary = `Начни с JavaScript и добавляй темы под свою роль.`;
 ---
 
-<section id="sections" class="scroll-mt-24 bg-surface px-6 py-24 lg:px-12 lg:py-40">
+<section
+  id="sections"
+  class="scroll-mt-24 bg-surface px-6 py-24 lg:px-12 lg:py-40"
+>
   <div class="border-b-[3px] border-border pb-8 lg:pb-10">
+    <p class="eyebrow mb-3 text-accent-strong">Каталог тем</p>
     <h2
       class="font-mono text-4xl font-extrabold uppercase tracking-tight text-text sm:text-5xl lg:text-6xl"
     >
@@ -42,9 +46,7 @@ const summary = `${sections.length} ${plural(sections.length, "раздел", "�
     {
       groups.map((group) => (
         <div>
-          <h3
-            class="flex items-center justify-between border-b-[3px] border-border pb-3 eyebrow text-text"
-          >
+          <h3 class="flex items-center justify-between border-b-[3px] border-border pb-3 eyebrow text-text">
             <span>{group.label}</span>
             <span class="tabular-nums text-text-tertiary">
               {group.items.length}
@@ -72,8 +74,9 @@ const summary = `${sections.length} ${plural(sections.length, "раздел", "�
                       {section.label}
                     </span>
                     {section.id === "javascript" && (
-                      <span class="shrink-0 border border-border bg-accent px-2 py-0.5 font-mono text-xs font-bold uppercase leading-none text-accent-ink">
-                        старт
+                      <span class="inline-flex shrink-0 items-center justify-center gap-1.5 border border-border bg-accent px-2 py-1 font-mono text-xs font-bold uppercase leading-none tracking-wider text-accent-ink">
+                        <ArrowLeft size={14} weight="bold" aria-hidden="true" />
+                        Старт
                       </span>
                     )}
                   </span>
@@ -95,12 +98,19 @@ const summary = `${sections.length} ${plural(sections.length, "раздел", "�
 
 <style>
   .section-row {
-    transition: color 140ms var(--ease-out);
+    transition:
+      color 140ms var(--ease-out),
+      transform 100ms var(--ease-out);
   }
 
   .section-row:hover,
-  .section-row:focus-visible {
+  .section-row:focus-visible,
+  .section-row:active {
     color: var(--row-ink);
+  }
+
+  .section-row:active {
+    transform: translateY(1px);
   }
 
   .section-arrow {
@@ -120,6 +130,10 @@ const summary = `${sections.length} ${plural(sections.length, "раздел", "�
     .section-row,
     .section-arrow {
       transition: none;
+    }
+
+    .section-row:active {
+      transform: none;
     }
 
     .section-row:hover .section-arrow,

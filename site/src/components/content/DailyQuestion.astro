@@ -37,7 +37,7 @@ function renderInline(text: string): string {
         className="text-accent-strong"
         aria-hidden="true"
       />
-      <h2 class="eyebrow text-text">Вопрос дня</h2>
+      <h2 class="eyebrow text-accent-strong">Вопрос дня</h2>
       <a
         href={withBase(`/${question.sectionId}`)}
         class="border-b-2 border-current eyebrow text-text-secondary transition-colors hover:border-accent-strong hover:text-accent-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text"
@@ -54,31 +54,34 @@ function renderInline(text: string): string {
 
     {
       question.answer && (
-        <details class="group mt-8">
+        <details class="group mt-8" data-details>
           <summary class="inline-flex w-fit cursor-pointer list-none items-center gap-2 border-b-2 border-border eyebrow text-text transition-colors hover:border-accent-strong hover:text-accent-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text">
             <span class="group-open:hidden">Показать ответ</span>
             <span class="hidden group-open:inline">Скрыть ответ</span>
           </summary>
-          <p
-            class="mt-5 max-w-[65ch] text-base leading-relaxed text-text-secondary"
-            set:html={renderInline(question.answer)}
-          ></p>
+          <div class="details-content overflow-hidden">
+            <div class="pt-5">
+              <p class="max-w-[65ch] text-base leading-relaxed text-text-secondary">
+                <Fragment set:html={renderInline(question.answer)} />
+                {" "}
+                <a
+                  id="daily-question-link"
+                  href={withBase(`/${question.sectionId}/${question.articleSlug}`)}
+                  class="group/link inline-block border-b-2 border-border font-mono text-xs font-normal uppercase tracking-wider text-text transition-colors hover:border-accent-strong hover:text-accent-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text"
+                >
+                  Читать статью
+                  <ArrowRight
+                    size={12}
+                    weight="bold"
+                    className="inline-block align-middle transition-transform group-hover/link:translate-x-1"
+                  />
+                </a>
+              </p>
+            </div>
+          </div>
         </details>
       )
     }
-
-    <a
-      id="daily-question-link"
-      href={withBase(`/${question.sectionId}/${question.articleSlug}`)}
-      class="group mt-10 inline-flex w-fit items-center gap-2 border-b-2 border-border eyebrow text-text transition-colors hover:border-accent-strong hover:text-accent-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text"
-    >
-      Читать статью
-      <ArrowRight
-        size={14}
-        weight="bold"
-        className="transition-transform group-hover:translate-x-1"
-      />
-    </a>
   </div>
 </section>
 
@@ -87,3 +90,56 @@ function renderInline(text: string): string {
     display: none;
   }
 </style>
+
+<script>
+  (() => {
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+    document
+      .querySelectorAll<HTMLDetailsElement>("details[data-details]")
+      .forEach((details) => {
+        const summary = details.querySelector("summary");
+        const content = details.querySelector<HTMLElement>(".details-content");
+        if (!summary || !content) return;
+
+        let animating = false;
+
+        summary.addEventListener("click", (event) => {
+          event.preventDefault();
+          if (animating) return;
+
+          if (reduceMotion.matches) {
+            details.open = !details.open;
+            return;
+          }
+
+          animating = true;
+          content.style.overflow = "hidden";
+
+          if (details.open) {
+            const height = content.scrollHeight;
+            const animation = content.animate(
+              [{ height: `${height}px` }, { height: "0px" }],
+              { duration: 220, easing: "cubic-bezier(0.32, 0.72, 0, 1)" },
+            );
+            animation.onfinish = () => {
+              details.open = false;
+              content.style.overflow = "";
+              animating = false;
+            };
+          } else {
+            details.open = true;
+            const height = content.scrollHeight;
+            const animation = content.animate(
+              [{ height: "0px" }, { height: `${height}px` }],
+              { duration: 260, easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
+            );
+            animation.onfinish = () => {
+              content.style.overflow = "";
+              animating = false;
+            };
+          }
+        });
+      });
+  })();
+</script>

@@ -1,5 +1,11 @@
 ---
-import { ArrowRight } from "@phosphor-icons/react";
+import {
+  ArrowRight,
+  BookOpen,
+  Chats,
+  GithubLogo,
+  Terminal,
+} from "@phosphor-icons/react";
 import { plural } from "../../lib/plural";
 import { withBase } from "../../lib/urls";
 
@@ -15,6 +21,7 @@ const formats = [
   {
     tone: "theory",
     name: "Теория",
+    icon: BookOpen,
     href: withBase("/theory"),
     count: articleCount,
     unit: plural(articleCount, "статья", "статьи", "статей"),
@@ -23,6 +30,7 @@ const formats = [
   {
     tone: "practice",
     name: "Практика",
+    icon: Terminal,
     href: withBase("/practice"),
     count: taskCount,
     unit: plural(taskCount, "задача", "задачи", "задач"),
@@ -31,6 +39,7 @@ const formats = [
   {
     tone: "interview",
     name: "Интервью",
+    icon: Chats,
     href: withBase("/interview"),
     count: presetCount,
     unit: plural(presetCount, "интервью", "интервью", "интервью"),
@@ -39,96 +48,153 @@ const formats = [
 ];
 ---
 
-<section class="flex min-h-[calc(100dvh-var(--header-offset))] flex-col">
+<section
+  class="overflow-hidden border-b-[3px] border-border lg:grid lg:grid-cols-[11fr_9fr]"
+>
   <div
-    class="relative flex flex-1 flex-col justify-center px-6 py-16 lg:px-12 lg:py-24"
+    class="flex flex-col justify-center px-6 py-16 lg:px-12 lg:py-20 xl:py-24"
   >
-    <div class="relative z-10">
-      <h1
-        class="font-mono text-3xl font-extrabold uppercase leading-[1.08] tracking-tight text-text sm:text-4xl md:text-5xl lg:text-5xl xl:text-6xl 2xl:text-7xl"
-      >
-        <span class="block">От фронтенда</span>
-        <span class="block">
-          к <span
-            class="hero-mark -mx-2 inline-block border-2 border-border px-2 text-accent-ink"
-            >продуктовому</span
-          >
-          инженеру
-        </span>
-      </h1>
+    <p class="hero-line eyebrow mb-4 text-accent-strong">
+      Трек к продуктовой инженерии
+    </p>
+    <h1
+      class="font-mono text-3xl font-extrabold uppercase leading-[1.08] tracking-tight text-text sm:text-4xl md:text-5xl lg:text-5xl xl:text-6xl 2xl:text-7xl"
+    >
+      <span class="hero-line block">От фронтенда</span>
+      <span class="hero-line block">к продуктовому</span>
+      <span class="hero-line block">инженеру</span>
+    </h1>
 
-      <p
-        class="mt-6 text-base font-medium leading-relaxed text-text-secondary sm:text-lg lg:text-xl"
-      >
-        Образовательная платформа для самостоятельной подготовки разработчиков
-      </p>
+    <p
+      class="hero-sub mt-6 max-w-xl text-base font-medium leading-relaxed text-text-secondary sm:text-lg lg:mt-8 lg:text-xl"
+    >
+      Образовательная платформа для самостоятельной подготовки разработчиков
+    </p>
 
-      <div class="mt-10">
-        <a
-          href={withBase("/javascript")}
-          class="btn btn-lg btn-primary group border-[3px] px-6 py-3.5 text-base"
-        >
-          Начать с JavaScript
-          <ArrowRight
-            size={16}
-            weight="bold"
-            className="transition-transform group-hover:translate-x-1"
-          />
-        </a>
-      </div>
+    <div
+      class="hero-cta mt-8 flex flex-wrap items-center gap-3 sm:gap-4 lg:mt-10"
+    >
+      <a
+        href={withBase("/javascript")}
+        class="btn btn-lg btn-primary group border-[3px] px-6 py-3.5 text-base focus-visible:-translate-x-0.5 focus-visible:-translate-y-0.5 focus-visible:bg-accent-hover focus-visible:text-accent-ink focus-visible:shadow-[4px_4px_0px_var(--color-border)] active:translate-x-0 active:translate-y-0 active:shadow-none"
+      >
+        Начать с JavaScript
+        <ArrowRight
+          size={16}
+          weight="bold"
+          className="transition-transform group-hover:translate-x-1"
+        />
+      </a>
+      <a
+        href="https://github.com/nightrunner91/prepra"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="btn btn-lg btn-secondary group border-[3px] px-6 py-3.5 text-base focus-visible:-translate-x-0.5 focus-visible:-translate-y-0.5 focus-visible:bg-surface-alt focus-visible:shadow-[4px_4px_0px_var(--color-border)] active:translate-x-0 active:translate-y-0 active:shadow-none"
+      >
+        <GithubLogo size={16} weight="bold" aria-hidden="true" />
+        GitHub
+      </a>
     </div>
   </div>
 
-  <nav aria-label="Форматы подготовки" class="border-t-[3px] border-border">
-    {
-      formats.map((format) => (
-        <a
-          href={format.href}
-          class={`format-row row-${format.tone} flex items-center gap-4 border-b-[3px] border-border px-6 py-8 lg:grid lg:grid-cols-[13rem_minmax(0,1fr)_auto] lg:items-center lg:gap-8 lg:px-12 lg:py-16`}
-        >
-          <span class="font-mono text-2xl font-extrabold uppercase leading-none tracking-tight sm:text-3xl lg:text-4xl">
-            {format.name}
-          </span>
-          <span class="row-note hidden text-sm font-medium leading-snug lg:block">
-            {format.note}
-          </span>
-          <span class="ml-auto flex shrink-0 items-center gap-4 lg:ml-0 lg:justify-self-end lg:gap-6">
-            <span class="whitespace-nowrap font-mono text-xs font-bold uppercase tracking-wider sm:text-sm">
-              {format.count} {format.unit}
-            </span>
-            <ArrowRight
-              size={22}
-              weight="bold"
-              aria-hidden="true"
-              className="row-arrow shrink-0 transition-transform"
-            />
-          </span>
-        </a>
-      ))
-    }
-  </nav>
+  <div
+    class="flex border-t-[3px] border-border lg:border-l-[3px] lg:border-t-0"
+  >
+    <nav
+      aria-label="Форматы подготовки"
+      class="hero-board relative flex w-full flex-col bg-surface"
+    >
+      {
+        formats.map((format) => {
+          const Icon = format.icon;
+
+          return (
+            <a
+              href={format.href}
+              class={`format-row row-${format.tone} group flex flex-1 items-stretch border-b-[3px] border-border last:border-b-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-5px] focus-visible:outline-text`}
+            >
+              <span class="row-fill" aria-hidden="true" />
+              <span
+                class="row-icon flex aspect-square shrink-0 items-center justify-center"
+                aria-hidden="true"
+              >
+                <span class="row-icon-box flex h-full w-full items-center justify-center">
+                  <Icon size={64} />
+                </span>
+              </span>
+              <span class="row-content flex min-w-0 flex-1 flex-col justify-center px-6 py-4 sm:px-10 sm:py-6 lg:px-12">
+                <span class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                  <span class="font-mono text-xl font-extrabold uppercase leading-none tracking-tight sm:text-2xl">
+                    {format.name}
+                  </span>
+                </span>
+                <span class="row-note mt-1.5 block text-lg font-medium leading-snug">
+                  {format.note}
+                </span>
+              </span>
+            </a>
+          );
+        })
+      }
+    </nav>
+  </div>
 </section>
 
+<script>
+  /* Плашка растягивается вместе со строкой, поэтому её размер для
+     clip-path подложки считываем с DOM и обновляем при ресайзе. */
+  const rows = document.querySelectorAll<HTMLElement>(".format-row");
+
+  if (rows.length && typeof ResizeObserver !== "undefined") {
+    const measure = (row: HTMLElement) => {
+      const box = row.querySelector<HTMLElement>(".row-icon-box");
+      if (!box) return;
+      const rowRect = row.getBoundingClientRect();
+      const boxRect = box.getBoundingClientRect();
+      row.style.setProperty("--plate", `${boxRect.height}px`);
+      row.style.setProperty("--plate-left", `${boxRect.left - rowRect.left}px`);
+      row.classList.add("is-measured");
+    };
+
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) measure(entry.target as HTMLElement);
+    });
+
+    rows.forEach((row) => {
+      measure(row);
+      observer.observe(row);
+    });
+
+    document.fonts?.ready.then(() => rows.forEach(measure));
+  }
+</script>
+
 <style>
-  /* Подложка под «продуктовому» растёт слева направо. scaleX вместо width
-     анимируется на композиторе и не сдвигает текст в строке. */
-  .hero-mark {
-    position: relative;
-    isolation: isolate;
+  /* Появление на загрузке: строки заголовка поднимаются по очереди.
+     Только opacity и transform. */
+  .hero-line {
+    animation: hero-rise 600ms var(--ease-out) backwards;
   }
-  .hero-mark::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background: var(--color-accent);
-    transform: scaleX(0);
-    transform-origin: left center;
-    animation: hero-mark-grow 600ms var(--ease-out) 150ms forwards;
+  .hero-line:nth-child(2) {
+    animation-delay: 70ms;
   }
-  @keyframes hero-mark-grow {
+  .hero-line:nth-child(3) {
+    animation-delay: 140ms;
+  }
+  .hero-sub {
+    animation: hero-rise 600ms var(--ease-out) 220ms backwards;
+  }
+  .hero-cta {
+    animation: hero-rise 600ms var(--ease-out) 300ms backwards;
+  }
+  @keyframes hero-rise {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
     to {
-      transform: scaleX(1);
+      opacity: 1;
+      transform: none;
     }
   }
 
@@ -136,10 +202,23 @@ const formats = [
     --row-bg: var(--color-theory);
     --row-bg-hover: var(--color-theory-hover);
     --row-ink: var(--color-theory-ink);
+    --plate: 4.5625rem;
+    --plate-left: 0.75rem;
+    --icon: 2.5rem;
+    position: relative;
+    isolation: isolate;
     color: var(--color-text);
-    transition:
-      background-color 150ms var(--ease-out),
-      color 150ms var(--ease-out);
+    transition: color 150ms var(--ease-out);
+  }
+  @media (min-width: 640px) {
+    .format-row {
+      --icon: 3rem;
+    }
+  }
+  @media (min-width: 1024px) {
+    .format-row {
+      --icon: 3.5rem;
+    }
   }
   .row-theory {
     --row-bg: var(--color-theory);
@@ -156,36 +235,110 @@ const formats = [
     --row-bg-hover: var(--color-interview-hover);
     --row-ink: var(--color-interview-ink);
   }
-  .format-row:hover,
-  .format-row:focus-visible {
-    background-color: var(--row-bg-hover);
-    color: var(--row-ink);
+
+  /* Подложка повторяет геометрию квадрата с иконкой и при наведении
+     раскрывается на всю секцию. clip-path не дёргает layout.
+     До замера скрыта: сам квадрат всегда рисует row-icon-box. */
+  .row-fill {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background-color: var(--row-bg);
+    clip-path: inset(
+      calc((100% - var(--plate)) / 2)
+        calc(100% - var(--plate-left) - var(--plate))
+        calc((100% - var(--plate)) / 2) var(--plate-left)
+    );
+    opacity: 0;
+    transition:
+      clip-path 300ms var(--ease-out),
+      background-color 200ms var(--ease-out);
+    pointer-events: none;
   }
-  .row-note {
+  .is-measured .row-fill {
+    opacity: 1;
+  }
+  .row-icon {
+    position: relative;
+    z-index: 1;
+    padding: calc(0.75rem + 16px);
+  }
+  .row-icon-box {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--row-bg);
+    border-style: solid;
+    border-width: 3px;
+    border-color: transparent;
+    transition:
+      background-color 200ms var(--ease-out),
+      border 200ms var(--ease-out);
+  }
+  .row-icon svg {
+    width: var(--icon);
+    height: var(--icon);
+    transition: transform 160ms var(--ease-out);
+  }
+  .row-content {
+    position: relative;
+    z-index: 1;
+  }
+  .row-note,
+  .row-meta {
     color: var(--color-text-secondary);
     transition: color 150ms var(--ease-out);
   }
+  .format-row:hover,
+  .format-row:focus-visible,
+  .format-row:active {
+    color: var(--row-ink);
+  }
+  .format-row:hover .row-fill,
+  .format-row:focus-visible .row-fill,
+  .format-row:active .row-fill {
+    background-color: var(--row-bg-hover);
+    clip-path: inset(0 0 0 0);
+  }
+  .format-row:hover .row-icon-box,
+  .format-row:focus-visible .row-icon-box,
+  .format-row:active .row-icon-box {
+    background-color: var(--row-bg-hover);
+    border-color: var(--color-border);
+  }
   .format-row:hover .row-note,
-  .format-row:focus-visible .row-note {
+  .format-row:hover .row-meta,
+  .format-row:focus-visible .row-note,
+  .format-row:focus-visible .row-meta,
+  .format-row:active .row-note,
+  .format-row:active .row-meta {
     color: inherit;
   }
-  .format-row:hover .row-arrow,
-  .format-row:focus-visible .row-arrow {
-    transform: translateX(6px);
+  .format-row:active .row-icon svg {
+    transform: scale(0.94);
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .hero-mark::before {
+    .hero-line,
+    .hero-sub,
+    .hero-cta {
       animation: none;
-      transform: scaleX(1);
     }
     .format-row,
+    .row-fill,
+    .row-icon-box,
+    .row-icon svg,
     .row-note,
+    .row-meta,
     .row-arrow {
       transition: none;
     }
     .format-row:hover .row-arrow,
-    .format-row:focus-visible .row-arrow {
+    .format-row:focus-visible .row-arrow,
+    .format-row:active .row-arrow {
+      transform: none;
+    }
+    .format-row:active .row-icon svg {
       transform: none;
     }
   }
