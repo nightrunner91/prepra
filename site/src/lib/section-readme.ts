@@ -1,17 +1,20 @@
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+// Читаем README через Vite, а не через fs: после сборки import.meta.url
+// указывает на dist/server/chunks, и путь ../../../docs превращается в
+// site/docs, которого нет. Glob вшивает содержимое в бандл на этапе сборки.
+const readmes = import.meta.glob("../../../docs/*/README.md", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+}) as Record<string, string>;
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
+const readmeBySection: Record<string, string> = {};
+for (const [path, content] of Object.entries(readmes)) {
+  const match = path.match(/\/docs\/([^/]+)\/README\.md$/);
+  if (match) readmeBySection[match[1]] = content;
+}
 
 function readReadme(sectionId: string): string | null {
-  const filePath = join(__dirname, "../../../docs", sectionId, "README.md");
-
-  try {
-    return readFileSync(filePath, "utf-8");
-  } catch {
-    return null;
-  }
+  return readmeBySection[sectionId] ?? null;
 }
 
 export type SectionSubgroup = {

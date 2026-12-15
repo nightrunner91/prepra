@@ -1,8 +1,16 @@
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+// См. комментарий в section-readme.ts: fs-путь от import.meta.url
+// ломается в собранном бандле, поэтому контент читается через Vite glob.
+const cheatsheets = import.meta.glob("../../../docs/*/CHEATSHEET.md", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+}) as Record<string, string>;
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
+const cheatsheetBySection: Record<string, string> = {};
+for (const [path, content] of Object.entries(cheatsheets)) {
+  const match = path.match(/\/docs\/([^/]+)\/CHEATSHEET\.md$/);
+  if (match) cheatsheetBySection[match[1]] = content;
+}
 
 export type CheatsheetItem = {
   label: string;
@@ -36,14 +44,8 @@ function renderInline(text: string): string {
  * of the form `- **Label:** terms` become entries.
  */
 export function parseSectionCheatsheet(sectionId: string): CheatsheetGroup[] {
-  const filePath = join(__dirname, "../../../docs", sectionId, "CHEATSHEET.md");
-  let content: string;
-
-  try {
-    content = readFileSync(filePath, "utf-8");
-  } catch {
-    return [];
-  }
+  const content = cheatsheetBySection[sectionId];
+  if (!content) return [];
 
   const groups: CheatsheetGroup[] = [];
   let currentGroup: CheatsheetGroup | null = null;
