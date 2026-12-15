@@ -4,7 +4,6 @@ import { withBase } from "../../lib/urls";
 import AuthMenu from "../account/AuthMenu.astro";
 import HeaderNav from "./HeaderNav.astro";
 import Logo from "./Logo.astro";
-import SearchInput from "./SearchInput.astro";
 import { SearchModal } from "./SearchModal.tsx";
 import { ThemeToggle } from "./ThemeToggle.tsx";
 ---
@@ -23,12 +22,10 @@ import { ThemeToggle } from "./ThemeToggle.tsx";
     <HeaderNav />
 
     <div class="flex items-center justify-end gap-2 lg:justify-self-end">
-      <SearchInput />
-
       <button
         type="button"
         data-open-search
-        class="icon-btn lg:hidden"
+        class="icon-btn"
         aria-label="Поиск по сайту"
         aria-haspopup="dialog"
       >

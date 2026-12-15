@@ -2,8 +2,8 @@
 import { ArrowRight, CaretDown } from "@phosphor-icons/react";
 import { PRESETS } from "../../lib/mock-interview/presets";
 import { getActivePage } from "../../lib/nav";
-import { plural } from "../../lib/plural";
 import { TOPICS } from "../../lib/practice";
+import { sectionColors } from "../../lib/section-overview";
 import { SECTION_GROUPS, sections } from "../../lib/sections";
 import { withBase } from "../../lib/urls";
 
@@ -33,7 +33,12 @@ const tabs = [
 
 const theoryGroups = SECTION_GROUPS.map((group) => ({
   ...group,
-  items: sections.filter((section) => section.group === group.id),
+  items: sections
+    .filter((section) => section.group === group.id)
+    .map((section) => ({
+      ...section,
+      color: sectionColors[section.id] ?? "neutral",
+    })),
 }));
 
 const activePage = getActivePage(Astro.url.pathname);
@@ -101,7 +106,7 @@ const activePage = getActivePage(Astro.url.pathname);
                               class="group flex items-center gap-3 border-2 border-transparent px-2 py-2 transition-colors hover:border-border hover:bg-surface-alt"
                             >
                               <span
-                                class="flex size-8 shrink-0 items-center justify-center border-2 border-border bg-surface-alt text-text transition-colors group-hover:bg-accent group-hover:text-accent-ink"
+                                class={`menu-marker flex size-8 shrink-0 items-center justify-center border-2 border-border mark-${section.color}`}
                                 aria-hidden="true"
                               >
                                 <Icon size={16} weight="bold" />
@@ -124,21 +129,16 @@ const activePage = getActivePage(Astro.url.pathname);
                 {TOPICS.map((topic) => (
                   <a
                     href={withBase(`/practice?topic=${topic.id}`)}
-                    class="group flex items-start gap-3 border-2 border-transparent p-3 transition-colors hover:border-border hover:bg-surface-alt"
+                    class="group flex items-center gap-3 border-2 border-transparent p-3 transition-colors hover:border-border hover:bg-surface-alt"
                   >
                     <span
-                      class={`flex size-8 shrink-0 items-center justify-center border-2 border-border mark-${topic.color}`}
+                      class={`menu-marker flex size-8 shrink-0 items-center justify-center border-2 border-border mark-${topic.color}`}
                       aria-hidden="true"
                     >
                       <span class="size-2 bg-current" />
                     </span>
-                    <span class="min-w-0">
-                      <span class="block font-mono text-sm font-bold uppercase leading-tight tracking-wide text-text">
-                        {topic.label}
-                      </span>
-                      <span class="mt-1 block text-xs font-medium leading-relaxed text-text-secondary">
-                        {topic.description}
-                      </span>
+                    <span class="min-w-0 font-mono text-sm font-bold uppercase leading-tight tracking-wide text-text">
+                      {topic.label}
                     </span>
                   </a>
                 ))}
@@ -150,27 +150,16 @@ const activePage = getActivePage(Astro.url.pathname);
                 {PRESETS.map((preset, index) => (
                   <a
                     href={withBase(`/interview?preset=${preset.id}`)}
-                    class="group flex items-start gap-3 border-2 border-transparent p-3 transition-colors hover:border-border hover:bg-surface-alt"
+                    class="group flex items-center gap-3 border-2 border-transparent p-3 transition-colors hover:border-border hover:bg-surface-alt"
                   >
                     <span
-                      class="flex size-8 shrink-0 items-center justify-center border-2 border-border bg-surface-alt font-mono text-xs font-bold tabular-nums text-text-secondary transition-colors group-hover:bg-accent group-hover:text-accent-ink"
+                      class="mega-icon mega-icon-interview flex size-8 shrink-0 items-center justify-center border-2 border-border bg-surface-alt font-mono text-xs font-bold tabular-nums text-text-secondary"
                       aria-hidden="true"
                     >
                       {String(index + 1).padStart(2, "0")}
                     </span>
-                    <span class="min-w-0">
-                      <span class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                        <span class="font-mono text-sm font-bold uppercase leading-tight tracking-wide text-text">
-                          {preset.title}
-                        </span>
-                        <span class="eyebrow text-text-tertiary">
-                          {preset.count}{" "}
-                          {plural(preset.count, "вопрос", "вопроса", "вопросов")}
-                        </span>
-                      </span>
-                      <span class="mt-1 block text-xs font-medium leading-relaxed text-text-secondary">
-                        {preset.description}
-                      </span>
+                    <span class="min-w-0 font-mono text-sm font-bold uppercase leading-tight tracking-wide text-text">
+                      {preset.title}
                     </span>
                   </a>
                 ))}
@@ -301,9 +290,89 @@ const activePage = getActivePage(Astro.url.pathname);
     transition: none;
   }
 
+  .menu-marker {
+    background-color: var(--color-surface-alt);
+    color: var(--color-text-secondary);
+    transition:
+      background-color 120ms var(--ease-out),
+      color 120ms var(--ease-out);
+  }
+
+  .mega-icon {
+    transition:
+      background-color 120ms var(--ease-out),
+      color 120ms var(--ease-out);
+  }
+
+  .group:hover .mega-icon-interview {
+    background-color: var(--color-interview);
+    color: var(--color-interview-ink);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .group:hover .menu-marker.mark-red {
+      background-color: var(--color-pale-red-bg);
+      color: var(--color-pale-red-text);
+    }
+    .group:hover .menu-marker.mark-blue {
+      background-color: var(--color-pale-blue-bg);
+      color: var(--color-pale-blue-text);
+    }
+    .group:hover .menu-marker.mark-green {
+      background-color: var(--color-positive-bg);
+      color: var(--color-positive-text);
+    }
+    .group:hover .menu-marker.mark-yellow {
+      background-color: var(--color-pale-yellow-bg);
+      color: var(--color-pale-yellow-text);
+    }
+    .group:hover .menu-marker.mark-cyan {
+      background-color: var(--color-pale-cyan-bg);
+      color: var(--color-pale-cyan-text);
+    }
+    .group:hover .menu-marker.mark-teal {
+      background-color: var(--color-pale-teal-bg);
+      color: var(--color-pale-teal-text);
+    }
+    .group:hover .menu-marker.mark-indigo {
+      background-color: var(--color-pale-indigo-bg);
+      color: var(--color-pale-indigo-text);
+    }
+    .group:hover .menu-marker.mark-violet {
+      background-color: var(--color-pale-violet-bg);
+      color: var(--color-pale-violet-text);
+    }
+    .group:hover .menu-marker.mark-slate {
+      background-color: var(--color-pale-slate-bg);
+      color: var(--color-pale-slate-text);
+    }
+    .group:hover .menu-marker.mark-lime {
+      background-color: var(--color-pale-lime-bg);
+      color: var(--color-pale-lime-text);
+    }
+    .group:hover .menu-marker.mark-orange {
+      background-color: var(--color-pale-orange-bg);
+      color: var(--color-pale-orange-text);
+    }
+    .group:hover .menu-marker.mark-rose {
+      background-color: var(--color-pale-rose-bg);
+      color: var(--color-pale-rose-text);
+    }
+    .group:hover .menu-marker.mark-fuchsia {
+      background-color: var(--color-pale-fuchsia-bg);
+      color: var(--color-pale-fuchsia-text);
+    }
+    .group:hover .menu-marker.mark-neutral {
+      background-color: var(--color-surface-alt);
+      color: var(--color-text);
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .mega-panel,
-    .mega-caret {
+    .mega-caret,
+    .menu-marker,
+    .mega-icon {
       transition: none;
     }
   }

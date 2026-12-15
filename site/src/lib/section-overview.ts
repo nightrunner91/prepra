@@ -32,7 +32,7 @@ const sectionDescriptions: Record<string, string> = {
     "Продуктовое мышление, метрики, эксперименты и дизайн-инженерия",
 };
 
-const sectionColors: Record<string, SectionMark> = {
+export const sectionColors: Record<string, SectionMark> = {
   javascript: "yellow",
   algorithms: "lime",
   typescript: "blue",
