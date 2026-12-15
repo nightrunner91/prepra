@@ -1,0 +1,105 @@
+---
+import { ArrowRight } from "@phosphor-icons/react";
+import { withBase } from "../../lib/urls";
+---
+
+<section class="border-t-[3px] border-border bg-canvas">
+  <div
+    class="mx-auto flex w-full max-w-5xl flex-col items-center px-6 py-20 text-center lg:px-12 lg:py-32"
+  >
+    <p class="eyebrow text-accent-strong">Следующий шаг — за тобой</p>
+    <h2
+      class="mt-4 font-mono text-4xl font-extrabold uppercase leading-[0.95] tracking-tight text-text sm:text-6xl lg:text-8xl"
+    >
+      Пора проверить себя
+    </h2>
+    <p
+      class="mt-6 max-w-xl text-base font-medium leading-relaxed text-text-secondary sm:text-lg"
+    >
+      Начни с базы или сразу пройди интервью и посмотри, где просядешь.
+    </p>
+
+    <div class="mt-8 flex flex-col gap-3 sm:flex-row">
+      <a href={withBase("/javascript")} class="btn btn-lg btn-primary group">
+        Начать с JavaScript
+        <ArrowRight
+          size={16}
+          weight="bold"
+          className="transition-transform group-hover:translate-x-1"
+        />
+      </a>
+      <a href={withBase("/interview")} class="btn btn-lg btn-secondary group">
+        Пройти интервью
+        <ArrowRight
+          size={16}
+          weight="bold"
+          className="transition-transform group-hover:translate-x-1"
+        />
+      </a>
+    </div>
+
+    <!-- Пиксельный указатель: общественное достояние, Wikimedia Commons
+         (Mouse-cursor-hand-pointer.svg), перекрашен под тему сайта. -->
+    <svg
+      viewBox="14 0 18 24"
+      class="cta-cursor mt-14 h-auto w-36 sm:w-44"
+      shape-rendering="crispEdges"
+      aria-hidden="true"
+    >
+      <path
+        d="M19 1h2v1h1v4h2v1h3v1h2v1h1v1h1v7h-1v3h-1v3H19v-3h-1v-2h-1v-2h-1v-2h-1v-1h-1v-3h3v1h1V2h1"
+        fill="var(--color-border)"
+      />
+      <path
+        d="M21 2v9h1V7h2v4h1V8h2v4h1V9h1v1h1v7h-1v3h-1v2h-8v-2h-1v-2h-1v-2h-1v-2h-1v-1h-1v-2h2v1h1v1h1V2"
+        fill="var(--color-accent)"
+      />
+    </svg>
+  </div>
+</section>
+
+<style>
+  .cta-cursor {
+    opacity: 0;
+    transform: translateY(32px);
+    transition:
+      opacity 600ms var(--ease-out),
+      transform 700ms var(--ease-out);
+  }
+
+  .cta-cursor.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cta-cursor {
+      opacity: 1;
+      transform: none;
+      transition: none;
+    }
+  }
+</style>
+
+<script>
+  const cursor = document.querySelector<SVGElement>(".cta-cursor");
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  if (cursor) {
+    if (reduceMotion.matches || typeof IntersectionObserver === "undefined") {
+      cursor.classList.add("is-visible");
+    } else {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            entry.target.classList.add("is-visible");
+            observer.disconnect();
+          }
+        },
+        { threshold: 0.2 },
+      );
+      observer.observe(cursor);
+    }
+  }
+</script>

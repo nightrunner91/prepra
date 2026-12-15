@@ -69,7 +69,11 @@ export interface DailyQuestionItem {
   answer: string | null;
   sectionId: string;
   sectionLabel: string;
+  sectionDescription: string;
+  sectionColor: SectionMark;
+  sectionIcon?: Section["icon"];
   articleSlug: string;
+  articleCount: number;
 }
 
 /** Разделы теории со счётчиками статей и вопросов. Считается на этапе сборки. */
@@ -119,7 +123,11 @@ export async function getDailyQuestion(
           answer: article.data.answers?.[index] ?? null,
           sectionId: section.id,
           sectionLabel: section.label,
+          sectionDescription: section.description,
+          sectionColor: section.color,
+          sectionIcon: section.icon,
           articleSlug: article.id,
+          articleCount: section.articleCount,
         });
       }
     }

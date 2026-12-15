@@ -1,5 +1,11 @@
 ---
-import { ArrowRight, QuestionMark } from "@phosphor-icons/react";
+import {
+  ArrowUpRight,
+  Eye,
+  EyeSlash,
+  QuestionMark,
+} from "@phosphor-icons/react";
+import { SECTION_MARK_CLASSES } from "../../lib/section-marks";
 import { withBase } from "../../lib/urls";
 
 interface Props {
@@ -8,11 +14,18 @@ interface Props {
     answer: string | null;
     sectionId: string;
     sectionLabel: string;
+    sectionDescription: string;
+    sectionColor: import("../../lib/section-marks").SectionMark;
+    sectionIcon?: import("@phosphor-icons/react").Icon;
     articleSlug: string;
+    articleCount: number;
   };
 }
 
 const { question } = Astro.props;
+const Icon = question.sectionIcon;
+const sectionHref = withBase(`/${question.sectionId}`);
+const articleHref = withBase(`/${question.sectionId}/${question.articleSlug}`);
 
 function escapeHtml(text: string): string {
   return text
@@ -29,65 +42,276 @@ function renderInline(text: string): string {
 ---
 
 <section class="border-y-[3px] border-border">
-  <div class="px-6 py-12 lg:px-12 lg:py-20">
-    <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <QuestionMark
-        size={18}
-        weight="bold"
-        className="text-accent-strong"
-        aria-hidden="true"
-      />
-      <h2 class="eyebrow text-accent-strong">Вопрос дня</h2>
-      <a
-        href={withBase(`/${question.sectionId}`)}
-        class="border-b-2 border-current eyebrow text-text-secondary transition-colors hover:border-accent-strong hover:text-accent-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text"
-      >
-        {question.sectionLabel}
-      </a>
+  <div class="grid lg:grid-cols-2">
+    <div
+      class="flex flex-col justify-center px-6 py-12 lg:px-12 lg:py-20"
+    >
+      <div class="flex flex-col justify-center">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <span
+            class="flex size-5 shrink-0 items-center justify-center bg-accent-strong text-white"
+          >
+            <QuestionMark
+              size={14}
+              weight="bold"
+              className="text-white"
+              aria-hidden="true"
+            />
+          </span>
+          <h2 class="eyebrow text-accent-strong">Вопрос дня</h2>
+          <span class="eyebrow text-text-secondary">
+            {question.sectionLabel}
+          </span>
+        </div>
+
+        <p
+          id="daily-question-text"
+          class="mt-6 max-w-[48ch] font-mono text-xl font-bold leading-snug tracking-tight text-text sm:text-2xl lg:text-3xl"
+          set:html={renderInline(question.text)}
+        />
+
+        {
+          question.answer && (
+            <details class="group mt-8" data-details>
+              <summary class="inline-flex w-fit cursor-pointer list-none items-center py-3 eyebrow text-text transition-colors hover:text-accent-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text">
+                <span class="inline-flex items-center gap-2 group-open:hidden">
+                  <Eye size={18} weight="bold" aria-hidden="true" />
+                  Показать ответ
+                </span>
+                <span class="hidden items-center gap-2 group-open:inline-flex">
+                  <EyeSlash size={18} weight="bold" aria-hidden="true" />
+                  Скрыть ответ
+                </span>
+              </summary>
+              <div class="details-content overflow-hidden">
+                <div class="pt-5">
+                  <p class="max-w-[65ch] text-base leading-relaxed text-text-secondary">
+                    <Fragment set:html={renderInline(question.answer)} />{" "}
+                    <a
+                      id="daily-question-link"
+                      href={articleHref}
+                      class="inline-block border-b-2 border-border font-mono text-xs font-bold uppercase tracking-wider text-text transition-colors hover:border-accent-strong hover:text-accent-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text"
+                    >
+                      Читать статью
+                    </a>
+                  </p>
+                </div>
+              </div>
+            </details>
+          )
+        }
+      </div>
     </div>
 
-    <p
-      id="daily-question-text"
-      class="mt-6 max-w-[48ch] font-mono text-xl font-bold leading-snug tracking-tight text-text sm:text-2xl lg:text-3xl"
-      set:html={renderInline(question.text)}
-    />
+    <aside
+      class="topic-card group/topic relative flex overflow-hidden border-t-[3px] border-border bg-surface lg:border-l-[3px] lg:border-t-0"
+      aria-label="Тема вопроса"
+      data-topic-card
+      data-section-id={question.sectionId}
+      data-index-url={withBase("/theory-index.json")}
+      data-total-articles={question.articleCount}
+    >
+      <a
+        href={sectionHref}
+        class="relative flex w-full flex-col justify-center px-6 py-12 focus:outline-none lg:px-12 lg:py-20"
+      >
+        <ArrowUpRight
+          size={28}
+          weight="bold"
+          aria-hidden="true"
+          className="topic-arrow absolute right-6 top-6 shrink-0 text-text-tertiary"
+        />
+        <p class="eyebrow text-text-tertiary">Тема вопроса</p>
 
-    {
-      question.answer && (
-        <details class="group mt-8" data-details>
-          <summary class="inline-flex w-fit cursor-pointer list-none items-center gap-2 border-b-2 border-border eyebrow text-text transition-colors hover:border-accent-strong hover:text-accent-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text">
-            <span class="group-open:hidden">Показать ответ</span>
-            <span class="hidden group-open:inline">Скрыть ответ</span>
-          </summary>
-          <div class="details-content overflow-hidden">
-            <div class="pt-5">
-              <p class="max-w-[65ch] text-base leading-relaxed text-text-secondary">
-                <Fragment set:html={renderInline(question.answer)} />
-                {" "}
-                <a
-                  id="daily-question-link"
-                  href={withBase(`/${question.sectionId}/${question.articleSlug}`)}
-                  class="group/link inline-block border-b-2 border-border font-mono text-xs font-normal uppercase tracking-wider text-text transition-colors hover:border-accent-strong hover:text-accent-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text"
+        <div class="mt-5 flex items-start gap-4">
+          <span class="flex min-w-0 items-center gap-4">
+            {
+              Icon && (
+                <span
+                  class={`flex size-12 shrink-0 items-center justify-center border-[3px] border-border ${SECTION_MARK_CLASSES[question.sectionColor]}`}
                 >
-                  Читать статью
-                  <ArrowRight
-                    size={12}
-                    weight="bold"
-                    className="inline-block align-middle transition-transform group-hover/link:translate-x-1"
-                  />
-                </a>
-              </p>
+                  <Icon size={24} weight="bold" aria-hidden="true" />
+                </span>
+              )
+            }
+            <span
+              class="font-mono text-2xl font-extrabold uppercase leading-tight tracking-tight text-text transition-colors group-hover/topic:text-accent-strong"
+            >
+              {question.sectionLabel}
+            </span>
+          </span>
+        </div>
+
+        <p class="mt-4 text-base leading-relaxed text-text-secondary">
+          {question.sectionDescription}
+        </p>
+
+        <div class="mt-6">
+          <div class="flex items-center justify-between gap-4">
+            <p class="eyebrow text-text-tertiary">Прогресс по разделу</p>
+            <p
+              data-topic-percent
+              class="font-mono text-sm font-bold tabular-nums text-accent-strong"
+            >
+              —
+            </p>
+          </div>
+          <div
+            data-topic-bar
+            class="mt-2 h-2.5 w-full border-2 border-border bg-surface-alt"
+            role="progressbar"
+            aria-label="Прогресс по разделу"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="0"
+            aria-valuetext="Прогресс загружается"
+          >
+            <div
+              data-topic-fill
+              class="h-full origin-left bg-accent transition-transform duration-300 motion-reduce:transition-none"
+              style="transform: scaleX(0)"
+            >
             </div>
           </div>
-        </details>
-      )
-    }
+          <p class="mt-2 text-sm font-medium text-text-secondary">
+            Прочитано <span data-topic-read>—</span> из {question.articleCount}
+          </p>
+        </div>
+      </a>
+
+      <div
+        class="topic-reveal pointer-events-none absolute inset-0 flex flex-col justify-center bg-surface px-6 py-12 lg:px-12 lg:py-20"
+        aria-hidden="true"
+      >
+        <ArrowUpRight
+          size={28}
+          weight="bold"
+          aria-hidden="true"
+          className="topic-arrow absolute right-6 top-6 shrink-0 text-text-tertiary"
+        />
+        <p class="eyebrow text-text-tertiary">Тема вопроса</p>
+
+        <div class="mt-5 flex items-start gap-4">
+          <span class="flex min-w-0 items-center gap-4">
+            {
+              Icon && (
+                <span
+                  class={`flex size-12 shrink-0 items-center justify-center border-[3px] border-border ${SECTION_MARK_CLASSES[question.sectionColor]}`}
+                >
+                  <Icon size={24} weight="bold" aria-hidden="true" />
+                </span>
+              )
+            }
+            <span
+              class="font-mono text-2xl font-extrabold uppercase leading-tight tracking-tight text-text transition-colors group-hover/topic:text-accent-strong"
+            >
+              {question.sectionLabel}
+            </span>
+          </span>
+        </div>
+
+        <p class="mt-4 text-base leading-relaxed text-text-secondary">
+          {question.sectionDescription}
+        </p>
+
+        <div class="mt-6">
+          <div class="flex items-center justify-between gap-4">
+            <p class="eyebrow text-text-tertiary">Прогресс по разделу</p>
+            <p
+              data-topic-percent
+              class="font-mono text-sm font-bold tabular-nums text-accent-strong"
+            >
+              —
+            </p>
+          </div>
+          <div
+            data-topic-bar
+            class="mt-2 h-2.5 w-full border-2 border-border bg-surface-alt"
+            role="progressbar"
+            aria-label="Прогресс по разделу"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="0"
+            aria-valuetext="Прогресс загружается"
+          >
+            <div
+              data-topic-fill
+              class="h-full origin-left bg-accent transition-transform duration-300 motion-reduce:transition-none"
+              style="transform: scaleX(0)"
+            >
+            </div>
+          </div>
+          <p class="mt-2 text-sm font-medium text-text-secondary">
+            Прочитано <span data-topic-read>—</span> из {question.articleCount}
+          </p>
+        </div>
+      </div>
+    </aside>
   </div>
 </section>
 
 <style>
   summary::-webkit-details-marker {
     display: none;
+  }
+
+  /* Инверсная копия карточки: выезжает сверху по мере наведения.
+     Внутри переопределены только цветовые токены, поэтому разметка
+     и раскладка совпадают с базовым слоем один в один. */
+  .topic-reveal {
+    --color-surface: var(--color-invert-bg);
+    --color-border: var(--color-invert-line);
+    --color-text: var(--color-invert-text);
+    --color-text-secondary: color-mix(
+      in srgb,
+      var(--color-invert-text) 78%,
+      var(--color-invert-bg)
+    );
+    --color-text-tertiary: color-mix(
+      in srgb,
+      var(--color-invert-text) 58%,
+      var(--color-invert-bg)
+    );
+    --color-surface-alt: color-mix(
+      in srgb,
+      var(--color-invert-text) 16%,
+      var(--color-invert-bg)
+    );
+    --color-accent: var(--color-invert-accent);
+    --color-accent-strong: var(--color-invert-accent);
+    --color-accent-ink: var(--color-invert-bg);
+    clip-path: inset(0 0 100% 0);
+    transition: clip-path 420ms cubic-bezier(0.23, 1, 0.32, 1);
+    will-change: clip-path;
+  }
+
+  .topic-card:hover .topic-reveal,
+  .topic-card:focus-within .topic-reveal {
+    clip-path: inset(0 0 0 0);
+  }
+
+  .topic-arrow {
+    transition:
+      color 140ms var(--ease-out),
+      transform 140ms var(--ease-out);
+  }
+
+  .topic-card:hover .topic-arrow,
+  .topic-card:focus-within .topic-arrow {
+    color: var(--color-text);
+    transform: translate(2px, -2px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .topic-reveal,
+    .topic-arrow {
+      transition: none;
+    }
+
+    .topic-card:hover .topic-arrow,
+    .topic-card:focus-within .topic-arrow {
+      transform: none;
+    }
   }
 </style>
 
@@ -97,6 +321,7 @@ function renderInline(text: string): string {
 
     document
       .querySelectorAll<HTMLDetailsElement>("details[data-details]")
+
       .forEach((details) => {
         const summary = details.querySelector("summary");
         const content = details.querySelector<HTMLElement>(".details-content");
@@ -142,4 +367,87 @@ function renderInline(text: string): string {
         });
       });
   })();
+</script>
+
+<script>
+  import { plural } from "../../lib/plural";
+  import { getReadArticles } from "../../lib/readState";
+  import {
+    fetchTheoryIndex,
+    subscribeTheoryProgress,
+    type TheoryProgressArticle,
+  } from "../../lib/theory-progress";
+
+  const card = document.querySelector<HTMLElement>("[data-topic-card]");
+
+  if (card) {
+    const sectionId = card.dataset.sectionId ?? "";
+    const indexUrl = card.dataset.indexUrl ?? "";
+    const totalArticles = Number(card.dataset.totalArticles) || 0;
+
+    const percentEls = card.querySelectorAll<HTMLElement>(
+      "[data-topic-percent]",
+    );
+    const barEls = card.querySelectorAll<HTMLElement>("[data-topic-bar]");
+    const fillEls = card.querySelectorAll<HTMLElement>("[data-topic-fill]");
+    const readEls = card.querySelectorAll<HTMLElement>("[data-topic-read]");
+
+    let articles: TheoryProgressArticle[] = [];
+
+    const render = () => {
+      const readIds = new Set(
+        getReadArticles().filter((id): id is string => typeof id === "string"),
+      );
+      const indexed = articles.filter(
+        (article) => article.section === sectionId,
+      );
+      const total = indexed.length || totalArticles;
+      const read = indexed.length
+        ? indexed.reduce(
+            (sum, article) => sum + (readIds.has(article.href) ? 1 : 0),
+            0,
+          )
+        : Math.min(
+            [...readIds].filter((id) => id.includes(`/${sectionId}/`)).length,
+            total,
+          );
+      const safeRead = Math.min(read, total);
+      const percent =
+        total === 0 ? 0 : Math.min(100, Math.round((safeRead / total) * 100));
+
+      percentEls.forEach((el) => {
+        el.textContent = `${percent}%`;
+      });
+      readEls.forEach((el) => {
+        el.textContent = String(safeRead);
+      });
+      fillEls.forEach((el) => {
+        el.style.transform = `scaleX(${percent / 100})`;
+      });
+
+      const valueText = `Прочитано ${safeRead} из ${total} ${plural(
+        total,
+        "статьи",
+        "статей",
+        "статей",
+      )}`;
+      barEls.forEach((el) => {
+        el.setAttribute("aria-valuenow", String(percent));
+        el.setAttribute("aria-valuetext", valueText);
+      });
+    };
+
+    render();
+
+    fetchTheoryIndex(indexUrl)
+      .then((items) => {
+        articles = items;
+        render();
+      })
+      .catch(() => {
+        // Индекс не загрузился: остаётся оценка по localStorage.
+      });
+
+    subscribeTheoryProgress(render);
+  }
 </script>

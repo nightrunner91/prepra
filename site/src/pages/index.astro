@@ -4,6 +4,7 @@ import Hero from "../components/content/Hero.astro";
 import SectionIndex from "../components/content/SectionIndex.astro";
 import DailyQuestion from "../components/content/DailyQuestion.astro";
 import FAQ from "../components/content/FAQ.astro";
+import FinalCta from "../components/content/FinalCta.astro";
 import { withBase } from "../lib/urls";
 import {
   getDailyQuestion,
@@ -138,4 +139,5 @@ const jsonLd = [
 
   <FAQ items={faqItems} />
 
+  <FinalCta />
 </BaseLayout>
