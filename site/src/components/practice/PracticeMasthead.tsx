@@ -1,4 +1,4 @@
-import { Barbell, Shuffle, Target } from "@phosphor-icons/react";
+import { Shuffle, Target, Terminal } from "@phosphor-icons/react";
 import {
   TOPICS,
   getCodeTaskCount,
@@ -79,7 +79,7 @@ export function PracticeMasthead({
           <div className="min-w-0">
             <div className="page-head-row">
               <span className="page-title-mark" aria-hidden="true">
-                <Barbell size={22} weight="bold" className="size-5 lg:size-6" />
+                <Terminal size={22} weight="bold" className="size-5 lg:size-6" />
               </span>
               <h1 className="page-title">Практика</h1>
             </div>

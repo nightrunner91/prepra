@@ -1,6 +1,7 @@
 import {
   ArrowCounterClockwise,
   ArrowRight,
+  Chats,
   Microphone,
 } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
@@ -174,7 +175,7 @@ export function InterviewMasthead({
           <div className="min-w-0">
             <div className="page-head-row">
               <span className="page-title-mark" aria-hidden="true">
-                <Microphone size={22} weight="bold" className="size-5 lg:size-6" />
+                <Chats size={22} weight="bold" className="size-5 lg:size-6" />
               </span>
               <h1 className="page-title">Интервью</h1>
             </div>

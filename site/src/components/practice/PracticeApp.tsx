@@ -531,7 +531,7 @@ export function PracticeApp() {
             </div>
           ) : (
             <>
-              <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+              <div className="mt-6 grid gap-6 sm:grid-cols-2 xl:grid-cols-3 xl:gap-8 2xl:grid-cols-4">
                 {visibleTasks.map((task, index) => (
                   <div
                     key={task.id}

@@ -118,7 +118,7 @@ const formats = [
                 class="row-icon flex aspect-square shrink-0 items-center justify-center"
                 aria-hidden="true"
               >
-                <span class="row-icon-box flex h-full w-full items-center justify-center">
+                <span class="row-icon-box flex h-full w-full items-center justify-center border-[3px] border-border">
                   <Icon size={64} />
                 </span>
               </span>
@@ -268,12 +268,7 @@ const formats = [
     align-items: center;
     justify-content: center;
     background-color: var(--row-bg);
-    border-style: solid;
-    border-width: 3px;
-    border-color: transparent;
-    transition:
-      background-color 200ms var(--ease-out),
-      border 200ms var(--ease-out);
+    transition: background-color 200ms var(--ease-out);
   }
   .row-icon svg {
     width: var(--icon);
@@ -304,7 +299,6 @@ const formats = [
   .format-row:focus-visible .row-icon-box,
   .format-row:active .row-icon-box {
     background-color: var(--row-bg-hover);
-    border-color: var(--color-border);
   }
   .format-row:hover .row-note,
   .format-row:hover .row-meta,

@@ -307,7 +307,7 @@ export function StartView({
         </div>
       ) : (
         <div
-          className={`grid gap-5 md:grid-cols-2 xl:grid-cols-3 ${customOpen ? "mt-5" : ""}`}
+          className={`grid gap-6 md:grid-cols-2 xl:grid-cols-4 xl:gap-8 ${customOpen ? "mt-5" : ""}`}
           aria-busy={loading}
         >
           {!indexReady &&
@@ -369,7 +369,7 @@ export function StartView({
           aria-label="Запуск своего сета"
           className="fixed inset-x-0 bottom-0 z-40 border-t-[3px] border-border bg-canvas"
         >
-          <div className="flex w-full flex-wrap items-center justify-between gap-3 px-6 py-3 lg:px-12" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
+          <div className="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-12" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
             <div className="min-w-0 eyebrow text-text-secondary">
               {sections.length > 0
                 ? `${sections.length} ${sectionWord(sections.length)}`
