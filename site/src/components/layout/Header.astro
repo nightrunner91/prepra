@@ -2,6 +2,7 @@
 import { List, MagnifyingGlass } from "@phosphor-icons/react";
 import { withBase } from "../../lib/urls";
 import AuthMenu from "../account/AuthMenu.astro";
+import HeaderNav from "./HeaderNav.astro";
 import Logo from "./Logo.astro";
 import SearchInput from "./SearchInput.astro";
 import { SearchModal } from "./SearchModal.tsx";
@@ -13,31 +14,34 @@ import { ThemeToggle } from "./ThemeToggle.tsx";
   class="sticky top-0 z-50 border-b-[3px] border-border bg-canvas"
 >
   <div
-    class="mx-auto flex h-[var(--header-h)] items-center justify-between gap-4 px-6"
+    class="mx-auto flex h-[var(--header-h)] items-center justify-between gap-4 px-4 sm:px-6 lg:grid lg:grid-cols-[1fr_auto_1fr]"
   >
-    <a href={withBase("/")} class="logo-link">
+    <a href={withBase("/")} class="logo-link justify-self-start">
       <Logo class="h-9" />
     </a>
 
-    <div class="flex items-center justify-end gap-2">
+    <HeaderNav />
+
+    <div class="flex items-center justify-end gap-2 lg:justify-self-end">
       <SearchInput />
-
-      <ThemeToggle client:load />
-
-      <AuthMenu />
 
       <button
         type="button"
         data-open-search
-        class="icon-btn sm:hidden"
+        class="icon-btn lg:hidden"
         aria-label="Поиск по сайту"
+        aria-haspopup="dialog"
       >
         <MagnifyingGlass size={18} weight="bold" />
       </button>
 
+      <ThemeToggle client:load />
+
       <button id="mobile-menu-btn" class="icon-btn lg:hidden" aria-label="Menu">
         <List size={18} weight="bold" />
       </button>
+
+      <AuthMenu />
     </div>
   </div>
 </header>

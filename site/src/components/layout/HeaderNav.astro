@@ -1,29 +1,310 @@
 ---
+import { ArrowRight, CaretDown } from "@phosphor-icons/react";
+import { PRESETS } from "../../lib/mock-interview/presets";
 import { getActivePage } from "../../lib/nav";
+import { plural } from "../../lib/plural";
+import { TOPICS } from "../../lib/practice";
+import { SECTION_GROUPS, sections } from "../../lib/sections";
 import { withBase } from "../../lib/urls";
 
 const tabs = [
-  { id: "theory", label: "Теория", href: withBase("/theory") },
-  { id: "practice", label: "Практика", href: withBase("/practice") },
-  { id: "interview", label: "Интервью", href: withBase("/interview") },
-];
+  {
+    id: "theory",
+    label: "Теория",
+    href: withBase("/theory"),
+    hint: "Разделы теории",
+    allLabel: "Все разделы",
+  },
+  {
+    id: "practice",
+    label: "Практика",
+    href: withBase("/practice"),
+    hint: "Темы практики",
+    allLabel: "Все задачи",
+  },
+  {
+    id: "interview",
+    label: "Интервью",
+    href: withBase("/interview"),
+    hint: "Типы интервью",
+    allLabel: "Все интервью",
+  },
+] as const;
+
+const theoryGroups = SECTION_GROUPS.map((group) => ({
+  ...group,
+  items: sections.filter((section) => section.group === group.id),
+}));
 
 const activePage = getActivePage(Astro.url.pathname);
 ---
 
 <nav
   aria-label="Разделы платформы"
-  class="hidden justify-self-center items-center gap-3 lg:flex"
+  class="relative hidden h-full items-center justify-self-center gap-1 lg:flex"
 >
   {
     tabs.map((tab) => (
-      <a
-        href={tab.href}
-        aria-current={activePage === tab.id ? "page" : undefined}
-        class="inline-flex items-center px-4 py-2 font-mono text-base font-extrabold uppercase tracking-wide text-text transition-opacity duration-100 hover:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-strong aria-[current=page]:bg-accent aria-[current=page]:text-accent-ink aria-[current=page]:hover:opacity-100"
-      >
-        {tab.label}
-      </a>
+      <div class="mega-item flex h-full items-center" data-mega-item>
+        <a
+          href={tab.href}
+          aria-current={activePage === tab.id ? "page" : undefined}
+          aria-expanded="false"
+          aria-controls={`mega-panel-${tab.id}`}
+          class="mega-trigger inline-flex items-center gap-1.5 px-4 py-2 font-mono text-base font-extrabold uppercase tracking-wide text-text transition-colors duration-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-strong aria-[current=page]:bg-accent aria-[current=page]:text-accent-ink"
+        >
+          {tab.label}
+          <CaretDown
+            size={12}
+            weight="bold"
+            aria-hidden="true"
+            class="mega-caret transition-transform duration-150"
+          />
+        </a>
+
+        <div
+          id={`mega-panel-${tab.id}`}
+          class="mega-panel"
+          data-panel={tab.id}
+        >
+          <div class="border-[3px] border-border bg-surface p-6 shadow-[8px_8px_0px_var(--color-border)] xl:p-8">
+            <div class="mb-5 flex items-baseline justify-between gap-6 border-b-2 border-border pb-4">
+              <p class="eyebrow text-text-tertiary">{tab.hint}</p>
+              <a
+                href={tab.href}
+                class="group inline-flex items-center gap-1.5 font-mono text-xs font-bold uppercase tracking-wider text-text-secondary transition-colors hover:text-text"
+              >
+                {tab.allLabel}
+                <ArrowRight
+                  size={12}
+                  weight="bold"
+                  aria-hidden="true"
+                  class="transition-transform duration-150 group-hover:translate-x-0.5"
+                />
+              </a>
+            </div>
+
+            {tab.id === "theory" && (
+              <div class="grid grid-cols-3 gap-x-8 gap-y-6">
+                {theoryGroups.map((group) => (
+                  <div>
+                    <h3 class="eyebrow border-b border-border pb-3 text-text-tertiary">
+                      {group.label}
+                    </h3>
+                    <ul class="mt-2 space-y-0.5">
+                      {group.items.map((section) => {
+                        const Icon = section.icon;
+                        return (
+                          <li>
+                            <a
+                              href={withBase(`/${section.id}`)}
+                              class="group flex items-center gap-3 border-2 border-transparent px-2 py-2 transition-colors hover:border-border hover:bg-surface-alt"
+                            >
+                              <span
+                                class="flex size-8 shrink-0 items-center justify-center border-2 border-border bg-surface-alt text-text transition-colors group-hover:bg-accent group-hover:text-accent-ink"
+                                aria-hidden="true"
+                              >
+                                <Icon size={16} weight="bold" />
+                              </span>
+                              <span class="font-mono text-sm font-bold uppercase leading-tight tracking-wide text-text-secondary transition-colors group-hover:text-text">
+                                {section.label}
+                              </span>
+                            </a>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {tab.id === "practice" && (
+              <div class="grid grid-cols-3 gap-1">
+                {TOPICS.map((topic) => (
+                  <a
+                    href={withBase(`/practice?topic=${topic.id}`)}
+                    class="group flex items-start gap-3 border-2 border-transparent p-3 transition-colors hover:border-border hover:bg-surface-alt"
+                  >
+                    <span
+                      class={`flex size-8 shrink-0 items-center justify-center border-2 border-border mark-${topic.color}`}
+                      aria-hidden="true"
+                    >
+                      <span class="size-2 bg-current" />
+                    </span>
+                    <span class="min-w-0">
+                      <span class="block font-mono text-sm font-bold uppercase leading-tight tracking-wide text-text">
+                        {topic.label}
+                      </span>
+                      <span class="mt-1 block text-xs font-medium leading-relaxed text-text-secondary">
+                        {topic.description}
+                      </span>
+                    </span>
+                  </a>
+                ))}
+              </div>
+            )}
+
+            {tab.id === "interview" && (
+              <div class="grid grid-cols-3 gap-1">
+                {PRESETS.map((preset, index) => (
+                  <a
+                    href={withBase(`/interview?preset=${preset.id}`)}
+                    class="group flex items-start gap-3 border-2 border-transparent p-3 transition-colors hover:border-border hover:bg-surface-alt"
+                  >
+                    <span
+                      class="flex size-8 shrink-0 items-center justify-center border-2 border-border bg-surface-alt font-mono text-xs font-bold tabular-nums text-text-secondary transition-colors group-hover:bg-accent group-hover:text-accent-ink"
+                      aria-hidden="true"
+                    >
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                    <span class="min-w-0">
+                      <span class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                        <span class="font-mono text-sm font-bold uppercase leading-tight tracking-wide text-text">
+                          {preset.title}
+                        </span>
+                        <span class="eyebrow text-text-tertiary">
+                          {preset.count}{" "}
+                          {plural(preset.count, "вопрос", "вопроса", "вопросов")}
+                        </span>
+                      </span>
+                      <span class="mt-1 block text-xs font-medium leading-relaxed text-text-secondary">
+                        {preset.description}
+                      </span>
+                    </span>
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
     ))
   }
 </nav>
+
+<script>
+  const items = Array.from(
+    document.querySelectorAll<HTMLElement>("[data-mega-item]"),
+  );
+
+  if (items.length > 0) {
+    const canHover = window.matchMedia(
+      "(hover: hover) and (pointer: fine)",
+    ).matches;
+    let closeTimer: number | undefined;
+
+    const setOpen = (item: HTMLElement, open: boolean) => {
+      item.dataset.open = String(open);
+      item
+        .querySelector<HTMLElement>("[aria-expanded]")
+        ?.setAttribute("aria-expanded", String(open));
+    };
+
+    const openItem = (item: HTMLElement) => {
+      for (const other of items) {
+        if (other !== item) setOpen(other, false);
+      }
+      setOpen(item, true);
+    };
+
+    const closeItem = (item: HTMLElement) => {
+      setOpen(item, false);
+    };
+
+    for (const item of items) {
+      item.dataset.open = "false";
+
+      item.addEventListener("mouseenter", () => {
+        if (!canHover) return;
+        window.clearTimeout(closeTimer);
+        openItem(item);
+      });
+
+      item.addEventListener("mouseleave", () => {
+        if (!canHover) return;
+        window.clearTimeout(closeTimer);
+        closeTimer = window.setTimeout(() => closeItem(item), 140);
+      });
+
+      item.addEventListener("focusin", () => {
+        window.clearTimeout(closeTimer);
+        openItem(item);
+      });
+
+      item.addEventListener("focusout", (event) => {
+        const next = event.relatedTarget as Node | null;
+        if (!next || !item.contains(next)) closeItem(item);
+      });
+
+      // По клику панель убираем без fade: иначе во время перехода
+      // браузер снимает старую шапку вместе с ещё видимым мегаменю.
+      item.querySelectorAll("a").forEach((link) => {
+        link.addEventListener("click", () => {
+          item.dataset.instant = "true";
+          closeItem(item);
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              delete item.dataset.instant;
+            });
+          });
+        });
+      });
+    }
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      const open = items.find((item) => item.dataset.open === "true");
+      if (!open) return;
+      closeItem(open);
+      open.querySelector<HTMLElement>("[aria-expanded]")?.focus();
+    });
+  }
+</script>
+
+<style>
+  .mega-item[data-open="true"] > .mega-trigger:not([aria-current="page"]) {
+    background-color: var(--color-surface-alt);
+  }
+
+  .mega-item[data-open="true"] .mega-caret {
+    transform: rotate(180deg);
+  }
+
+  /* Панель висит по центру навигации, а не отдельного пункта:
+     так широкое мегаменю не уезжает за край окна. */
+  .mega-panel {
+    position: absolute;
+    left: 50%;
+    top: 100%;
+    z-index: 50;
+    width: min(60rem, calc(100vw - 3rem));
+    padding-top: 0.75rem;
+    transform: translate(-50%, 6px);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      opacity 160ms var(--ease-out),
+      transform 160ms var(--ease-out),
+      visibility 160ms linear;
+  }
+
+  .mega-item[data-open="true"] > .mega-panel {
+    transform: translate(-50%, 0);
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  .mega-item[data-instant="true"] > .mega-panel {
+    transition: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mega-panel,
+    .mega-caret {
+      transition: none;
+    }
+  }
+</style>
