@@ -1,10 +1,15 @@
 import { GoogleLogo, SignOut, Trash, Warning } from "@phosphor-icons/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { authClient } from "../../lib/auth-client";
 import { clearAuthUserCache } from "../../lib/auth-cache";
 import { passwordErrorMessage } from "../../lib/auth-errors";
 import { PASSWORD_MIN } from "../../lib/auth-validation";
 import { clearProgressLocalStorage } from "../../lib/progress/local-keys";
+import {
+  getSyncStatus,
+  subscribeSyncStatus,
+  type SyncStatus,
+} from "../../lib/progress/sync";
 import { clearOfflineData, revokeOfflineAccess } from "../../lib/offline/access";
 import { OfflineSectionsPanel } from "../offline/OfflineSectionsPanel";
 import { AuthField } from "./AuthField";
@@ -33,6 +38,14 @@ const dateFormatter = new Intl.DateTimeFormat("ru-RU", {
   year: "numeric",
 });
 
+const SYNC_LABELS: Record<SyncStatus, string> = {
+  idle: "Проверяем синхронизацию…",
+  syncing: "Синхронизация…",
+  synced: "Прогресс синхронизирован",
+  error: "Есть неотправленные изменения или ошибка синхронизации",
+  offline: "Офлайн: изменения сохранятся на устройстве и отправятся позже",
+};
+
 export function AccountPanel({
   user,
   hasPassword: initialHasPassword,
@@ -56,6 +69,44 @@ export function AccountPanel({
   const [deletePassword, setDeletePassword] = useState("");
   const [deleteNotice, setDeleteNotice] = useState<Notice>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>(getSyncStatus());
+  const [exportBusy, setExportBusy] = useState(false);
+  const [exportNotice, setExportNotice] = useState<Notice>(null);
+
+  useEffect(() => {
+    setSyncStatus(getSyncStatus());
+    return subscribeSyncStatus(setSyncStatus);
+  }, []);
+
+  const exportProgress = async () => {
+    setExportBusy(true);
+    setExportNotice(null);
+
+    try {
+      const response = await fetch("/api/account/export", {
+        credentials: "same-origin",
+      });
+      if (!response.ok) throw new Error("failed");
+
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "prepra-progress.json";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setExportNotice({ kind: "ok", text: "Файл прогресса скачан." });
+    } catch {
+      setExportNotice({
+        kind: "error",
+        text: "Не удалось экспортировать прогресс. Попробуйте ещё раз.",
+      });
+    } finally {
+      setExportBusy(false);
+    }
+  };
 
   const changePassword = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -240,6 +291,13 @@ export function AccountPanel({
             <p className="mt-1 font-mono text-xs text-text-tertiary">
               Аккаунт создан {created}
             </p>
+            <p
+              className="mt-1 font-mono text-xs text-text-secondary"
+              role="status"
+              aria-live="polite"
+            >
+              {SYNC_LABELS[syncStatus]}
+            </p>
           </div>
         </div>
 
@@ -254,6 +312,36 @@ export function AccountPanel({
       </section>
 
       <OfflineSectionsPanel userId={user.id} />
+
+      <section className="panel p-6 lg:p-8" aria-labelledby="account-export">
+        <h2
+          id="account-export"
+          className="font-mono text-sm font-extrabold uppercase tracking-wider text-text"
+        >
+          Экспорт прогресса
+        </h2>
+        <p className="mt-2 max-w-lg text-sm text-text-secondary">
+          Скачать прочитанные статьи, тесты, практику и интервью в JSON.
+        </p>
+        {exportNotice && (
+          <p
+            className={
+              exportNotice.kind === "ok" ? "auth-note mt-4" : "auth-error mt-4"
+            }
+            role={exportNotice.kind === "ok" ? "status" : "alert"}
+          >
+            {exportNotice.text}
+          </p>
+        )}
+        <button
+          type="button"
+          className="btn btn-secondary btn-md mt-5"
+          disabled={exportBusy}
+          onClick={exportProgress}
+        >
+          {exportBusy ? "Экспортируем…" : "Скачать JSON"}
+        </button>
+      </section>
 
       <div className="panel divide-y-[3px] divide-border">
         <section className="p-6 lg:p-8" aria-labelledby="account-password">

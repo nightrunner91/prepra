@@ -12,6 +12,7 @@ import {
 } from '@phosphor-icons/react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { isArticleRead, markArticleRead } from '../../lib/readState';
+import { queueQuizSync } from '../../lib/progress/queue';
 
 type AnswerStatus = 'good' | 'unsure' | 'failed';
 
@@ -74,6 +75,14 @@ function loadQuizData(articleId: string): QuizData | null {
 function saveQuizData(articleId: string, data: QuizData): void {
   localStorage.setItem(storageKey(articleId), JSON.stringify(data));
   window.dispatchEvent(new CustomEvent('quiz:update'));
+
+  const answers: Record<string, AnswerStatus> = {};
+  for (const [index, status] of Object.entries(data.lastAttempt.answers)) {
+    if (status === 'good' || status === 'unsure' || status === 'failed') {
+      answers[String(index)] = status;
+    }
+  }
+  queueQuizSync(articleId, answers, data.lastAttempt.timestamp);
 }
 
 function timeAgo(timestamp: number): string {
@@ -155,10 +164,19 @@ export function QuizOverlay({ questions, customAnswers, articleId, nextArticle, 
   const overlayRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const data = loadQuizData(articleId);
-    if (data?.lastAttempt) {
-      setLastAttempt(data.lastAttempt);
-    }
+    const sync = () => {
+      const data = loadQuizData(articleId);
+      if (data?.lastAttempt) {
+        setLastAttempt(data.lastAttempt);
+      }
+    };
+    sync();
+    window.addEventListener('quiz:update', sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('quiz:update', sync);
+      window.removeEventListener('storage', sync);
+    };
   }, [articleId]);
 
   const startQuiz = useCallback(() => {

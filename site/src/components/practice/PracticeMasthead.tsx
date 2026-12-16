@@ -44,7 +44,7 @@ export function PracticeMasthead({
     },
   ];
 
-  let status = "Прогресс в браузере";
+  let status = "Прогресс загружается";
 
   if (ready) {
     if (total === 0) {

@@ -3,9 +3,13 @@ import type {
   InterviewHistoryEntry,
   InterviewSession,
 } from './types';
+import {
+  queueInterviewActiveSync,
+  queueInterviewCompleteSync,
+} from '../progress/queue';
 
-const ACTIVE_KEY = 'prepra:interview:active';
-const HISTORY_KEY = 'prepra:interview:history';
+export const ACTIVE_KEY = 'prepra:interview:active';
+export const HISTORY_KEY = 'prepra:interview:history';
 const HISTORY_CAP = 20;
 
 export const EMPTY_COUNTS: Record<AnswerStatus, number> = {
@@ -50,10 +54,12 @@ export function loadActiveSession(): InterviewSession | null {
 
 export function saveActiveSession(session: InterviewSession): void {
   localStorage.setItem(ACTIVE_KEY, JSON.stringify(session));
+  queueInterviewActiveSync(session);
 }
 
 export function clearActiveSession(): void {
   localStorage.removeItem(ACTIVE_KEY);
+  queueInterviewActiveSync(null);
 }
 
 function normalizeCounts(raw: unknown): Record<AnswerStatus, number> {
@@ -96,6 +102,7 @@ export function appendHistory(entry: InterviewHistoryEntry): void {
   const history = loadHistory();
   history.unshift(entry);
   localStorage.setItem(HISTORY_KEY, JSON.stringify(history.slice(0, HISTORY_CAP)));
+  queueInterviewCompleteSync(entry);
 }
 
 export function formatDuration(totalSeconds: number): string {

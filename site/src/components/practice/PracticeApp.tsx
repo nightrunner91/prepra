@@ -15,6 +15,7 @@ import {
 import {
   emptyProgress,
   loadProgress,
+  PRACTICE_UPDATE_EVENT,
   recordAttempt,
   resetTaskProgress,
   saveProgress,
@@ -95,6 +96,17 @@ export function PracticeApp() {
     setProgress(loaded);
     setProgressReady(true);
 
+    const syncProgress = () => {
+      const next = loadProgress();
+      if (JSON.stringify(next) === JSON.stringify(progressRef.current)) {
+        return;
+      }
+      progressRef.current = next;
+      setProgress(next);
+    };
+    window.addEventListener(PRACTICE_UPDATE_EVENT, syncProgress);
+    window.addEventListener("storage", syncProgress);
+
     const params = new URLSearchParams(window.location.search);
 
     const topicParam = params.get("topic");
@@ -136,6 +148,11 @@ export function PracticeApp() {
       url.searchParams.delete("random");
       window.history.replaceState({}, "", url);
     }
+
+    return () => {
+      window.removeEventListener(PRACTICE_UPDATE_EVENT, syncProgress);
+      window.removeEventListener("storage", syncProgress);
+    };
   }, []);
 
   useEffect(() => {

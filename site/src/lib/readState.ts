@@ -1,3 +1,5 @@
+import { queueReadSync } from "./progress/queue";
+
 export const READ_STORAGE_KEY = 'prepra:read-articles';
 
 export function getReadArticles(): string[] {
@@ -18,6 +20,7 @@ export function markArticleRead(articleId: string): void {
     current.push(articleId);
     localStorage.setItem(READ_STORAGE_KEY, JSON.stringify(current));
     window.dispatchEvent(new CustomEvent('read:update'));
+    queueReadSync(articleId, true);
   }
 }
 
@@ -32,5 +35,6 @@ export function toggleArticleRead(articleId: string): boolean {
   }
   localStorage.setItem(READ_STORAGE_KEY, JSON.stringify(current));
   window.dispatchEvent(new CustomEvent('read:update'));
+  queueReadSync(articleId, nextRead);
   return nextRead;
 }

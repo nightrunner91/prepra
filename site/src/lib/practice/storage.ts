@@ -1,3 +1,8 @@
+import {
+  queuePracticeDeleteSync,
+  queuePracticeSync,
+} from "../progress/queue";
+
 export type TaskStatus = "solved" | "failed";
 
 export interface TaskProgress {
@@ -55,11 +60,52 @@ export function loadProgress(): PracticeProgress {
 export function saveProgress(progress: PracticeProgress): void {
   if (typeof window === "undefined") return;
 
+  let previousTasks: Record<string, TaskProgress> | null = null;
+  try {
+    const raw = window.localStorage.getItem(PRACTICE_STORAGE_KEY);
+    const parsed = raw ? (JSON.parse(raw) as Partial<PracticeProgress>) : null;
+    if (parsed?.tasks && typeof parsed.tasks === "object") {
+      previousTasks = parsed.tasks;
+    }
+  } catch {
+    previousTasks = null;
+  }
+
   try {
     window.localStorage.setItem(PRACTICE_STORAGE_KEY, JSON.stringify(progress));
     window.dispatchEvent(new CustomEvent(PRACTICE_UPDATE_EVENT));
   } catch {
     // localStorage может быть недоступен в приватном режиме — не ломаем UI.
+  }
+
+  if (previousTasks === null) {
+    for (const [taskId, task] of Object.entries(progress.tasks)) {
+      queuePracticeSync(taskId, task);
+    }
+    return;
+  }
+
+  for (const [taskId, task] of Object.entries(progress.tasks)) {
+    const previous = previousTasks[taskId];
+    if (
+      !previous ||
+      previous.status !== task.status ||
+      previous.attempts !== task.attempts ||
+      previous.lastAt !== task.lastAt
+    ) {
+      queuePracticeSync(taskId, task);
+    }
+  }
+
+  const removed = Object.keys(previousTasks).filter(
+    (taskId) => !(taskId in progress.tasks),
+  );
+  if (Object.keys(progress.tasks).length === 0 && removed.length > 0) {
+    queuePracticeDeleteSync();
+  } else {
+    for (const taskId of removed) {
+      queuePracticeDeleteSync(taskId);
+    }
   }
 }
 

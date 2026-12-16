@@ -114,6 +114,23 @@ export function MockInterview({
     setReady(true);
   }, []);
 
+  useEffect(() => {
+    const syncFromStorage = () => {
+      const stored = loadActiveSession();
+      const active =
+        stored && stored.currentIndex < stored.questions.length ? stored : null;
+      setSession(active);
+      setHistory(loadHistory());
+    };
+
+    window.addEventListener("interview:update", syncFromStorage);
+    window.addEventListener("storage", syncFromStorage);
+    return () => {
+      window.removeEventListener("interview:update", syncFromStorage);
+      window.removeEventListener("storage", syncFromStorage);
+    };
+  }, []);
+
   const startWithIndex = useCallback(
     (data: MockInterviewQuestion[], config: InterviewConfig) => {
       const result = selectQuestions(

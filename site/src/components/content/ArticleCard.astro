@@ -77,19 +77,7 @@ const { title, description, href, tags = [], questionCount = 0 } = Astro.props;
 </div>
 
 <script>
-  const STORAGE_KEY = "prepra:read-articles";
-
-  function getReadArticles(): string[] {
-    try {
-      return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    } catch {
-      return [];
-    }
-  }
-
-  function setReadArticles(ids: string[]) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(ids));
-  }
+  import { getReadArticles, toggleArticleRead } from "../../lib/readState";
 
   function updateToggle(button: Element, isRead: boolean) {
     const check = button.querySelector(".read-toggle-check");
@@ -123,32 +111,34 @@ const { title, description, href, tags = [], questionCount = 0 } = Astro.props;
     }
   }
 
-  function initToggles() {
+  function updateToggles() {
+    const readIds = new Set(getReadArticles());
     document.querySelectorAll(".read-toggle").forEach((button) => {
       const articleId = button.getAttribute("data-article-id");
       if (!articleId) return;
+      updateToggle(button, readIds.has(articleId));
+    });
+  }
 
-      updateToggle(button, getReadArticles().includes(articleId));
+  function initToggles() {
+    updateToggles();
+
+    document.querySelectorAll(".read-toggle").forEach((button) => {
+      const articleId = button.getAttribute("data-article-id");
+      if (!articleId || button.getAttribute("data-read-bound") === "true") {
+        return;
+      }
+      button.setAttribute("data-read-bound", "true");
 
       button.addEventListener("click", (event) => {
         event.preventDefault();
         event.stopPropagation();
-
-        const current = getReadArticles();
-        const idx = current.indexOf(articleId);
-        const nextRead = idx === -1;
-        if (nextRead) {
-          current.push(articleId);
-        } else {
-          current.splice(idx, 1);
-        }
-        setReadArticles(current);
-        updateToggle(button, nextRead);
-        window.dispatchEvent(new CustomEvent("read:update"));
+        toggleArticleRead(articleId);
       });
     });
   }
 
   initToggles();
+  window.addEventListener("read:update", updateToggles);
   window.addEventListener("storage", initToggles);
 </script>

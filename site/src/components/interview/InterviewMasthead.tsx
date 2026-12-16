@@ -65,7 +65,7 @@ export function InterviewMasthead({
     return current === null ? result : Math.max(current, result);
   }, null);
 
-  let status = "Прогресс в браузере";
+  let status = "Прогресс загружается";
   let percent = 0;
   let percentLabel = "—";
   let valueText = "Прогресс загружается";
@@ -146,7 +146,7 @@ export function InterviewMasthead({
       </button>
     );
   } else {
-    status = ready ? "Пройди первое интервью" : "Прогресс в браузере";
+    status = ready ? "Пройди первое интервью" : "Прогресс загружается";
     metricOne = { label: "Интервью", value: ready ? "0" : "—" };
     valueText = ready
       ? "Интервью ещё не пройдено"
