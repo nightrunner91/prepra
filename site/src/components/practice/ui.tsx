@@ -18,7 +18,7 @@ export function InlineText({ text }: { text: string }) {
         index % 2 === 1 ? (
           <code
             key={index}
-            className="border border-border bg-surface-alt px-1 py-0.5 font-mono text-xs font-semibold"
+            className="border border-border bg-surface-alt px-1 py-0.5 font-code text-xs font-semibold"
           >
             {part}
           </code>

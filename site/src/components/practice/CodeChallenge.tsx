@@ -323,7 +323,7 @@ export function CodeChallenge({ task, onResult }: CodeChallengeProps) {
           onKeyDown={handleEditorKeyDown}
           spellCheck={false}
           rows={Math.min(20, Math.max(10, code.split("\n").length + 1))}
-          className="block w-full resize-y border-0 bg-canvas p-3 font-mono text-xs leading-relaxed text-text outline-none focus:ring-2 focus:ring-inset focus:ring-accent-strong"
+          className="block w-full resize-y border-0 bg-canvas p-3 font-code text-xs leading-relaxed text-text outline-none focus:ring-2 focus:ring-inset focus:ring-accent-strong"
           aria-label={`Редактор решения задачи ${task.title}`}
         />
 
@@ -347,7 +347,7 @@ export function CodeChallenge({ task, onResult }: CodeChallengeProps) {
             onClick={handleReset}
             className="inline-flex items-center gap-2 border-2 border-border bg-surface px-3 py-2 eyebrow text-text transition-colors hover:bg-surface-alt"
           >
-            <ArrowCounterClockwise size={15} weight="bold" />
+            <ArrowCounterClockwise size={15} />
             Сбросить
           </button>
 
@@ -396,7 +396,7 @@ export function CodeChallenge({ task, onResult }: CodeChallengeProps) {
       )}
 
       {fatal && (
-        <div className="border-2 border-pale-red-text bg-pale-red-bg p-4 font-mono text-sm font-bold text-pale-red-text">
+        <div className="border-2 border-pale-red-text bg-pale-red-bg p-4 font-code text-sm font-bold text-pale-red-text">
           {fatal}
         </div>
       )}
@@ -416,7 +416,7 @@ export function CodeChallenge({ task, onResult }: CodeChallengeProps) {
                   <span className="eyebrow text-text-tertiary">
                     Вход:
                   </span>
-                  <pre className="mt-0.5 overflow-x-auto whitespace-pre-wrap break-words font-mono text-xs text-text">
+                  <pre className="mt-0.5 overflow-x-auto whitespace-pre-wrap break-words font-code text-xs text-text">
                     {formatValue(test.args)}
                   </pre>
                 </div>
@@ -424,7 +424,7 @@ export function CodeChallenge({ task, onResult }: CodeChallengeProps) {
                   <span className="eyebrow text-text-tertiary">
                     Ожидается:
                   </span>
-                  <pre className="mt-0.5 overflow-x-auto whitespace-pre-wrap break-words font-mono text-xs text-text">
+                  <pre className="mt-0.5 overflow-x-auto whitespace-pre-wrap break-words font-code text-xs text-text">
                     {formatValue(test.expected)}
                   </pre>
                 </div>
@@ -474,7 +474,7 @@ export function CodeChallenge({ task, onResult }: CodeChallengeProps) {
                     <div className="eyebrow text-text-tertiary">
                       Получено
                     </div>
-                    <pre className="mt-0.5 overflow-x-auto whitespace-pre-wrap break-words font-mono text-xs text-text">
+                    <pre className="mt-0.5 overflow-x-auto whitespace-pre-wrap break-words font-code text-xs text-text">
                       {result.actual}
                     </pre>
                   </div>
@@ -482,7 +482,7 @@ export function CodeChallenge({ task, onResult }: CodeChallengeProps) {
                     <div className="eyebrow text-text-tertiary">
                       Ожидалось
                     </div>
-                    <pre className="mt-0.5 overflow-x-auto whitespace-pre-wrap break-words font-mono text-xs text-text">
+                    <pre className="mt-0.5 overflow-x-auto whitespace-pre-wrap break-words font-code text-xs text-text">
                       {result.expected}
                     </pre>
                   </div>
@@ -525,7 +525,7 @@ export function CodeChallenge({ task, onResult }: CodeChallengeProps) {
               className="mt-3 inline-flex items-center gap-1 eyebrow text-accent-strong hover:underline"
             >
               {task.article.label}
-              <ArrowRight size={13} weight="bold" />
+              <ArrowRight size={13} />
             </a>
           )}
         </div>

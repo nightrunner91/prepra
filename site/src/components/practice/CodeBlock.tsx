@@ -140,7 +140,7 @@ export function CodeBlock({ code, label = "JavaScript", className = "" }: CodeBl
         </button>
       </div>
       <pre className="max-h-[420px] overflow-auto p-3 text-xs leading-relaxed text-text sm:p-4">
-        <code className="font-mono">{highlight(code)}</code>
+        <code className="font-code">{highlight(code)}</code>
       </pre>
     </div>
   );
