@@ -1,6 +1,7 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import Hero from "../components/content/Hero.astro";
+import Purpose from "../components/content/Purpose.astro";
 import SectionIndex from "../components/content/SectionIndex.astro";
 import DailyQuestion from "../components/content/DailyQuestion.astro";
 import FAQ from "../components/content/FAQ.astro";
@@ -125,6 +126,8 @@ const jsonLd = [
     taskCount={taskCount}
     presetCount={presetCount}
   />
+
+  <Purpose />
 
   <SectionIndex
     sections={sectionStats}
