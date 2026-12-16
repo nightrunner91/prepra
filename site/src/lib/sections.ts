@@ -106,7 +106,7 @@ export const sections: Section[] = [
   },
   {
     id: "postgres",
-    label: "Postgres",
+    label: "PostgreSQL",
     group: "engineering",
     icon: Database,
   },

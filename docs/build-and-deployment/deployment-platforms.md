@@ -375,7 +375,7 @@ GitHub ──► Vercel / Netlify ──► Serverless Functions ──► БД 
 ### Full-stack в контейнере
 
 ```
-GitHub ──► Railway / Render / Fly ──► Node.js Container ──► Postgres / Redis
+GitHub ──► Railway / Render / Fly ──► Node.js Container ──► PostgreSQL / Redis
 ```
 
 **Для:** приложения с WebSocket, очередями, сложной логикой.
