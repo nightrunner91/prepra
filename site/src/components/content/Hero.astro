@@ -4,7 +4,6 @@ import {
   ArrowUpRight,
   BookOpen,
   Chats,
-  GithubLogo,
   Terminal,
 } from "@phosphor-icons/react";
 import { plural } from "../../lib/plural";
@@ -65,9 +64,9 @@ const formats = [
     </h1>
 
     <p
-      class="hero-sub mt-6 text-base font-medium leading-relaxed text-text-secondary sm:text-lg lg:mt-8 lg:text-xl"
+      class="hero-sub mt-6 max-w-[52ch] text-base font-medium leading-relaxed text-text-secondary sm:text-lg lg:mt-8 lg:text-xl"
     >
-      Изучай. Практикуйся. Развивай инженерное мышление.
+      Систематизируй знания, закрой технические пробелы и подготовься к собеседованиям на современном IT рынке.
     </p>
 
     <div
@@ -77,20 +76,17 @@ const formats = [
         href={withBase("/javascript")}
         class="btn btn-lg btn-neutral group border-[3px] px-6 py-3.5 text-base focus-visible:-translate-x-0.5 focus-visible:-translate-y-0.5 focus-visible:bg-text-secondary focus-visible:text-canvas focus-visible:shadow-[4px_4px_0px_var(--color-border)] active:translate-x-0 active:translate-y-0 active:shadow-none"
       >
-        Начать с JavaScript
+        Начать подготовку
         <ArrowRight
-          size={16}
+          size={20}
           className="transition-transform group-hover:translate-x-1"
         />
       </a>
       <a
-        href="https://github.com/nightrunner91/prepra"
-        target="_blank"
-        rel="noopener noreferrer"
+        href="#sections"
         class="btn btn-lg btn-secondary group border-[3px] px-6 py-3.5 text-base focus-visible:-translate-x-0.5 focus-visible:-translate-y-0.5 focus-visible:bg-surface-alt focus-visible:shadow-[4px_4px_0px_var(--color-border)] active:translate-x-0 active:translate-y-0 active:shadow-none"
       >
-        <GithubLogo size={16} weight="bold" aria-hidden="true" />
-        GitHub
+        Изучить разделы
       </a>
     </div>
   </div>
