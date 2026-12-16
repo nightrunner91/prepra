@@ -397,7 +397,7 @@ export function OfflineSectionButton({
                 onClick={startDownload}
                 disabled={!manifest}
               >
-                <ArrowsClockwise size={16} weight="bold" />
+                <ArrowsClockwise size={16} />
                 Обновить раздел
               </button>
             </>

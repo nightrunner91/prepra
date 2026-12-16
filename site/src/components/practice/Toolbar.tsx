@@ -212,7 +212,6 @@ function FilterSelect({
         <span className="truncate">{selected?.label}</span>
         <CaretDown
           size={16}
-          weight="bold"
           aria-hidden="true"
           className={`shrink-0 text-text-tertiary transition-transform duration-150 motion-reduce:transition-none ${
             open ? "rotate-180" : ""

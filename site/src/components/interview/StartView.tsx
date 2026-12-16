@@ -178,7 +178,6 @@ export function StartView({
           {customOpen ? "Скрыть свой сет" : "Собрать свой сет"}
           <CaretDown
             size={14}
-            weight="bold"
             className={`transition-transform ${customOpen ? "rotate-180" : ""}`}
           />
         </button>
@@ -355,7 +354,7 @@ export function StartView({
 
                   <span className="mt-auto flex items-center gap-1.5 pt-4 eyebrow text-accent-strong">
                     Начать
-                    <ArrowRight size={14} weight="bold" />
+                    <ArrowRight size={14} />
                   </span>
                 </button>
               );

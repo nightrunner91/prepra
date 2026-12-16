@@ -145,7 +145,7 @@ export function TaskDetail({
             className="inline-flex shrink-0 items-center gap-1 border-2 border-border bg-canvas px-2 py-1 eyebrow text-text-secondary transition-colors hover:bg-surface-alt hover:text-text"
             title="Сбросить прогресс по этой задаче"
           >
-            <ArrowCounterClockwise size={13} weight="bold" />
+            <ArrowCounterClockwise size={13} />
             Сбросить
           </button>
         </div>
@@ -234,7 +234,7 @@ export function TaskDetail({
                     className="mt-3 inline-flex items-center gap-1 eyebrow text-accent-strong hover:underline"
                   >
                     {task.article.label}
-                    <ArrowRight size={13} weight="bold" />
+                    <ArrowRight size={13} />
                   </a>
                 )}
 
@@ -266,7 +266,7 @@ export function TaskDetail({
           disabled={!navReady}
           className="btn btn-secondary btn-sm disabled:cursor-default disabled:opacity-60"
         >
-          <ArrowLeft size={14} weight="bold" />
+          <ArrowLeft size={14} />
           Предыдущая
         </button>
 
@@ -293,7 +293,7 @@ export function TaskDetail({
             className="btn btn-primary btn-sm disabled:cursor-default disabled:opacity-60"
           >
             {training ? (answered ? "Следующая" : "Пропустить") : "Следующая"}
-            <ArrowRight size={14} weight="bold" />
+            <ArrowRight size={14} />
           </button>
         </div>
       </footer>

@@ -139,10 +139,10 @@ export function InterviewMasthead({
         className="btn btn-primary btn-sm mt-5 w-full justify-between"
       >
         <span className="flex min-w-0 items-center gap-2">
-          <ArrowCounterClockwise size={14} weight="bold" />
+          <ArrowCounterClockwise size={14} />
           <span className="truncate">Пройти ещё</span>
         </span>
-        <ArrowRight size={14} weight="bold" className="shrink-0" />
+        <ArrowRight size={14} className="shrink-0" />
       </button>
     );
   } else {
@@ -163,7 +163,7 @@ export function InterviewMasthead({
           <Microphone size={14} weight="bold" />
           <span className="truncate">Начать с основ</span>
         </span>
-        <ArrowRight size={14} weight="bold" className="shrink-0" />
+        <ArrowRight size={14} className="shrink-0" />
       </button>
     );
   }

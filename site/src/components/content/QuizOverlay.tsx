@@ -220,7 +220,7 @@ export function QuizOverlay({ questions, customAnswers, articleId, nextArticle, 
         className="w-full flex items-center justify-center border-[3px] border-border bg-surface px-6 py-3 font-mono font-bold uppercase tracking-wider text-text-secondary transition-all hover:translate-x-[-2px] hover:translate-y-[-2px] hover:shadow-[4px_4px_0px_#000000] dark:hover:shadow-[4px_4px_0px_#ffffff] active:translate-x-0 active:translate-y-0 active:shadow-none"
       >
         <span className="flex items-center gap-2">
-          {hasAttempt ? <ArrowsClockwise size={20} weight="bold" /> : <ClipboardText size={20} weight="bold" />}
+          {hasAttempt ? <ArrowsClockwise size={20} /> : <ClipboardText size={20} weight="bold" />}
           {hasAttempt ? 'Перепройти тест' : 'Пройти тест'}
         </span>
       </button>
@@ -355,7 +355,7 @@ function ResultsView({ questions, attempt, articleId, nextArticle, sectionHref, 
             aria-expanded={detailsOpen}
           >
             <span>Ответы по вопросам ({answered})</span>
-            <CaretDown size={16} weight="bold" className={`transition-transform ${detailsOpen ? 'rotate-180' : ''}`} />
+            <CaretDown size={16} className={`transition-transform ${detailsOpen ? 'rotate-180' : ''}`} />
           </button>
 
           {detailsOpen && (
@@ -394,7 +394,7 @@ function ResultsView({ questions, attempt, articleId, nextArticle, sectionHref, 
                 {isRead ? nextArticle.title : `и перейти: «${nextArticle.title}»`}
               </span>
             </span>
-            <ArrowRight size={20} weight="bold" className="flex-shrink-0" />
+            <ArrowRight size={20} className="flex-shrink-0" />
           </button>
         ) : (
           <button
@@ -416,7 +416,7 @@ function ResultsView({ questions, attempt, articleId, nextArticle, sectionHref, 
           onClick={onRetake}
           className="flex w-full items-center justify-center gap-2 border-[3px] border-border bg-surface px-6 py-3 font-mono font-bold uppercase tracking-wider text-text-secondary transition-all hover:translate-x-[-2px] hover:translate-y-[-2px] hover:shadow-[4px_4px_0px_#000000] dark:hover:shadow-[4px_4px_0px_#ffffff] active:translate-x-0 active:translate-y-0 active:shadow-none"
         >
-          <ArrowsClockwise size={18} weight="bold" />
+          <ArrowsClockwise size={18} />
           Перепройти
         </button>
 

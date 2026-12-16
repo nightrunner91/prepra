@@ -111,7 +111,7 @@ export function ResultsView({
               onClick={onRetake}
               className="btn btn-primary btn-md"
             >
-              <ArrowCounterClockwise size={16} weight="bold" />
+              <ArrowCounterClockwise size={16} />
               Перепройти
             </button>
             <a href={withBase("/")} className="btn btn-secondary btn-md">
@@ -210,7 +210,7 @@ export function ResultsView({
             >
               {weakest.label}
             </a>
-            <ArrowRight size={18} weight="bold" className="text-pale-red-text" />
+            <ArrowRight size={18} className="text-pale-red-text" />
           </div>
         </div>
       )}
@@ -221,7 +221,7 @@ export function ResultsView({
           onClick={onRetake}
           className="btn btn-primary btn-lg flex-1"
         >
-          <ArrowCounterClockwise size={18} weight="bold" />
+          <ArrowCounterClockwise size={18} />
           Перепройти
         </button>
         <button
@@ -229,7 +229,7 @@ export function ResultsView({
           onClick={onBack}
           className="btn btn-secondary btn-lg flex-1"
         >
-          <ArrowLeft size={18} weight="bold" />
+          <ArrowLeft size={18} />
           К сетам
         </button>
         <a

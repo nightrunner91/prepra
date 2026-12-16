@@ -24,7 +24,7 @@ const summary = `Начни с JavaScript и добавляй темы под с
 
 <section
   id="sections"
-  class="scroll-mt-24 bg-surface px-6 py-24 lg:px-12 lg:py-40"
+  class="scroll-mt-24 bg-surface px-4 py-24 sm:px-6 lg:px-12 lg:py-40"
 >
   <div class="border-b-[3px] border-border pb-8 lg:pb-10">
     <p class="eyebrow mb-3 text-accent-strong">Каталог тем</p>
@@ -46,11 +46,8 @@ const summary = `Начни с JavaScript и добавляй темы под с
     {
       groups.map((group) => (
         <div>
-          <h3 class="flex items-center justify-between border-b-[3px] border-border pb-3 eyebrow text-text">
-            <span>{group.label}</span>
-            <span class="tabular-nums text-text-tertiary">
-              {group.items.length}
-            </span>
+          <h3 class="border-b-[3px] border-border pb-3 eyebrow text-text">
+            {group.label}
           </h3>
           <div>
             {group.items.map((section, index) => {
@@ -79,16 +76,15 @@ const summary = `Начни с JavaScript и добавляй темы под с
                       </span>
                       {section.id === "javascript" && (
                         <span class="inline-flex shrink-0 items-center justify-center gap-1.5 border border-border bg-accent px-2 py-1 font-mono text-xs font-bold uppercase leading-none tracking-wider text-accent-ink">
-                          <ArrowLeft size={14} weight="bold" aria-hidden="true" />
+                          <ArrowLeft size={14} aria-hidden="true" />
                           Старт
                         </span>
                       )}
                     </span>
                     <ArrowUpRight
-                      size={20}
-                      weight="bold"
+                      size={24}
                       aria-hidden="true"
-                      className="section-arrow shrink-0"
+                      className="section-arrow size-6 shrink-0 sm:size-8 lg:size-7"
                     />
                   </a>
                 </div>

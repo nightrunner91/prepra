@@ -441,7 +441,7 @@ export function PracticeApp() {
               onClick={closeTask}
               className="btn btn-secondary btn-sm"
             >
-              <ArrowLeft size={14} weight="bold" />
+              <ArrowLeft size={14} />
               Все задачи
             </button>
             <span className="eyebrow text-text-tertiary">

@@ -46,11 +46,11 @@ const activePage = getActivePage(Astro.url.pathname);
 
 <nav
   aria-label="Разделы платформы"
-  class="relative hidden h-full items-center justify-self-center gap-1 lg:flex"
+  class="relative hidden h-full items-center justify-self-start gap-1 lg:flex"
 >
   {
     tabs.map((tab) => (
-      <div class="mega-item flex h-full items-center" data-mega-item>
+      <div class="mega-item flex h-full items-center" data-mega-item data-tab={tab.id}>
         <a
           href={tab.href}
           aria-current={activePage === tab.id ? "page" : undefined}
@@ -60,7 +60,7 @@ const activePage = getActivePage(Astro.url.pathname);
         >
           {tab.label}
           <CaretDown
-            size={12}
+            size={16}
             weight="bold"
             aria-hidden="true"
             class="mega-caret transition-transform duration-150"
@@ -82,7 +82,6 @@ const activePage = getActivePage(Astro.url.pathname);
                 {tab.allLabel}
                 <ArrowRight
                   size={12}
-                  weight="bold"
                   aria-hidden="true"
                   class="transition-transform duration-150 group-hover:translate-x-0.5"
                 />
@@ -252,24 +251,53 @@ const activePage = getActivePage(Astro.url.pathname);
 </script>
 
 <style>
+  .mega-item[data-tab="theory"] {
+    --tab-bg: var(--color-theory);
+    --tab-bg-hover: var(--color-theory-hover);
+    --tab-ink: var(--color-theory-ink);
+  }
+
+  .mega-item[data-tab="practice"] {
+    --tab-bg: var(--color-practice);
+    --tab-bg-hover: var(--color-practice-hover);
+    --tab-ink: var(--color-practice-ink);
+  }
+
+  .mega-item[data-tab="interview"] {
+    --tab-bg: var(--color-interview);
+    --tab-bg-hover: var(--color-interview-hover);
+    --tab-ink: var(--color-interview-ink);
+  }
+
+  .mega-trigger:hover:not([aria-current="page"]) {
+    background-color: var(--tab-bg);
+    color: var(--tab-ink);
+  }
+
   .mega-item[data-open="true"] > .mega-trigger:not([aria-current="page"]) {
-    background-color: var(--color-surface-alt);
+    background-color: var(--tab-bg);
+    color: var(--tab-ink);
+  }
+
+  .mega-item[data-open="true"] > .mega-trigger:hover:not([aria-current="page"]) {
+    background-color: var(--tab-bg-hover);
+    color: var(--tab-ink);
   }
 
   .mega-item[data-open="true"] .mega-caret {
     transform: rotate(180deg);
   }
 
-  /* Панель висит по центру навигации, а не отдельного пункта:
-     так широкое мегаменю не уезжает за край окна. */
+  /* Панель раскрывается от левого края навигации: меню стоит
+     рядом с логотипом, а ширина ограничена, чтобы не вылезти вправо. */
   .mega-panel {
     position: absolute;
-    left: 50%;
+    left: 0;
     top: 100%;
     z-index: 50;
-    width: min(60rem, calc(100vw - 3rem));
+    width: min(60rem, calc(100vw - 14rem));
     padding-top: 0.75rem;
-    transform: translate(-50%, 6px);
+    transform: translateY(6px);
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
@@ -280,7 +308,7 @@ const activePage = getActivePage(Astro.url.pathname);
   }
 
   .mega-item[data-open="true"] > .mega-panel {
-    transform: translate(-50%, 0);
+    transform: translateY(0);
     opacity: 1;
     visibility: visible;
     pointer-events: auto;

@@ -121,7 +121,7 @@ const activeTab =
 
 <div
   id="mobile-drawer-overlay"
-  class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm opacity-0 pointer-events-none transition-opacity duration-300 lg:hidden"
+  class="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm opacity-0 pointer-events-none transition-opacity duration-300 lg:hidden"
 >
 </div>
 
@@ -136,7 +136,8 @@ const activeTab =
     drawer?.classList.add("translate-x-0");
     overlay?.classList.remove("opacity-0", "pointer-events-none");
     overlay?.classList.add("opacity-100");
-    document.body.style.overflow = "hidden";
+    document.documentElement.classList.add("drawer-open");
+    document.documentElement.style.overflow = "hidden";
   }
 
   function closeDrawer() {
@@ -144,7 +145,8 @@ const activeTab =
     drawer?.classList.remove("translate-x-0");
     overlay?.classList.add("opacity-0", "pointer-events-none");
     overlay?.classList.remove("opacity-100");
-    document.body.style.overflow = "";
+    document.documentElement.classList.remove("drawer-open");
+    document.documentElement.style.overflow = "";
   }
 
   btn?.addEventListener("click", openDrawer);
@@ -158,6 +160,10 @@ const activeTab =
 </script>
 
 <style>
+  :global(html.drawer-open [role="progressbar"]) {
+    visibility: hidden;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     #mobile-drawer {
       transition: none;

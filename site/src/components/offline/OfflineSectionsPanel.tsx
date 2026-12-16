@@ -351,7 +351,7 @@ export function OfflineSectionsPanel({ userId }: OfflineSectionsPanelProps) {
                         disabled={busy || busyAll || !manifest}
                         onClick={() => updateOne(saved)}
                       >
-                        <ArrowsClockwise size={14} weight="bold" />
+                        <ArrowsClockwise size={14} />
                         {saved.status === "partial"
                           ? "Продолжить"
                           : "Обновить"}
@@ -398,7 +398,7 @@ export function OfflineSectionsPanel({ userId }: OfflineSectionsPanelProps) {
                 disabled={busyAll || busyId !== null}
                 onClick={updateAll}
               >
-                <ArrowsClockwise size={14} weight="bold" />
+                <ArrowsClockwise size={14} />
                 Обновить все
               </button>
               <button

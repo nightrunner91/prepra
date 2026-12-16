@@ -53,17 +53,15 @@ const formats = [
   class="overflow-hidden border-b-[3px] border-border lg:grid lg:grid-cols-[11fr_9fr]"
 >
   <div
-    class="flex flex-col justify-center px-6 py-16 lg:px-12 lg:py-20 xl:py-24"
+    class="flex flex-col justify-center px-4 py-16 sm:px-6 lg:px-12 lg:py-20 xl:py-24"
   >
     <p class="hero-line eyebrow mb-4 text-accent-strong">
       Трек к продуктовой инженерии
     </p>
     <h1
-      class="font-mono text-3xl font-extrabold uppercase leading-[1.08] tracking-tight text-text sm:text-4xl md:text-5xl lg:text-5xl xl:text-6xl 2xl:text-7xl"
+      class="hero-line font-mono text-3xl font-extrabold uppercase leading-[1.08] tracking-tight text-text sm:text-4xl md:text-5xl lg:text-5xl xl:text-6xl 2xl:text-7xl"
     >
-      <span class="hero-line block">От фронтенда</span>
-      <span class="hero-line block">к продуктовому</span>
-      <span class="hero-line block">инженеру</span>
+      От фронтенда<br />к продуктовому<br />инженеру
     </h1>
 
     <p
@@ -82,7 +80,6 @@ const formats = [
         Начать с JavaScript
         <ArrowRight
           size={16}
-          weight="bold"
           className="transition-transform group-hover:translate-x-1"
         />
       </a>
@@ -103,7 +100,7 @@ const formats = [
   >
     <nav
       aria-label="Форматы подготовки"
-      class="hero-board relative flex w-full flex-col bg-surface"
+      class="hero-board relative grid w-full auto-rows-fr bg-surface"
     >
       {
         formats.map((format) => {
@@ -123,19 +120,18 @@ const formats = [
                   <Icon size={64} />
                 </span>
               </span>
-              <span class="row-content flex min-w-0 flex-1 flex-col justify-center py-4 pl-3 pr-6 sm:py-6 sm:pl-4 sm:pr-10 lg:pl-5 lg:pr-12">
+              <span class="row-content flex min-w-0 flex-1 flex-col justify-center py-4 pl-3 pr-4 sm:py-6 sm:pl-4 sm:pr-6 lg:pl-5 lg:pr-12">
                 <span class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                   <span class="font-mono text-xl font-extrabold uppercase leading-none tracking-tight sm:text-2xl">
                     {format.name}
                   </span>
                   <ArrowUpRight
                     size={40}
-                    weight="regular"
                     aria-hidden="true"
-                    class="row-arrow shrink-0"
+                    className="row-arrow shrink-0"
                   />
                 </span>
-                <span class="row-note mt-1.5 block text-lg font-normal leading-snug">
+                <span class="row-note mt-1.5 block text-base font-normal leading-snug sm:text-lg">
                   {format.note}
                 </span>
               </span>
@@ -189,12 +185,6 @@ const formats = [
   .hero-line {
     animation: hero-rise 600ms var(--ease-out) backwards;
   }
-  .hero-line:nth-child(2) {
-    animation-delay: 70ms;
-  }
-  .hero-line:nth-child(3) {
-    animation-delay: 140ms;
-  }
   .hero-sub {
     animation: hero-rise 600ms var(--ease-out) 220ms backwards;
   }
@@ -218,20 +208,28 @@ const formats = [
     --row-ink: var(--color-theory-ink);
     --plate: 4.5625rem;
     --plate-left: 0.75rem;
-    --icon: 2.5rem;
+    --tile: 3.5rem;
+    --icon: 2rem;
+    --arrow: 1.5rem;
     position: relative;
     isolation: isolate;
+    padding-left: 1rem;
     color: var(--color-text);
     transition: color 150ms var(--ease-out);
   }
   @media (min-width: 640px) {
     .format-row {
-      --icon: 3rem;
+      --tile: 4rem;
+      --icon: 2.5rem;
+      --arrow: 2rem;
+      padding-left: 1.5rem;
     }
   }
   @media (min-width: 1024px) {
     .format-row {
       --icon: 3.5rem;
+      --arrow: 2.5rem;
+      padding-left: 0;
     }
   }
   .row-theory {
@@ -278,7 +276,18 @@ const formats = [
   .row-icon {
     position: relative;
     z-index: 1;
-    padding: calc(1rem + 16px);
+    align-self: center;
+    width: var(--tile);
+    height: var(--tile);
+    padding: 0;
+  }
+  @media (min-width: 1024px) {
+    .row-icon {
+      align-self: stretch;
+      width: auto;
+      height: auto;
+      padding: calc(1rem + 16px);
+    }
   }
   .row-icon-box {
     display: flex;
@@ -309,6 +318,8 @@ const formats = [
     color: var(--row-ink);
   }
   .row-arrow {
+    width: var(--arrow);
+    height: var(--arrow);
     color: var(--color-text-tertiary);
     transition:
       color 140ms var(--ease-out),

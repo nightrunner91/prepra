@@ -1,4 +1,5 @@
 ---
+import { User } from "@phosphor-icons/react";
 import { withBase } from "../../lib/urls";
 
 const loginHref = withBase("/login");
@@ -9,8 +10,26 @@ const signOutHref = withBase("/api/auth/sign-out");
 ---
 
 <div class="relative" data-auth-menu>
-  <a href={loginHref} class="btn btn-neutral btn-md h-10">Войти</a>
+  <a
+    href={loginHref}
+    class="btn btn-neutral btn-md h-10 w-10 px-0 lg:w-auto lg:px-4"
+    aria-label="Войти"
+  >
+    <User size={18} weight="bold" class="lg:hidden" aria-hidden="true" />
+    <span class="hidden lg:inline">Войти</span>
+  </a>
 </div>
+
+<template data-auth-login-template>
+  <a
+    href={loginHref}
+    class="btn btn-neutral btn-md h-10 w-10 px-0 lg:w-auto lg:px-4"
+    aria-label="Войти"
+  >
+    <User size={18} weight="bold" class="lg:hidden" aria-hidden="true" />
+    <span class="hidden lg:inline">Войти</span>
+  </a>
+</template>
 
 <template data-auth-template>
   <div class="relative flex">
@@ -103,8 +122,14 @@ const signOutHref = withBase("/api/auth/sign-out");
   (() => {
     const root = document.querySelector("[data-auth-menu]");
     const template = document.querySelector("[data-auth-template]");
+    const loginTemplate = document.querySelector("[data-auth-login-template]");
 
-    if (!root || !(template instanceof HTMLTemplateElement)) return;
+    if (
+      !root ||
+      !(template instanceof HTMLTemplateElement) ||
+      !(loginTemplate instanceof HTMLTemplateElement)
+    )
+      return;
 
     // Ключ и формат кэша синхронизированы с site/src/lib/auth-cache.ts.
     const CACHE_KEY = "prepra:auth-user";
@@ -201,12 +226,7 @@ const signOutHref = withBase("/api/auth/sign-out");
       renderedUser = user;
 
       if (!user) {
-        root.replaceChildren();
-        const link = document.createElement("a");
-        link.href = loginHref;
-        link.className = "btn btn-neutral btn-md h-10";
-        link.textContent = "Войти";
-        root.append(link);
+        root.replaceChildren(loginTemplate.content.cloneNode(true));
         menu = null;
         return;
       }
