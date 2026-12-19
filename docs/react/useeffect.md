@@ -1,32 +1,32 @@
 ﻿---
-title: "useEffect: побочные эффекты, зависимости и cleanup"
+title: "useEffect: побочные эффекты, зависимости и очистка"
 section: react
-description: "Хук для побочных эффектов в React: API-запросы, подписки, работа с DOM, таймеры. Механика работы, массив зависимостей, cleanup-функция, сравнение с useLayoutEffect и Vue-аналогами."
+description: "Как работает useEffect в React: зависимости, cleanup, порядок вызовов, StrictMode, отличие от useLayoutEffect и аналоги в Vue."
 order: 3
 tags: ["useeffect", "uselayouteffect", "side-effects", "cleanup", "exhaustive-deps"]
 questions:
-  - "Когда срабатывает useEffect и чем отличается от useLayoutEffect"
-  - "Как работает массив зависимостей и Object.is для сравнения"
-  - "Что такое stale closure и как его избежать"
-  - "Зачем нужна cleanup-функция и что обязательно чистить"
-  - "Почему нельзя вызывать async-функцию как колбэк useEffect напрямую"
-  - "Как StrictMode вызывает эффект дважды и зачем"
-  - "Почему производные данные лучше вычислять в рендере, а не в useEffect"
+  - "Когда срабатывает useEffect и чем его момент отличается от useLayoutEffect"
+  - "Как React сравнивает массив зависимостей и почему новый объект перезапускает эффект"
+  - "Что такое stale closure в useEffect и как от него избавиться"
+  - "Когда React вызывает cleanup-функцию, что в ней чистят и почему нельзя передать async-колбэк"
+  - "Как StrictMode обрабатывает эффекты и в каком порядке они выполняются"
+  - "Почему производные данные и синхронизацию пропса в state не делают через useEffect"
   - "Чем watchEffect из Vue отличается от useEffect"
 answers:
-  - "useEffect выполняется асинхронно после commit phase — после того как изменения попали в DOM и браузер отрисовал кадр; useLayoutEffect — синхронно сразу после DOM-мутаций, но до paint, для измерений и коррекций без моргания."
-  - "Второй аргумент — массив зависимостей: React сравнивает каждое значение с предыдущим рендером через Object.is и перезапускает эффект, если хотя бы одно изменилось; пустой [] — один раз при монтировании, без массива — после каждого рендера."
-  - "stale closure — эффект «видит» устаревшие значения из замыкания первого рендера (например, count всегда 0 в setInterval с пустыми зависимостями); избежать можно честными зависимостями (добавить в массив) или функциональным setState setCount(c => c + 1)."
-  - "Cleanup-функция вызывается перед повторным запуском эффекта и при размонтировании; обязательно чистить setInterval/setTimeout (clearInterval), addEventListener (removeEventListener), WebSocket (close), IntersectionObserver (disconnect) и fetch через AbortController (abort)."
-  - "async-функция возвращает Promise, а не cleanup-функцию, поэтому React не сможет корректно вызвать очистку (Promise не вызывается как функция); нужно определять async-функцию внутри колбэка и вызывать её: useEffect(() => { async function load() {...}; load(); }, [])."
-  - "StrictMode в dev монтирует эффект → вызывает cleanup → снова монтирует, чтобы выявить проблемы с отсутствующей или некорректной очисткой (подписки и таймеры должны пережить двойной вызов); в production эффект выполняется один раз."
-  - "Устанавливать состояние производного значения в useEffect создаёт лишний рендер и риск бесконечного цикла (эффект → setData → ререндер → эффект); проще вычислять значение прямо в рендере или через useMemo — filter/map/reduce дешёвы и не требуют синхронизации."
-  - "watchEffect автоматически собирает зависимости из использованных реактивных значений (не нужно указывать массив), а useEffect требует явного массива — это исключает ошибки пропущенных зависимостей во Vue, но явный массив в React делает поведение предсказуемее и проще для дебага."
+  - "useEffect запускается после коммита DOM, обычно после отрисовки кадра, но React не гарантирует этот порядок при обновлениях из событий. useLayoutEffect выполняется синхронно сразу после DOM-мутаций и гарантированно до отрисовки, поэтому подходит для измерений и устранения моргания."
+  - "React сравнивает каждый элемент массива с предыдущим значением через Object.is. Для объектов, массивов и функций это сравнение по ссылке, поэтому созданный заново объект с теми же полями считается изменением."
+  - "Stale closure возникает, когда эффект читает значения из замыкания рендера, во время которого он был создан, а зависимости не обновляют это замыкание. Помогают честный массив зависимостей и функциональное обновление состояния вида setCount(c => c + 1)."
+  - "Cleanup вызывается перед следующим запуском эффекта и при размонтировании компонента; в нём очищают таймеры, слушатели, WebSocket, наблюдатели, подписки и контроллеры запросов. Async-колбэк возвращает Promise вместо функции очистки, поэтому async-функцию объявляют внутри эффекта и вызывают отдельно."
+  - "В режиме разработки StrictMode при монтировании запускает setup, затем cleanup и снова setup, чтобы найти утечки и некорректную очистку. Эффекты дочерних компонентов запускаются раньше родительских, а при размонтировании cleanup родителя выполняется раньше cleanup дочернего компонента."
+  - "Запись производного значения в state добавляет лишний рендер и может зациклиться, если эффект зависит от того же состояния. Значение вычисляют в рендере или через useMemo, а компонент сбрасывают пропом key вместо копирования пропса в state."
+  - "watchEffect сразу собирает зависимости из прочитанных реактивных значений и не требует массива, а useEffect сравнивает явный массив через Object.is. По умолчанию watchEffect выполняется до обновления DOM; для работы после обновления ему нужен flush: \"post\"."
 ---
 
-# useEffect: побочные эффекты, зависимости и cleanup
+# useEffect: побочные эффекты, зависимости и очистка
 
-`useEffect` — хук для выполнения побочных эффектов в функциональных компонентах React: запросы к API, подписки на события, работа с DOM, таймеры, интеграция со сторонними библиотеками. Эффект выполняется после того, как React закоммитил изменения в DOM. В этой статье разберём механику работы, массив зависимостей, cleanup-функцию, сравнение с Vue и типичные ошибки.
+`useEffect` синхронизирует компонент React с внешними системами: сетью, таймерами, подписками на события и виджетами, которые сами управляют DOM. Ошибки в зависимостях или очистке приводят к утечкам, лишним запросам и устаревшим замыканиям.
+
+Разбор покрывает момент запуска относительно commit и отрисовки, массив зависимостей и `Object.is`, а также cleanup-функции. Отдельно разобраны отличия от `useLayoutEffect`, аналоги в Vue и случаи, когда эффект не нужен.
 
 ## Содержание
 
@@ -34,24 +34,23 @@ answers:
 2. [Механика работы](#механика-работы)
 3. [Массив зависимостей](#массив-зависимостей)
 4. [Функция очистки](#функция-очистки)
-5. [Типичные сценарии использования](#типичные-сценарии-использования)
-6. [Сравнение с useLayoutEffect](#сравнение-с-uselayouteffect)
-7. [Сравнение с Vue-аналогами](#сравнение-с-vue-аналогами)
-8. [Лучшие практики](#лучшие-практики)
-9. [Распространённые ошибки](#распространённые-ошибки)
-10. [Антипаттерны](#антипаттерны)
-11. [Шпаргалка: useEffect ↔ Vue](#шпаргалка-useeffect--vue)
-12. [Ключевые тезисы для интервью](#ключевые-тезисы-для-интервью)
-13. [Заключение](#заключение)
-14. [Полезные ссылки](#полезные-ссылки)
+5. [Типичные сценарии](#типичные-сценарии)
+6. [useEffect и useLayoutEffect](#useeffect-и-uselayouteffect)
+7. [Отличия от Vue](#отличия-от-vue)
+8. [Когда useEffect не нужен](#когда-useeffect-не-нужен)
+9. [Ключевые тезисы для интервью](#ключевые-тезисы-для-интервью)
+10. [Заключение](#заключение)
+11. [Полезные ссылки](#полезные-ссылки)
 
 ---
 
 ## Что такое useEffect
 
-`useEffect` — хук для выполнения **побочных эффектов** (side effects) в функциональных компонентах React. Побочный эффект — это любое взаимодействие с внешним миром: запрос к API, подписка на события DOM, работа с таймерами, прямое изменение DOM-элемента, логирование, аналитика, интеграция со сторонними библиотеками.
+`useEffect` регистрирует функцию, которая синхронизирует компонент с внешней системой после того, как React применил изменения к DOM. Внешней системой может быть API, WebSocket, таймер, подписка на `window`, сторонняя библиотека или прямой доступ к DOM-элементу.
 
-Название отражает суть: **effect** — эффект, который происходит **после** (*use Effect*) того, как React закоммитил изменения в DOM.
+Эффект возвращает функцию очистки, которую React вызовет перед следующим запуском и при размонтировании. Передача функции-эффекта не блокирует рендер: React планирует её после коммита.
+
+Компонент `ChatRoom` подключается к комнате при монтировании и переподключается при смене `roomId`:
 
 ```jsx
 function ChatRoom({ roomId }) {
@@ -59,282 +58,185 @@ function ChatRoom({ roomId }) {
     const connection = createConnection(roomId);
     connection.connect();
 
-    return () => {
-      connection.disconnect();
-    };
+    return () => connection.disconnect();
   }, [roomId]);
 
-  return <h1>Добро пожаловать в комнату {roomId}!</h1>;
+  return <h1>Комната {roomId}</h1>;
 }
 ```
 
-> **Vue-аналог:** комбинация хуков жизненного цикла и вотчеров. `onMounted` + `watch` наиболее близки. Подробное сравнение — в разделе [Сравнение с Vue-аналогами](#сравнение-с-vue-аналогами).
+При смене пропа React сначала вызовет `disconnect` для старого соединения, затем `connect` для нового. При размонтировании останется только `disconnect`.
 
----
+> **Vue-аналог:** комбинация хуков жизненного цикла и вотчеров: `onMounted` отвечает за запуск при монтировании, `watch` и `watchEffect` — за реакцию на изменения. Подробнее — в разделе [Отличия от Vue](#отличия-от-vue).
 
 ## Механика работы
 
-### Когда срабатывает useEffect
+### Когда срабатывает
 
-React гарантирует, что эффект выполняется **после того, как изменения попали в DOM** — то есть после фазы коммита (commit phase). Это ключевое отличие от фазы рендера (render phase), которая должна быть чистой и не содержать побочных эффектов.
+В обычном обновлении React проходит три шага: рендер компонента, коммит изменений в DOM и отрисовку кадра браузером. `useEffect` планируется после коммита: без обновлений из событий React обычно даёт браузеру отрисовать кадр и только потом запускает эффект.
 
-Цикл жизни компонента с `useEffect`:
+После клика или другого дискретного события React может выполнить эффект до отрисовки, чтобы результат был доступен системе событий. Этот порядок не гарантирован, поэтому визуальную работу, которая не должна попасть в кадр до коррекции, переносят в `useLayoutEffect`. При серверном рендеринге эффекты не запускаются, потому что DOM ещё не создан.
 
-```
-Монтирование:
-  1. Вызов компонента (render) → генерация виртуального DOM
-  2. React коммитит изменения в реальный DOM
-  3. Запуск useEffect → выполнение побочного эффекта
-  
-Обновление:
-  1. Изменение state/props → новый render
-  2. React коммитит изменения в реальный DOM
-  3. Запуск функции очистки от предыдущего эффекта (если есть)
-  4. Запуск useEffect с новыми зависимостями
-  
-Размонтирование:
-  1. Запуск функции очистки
-  2. Удаление компонента из DOM
-```
+### Порядок выполнения
 
-### Очерёдность выполнения
+После коммита React запускает эффекты дочерних компонентов раньше родительских: рендер идёт сверху вниз, а эффекты снизу вверх. Порядок между соседними компонентами не гарантирован, поэтому не завязывай логику одного эффекта на результат другого соседнего компонента.
 
-Если на странице несколько компонентов со своими `useEffect`, их эффекты выполняются в порядке монтирования компонентов в дереве — сверху вниз. Функции очистки, наоборот, вызываются снизу вверх при размонтировании.
+Перед повторным запуском эффекта при изменении зависимостей React сначала вызывает его cleanup. При размонтировании поддерева cleanup родителя выполняется раньше cleanup дочерних компонентов, чтобы родитель успел освободить общие ресурсы.
 
-```jsx
-function Parent() {
-  useEffect(() => {
-    console.log("Parent: эффект");
-    return () => console.log("Parent: очистка");
-  }, []);
+### Строгий режим
 
-  return <Child />;
-}
+В режиме разработки `<StrictMode>` при монтировании запускает эффект дважды: setup, cleanup и снова setup. Это проверяет, что подписки, таймеры и запросы корректно переживают повторное подключение и не оставляют дублей.
 
-function Child() {
-  useEffect(() => {
-    console.log("Child: эффект");
-    return () => console.log("Child: очистка");
-  }, []);
-
-  return <div>Child</div>;
-}
-
-// При монтировании:
-// "Parent: эффект"
-// "Child: эффект"
-
-// При размонтировании:
-// "Child: очистка"
-// "Parent: очистка"
-```
-
-### Строгий режим (StrictMode)
-
-В режиме разработки с `<StrictMode>` React намеренно **дважды** вызывает эффект при монтировании (смонтировать → размонтировать → смонтировать), чтобы выявить проблемы с отсутствующей или некорректной очисткой. В production-режиме эффект выполняется один раз.
-
-```jsx
-useEffect(() => {
-  // В StrictMode при монтировании этот код выполнится дважды:
-  //   Вызов 1: connect() → disconnect() → connect()
-  const socket = connect();
-  return () => socket.disconnect();
-}, []);
-```
-
-Именно поэтому функция очистки обязательна для подписок, таймеров и асинхронных операций — ваш код должен корректно пережить двойной вызов.
-
----
+В production эффект выполняется один раз. Если эффект отправляет POST-запрос или создаёт сущность без идемпотентности, двойной вызов в разработке обнаружит проблему раньше релиза.
 
 ## Массив зависимостей
 
-Второй аргумент `useEffect` — массив зависимостей. React сравнивает каждое значение с предыдущим рендером через `Object.is`. Если хотя бы одно значение изменилось — эффект перезапускается.
+Второй аргумент `useEffect` — массив зависимостей. React сравнивает каждый элемент с его значением в предыдущем рендере через `Object.is`; если хотя бы одно сравнение дало `false`, React вызывает cleanup и запускает эффект заново.
 
-### Варианты массива зависимостей
+Первый рендер всегда запускает эффект независимо от массива. Массив управляет только последующими запусками и не влияет на сам рендер компонента.
 
-| Массив | Поведение | Аналогия |
-|---|---|---|
-| `useEffect(() => { ... })` | После **каждого** рендера | Опасно в продакшене — почти всегда ошибка |
-| `useEffect(() => { ... }, [])` | Один раз при монтировании | `componentDidMount` |
-| `useEffect(() => { ... }, [a, b])` | При изменении `a` или `b` | `componentDidUpdate` с проверкой |
-| + `return () => { ... }` | Очистка при размонтировании | `componentWillUnmount` |
+| Запись | Когда запускается эффект |
+|---|---|
+| `useEffect(fn)` | После каждого рендера, включая первый; такая форма обычно сигнализирует о лишнем эффекте |
+| `useEffect(fn, [])` | Один раз при монтировании; в StrictMode в dev дважды |
+| `useEffect(fn, [a, b])` | При монтировании и при изменении `a` или `b` по `Object.is` |
 
-### useEffect без массива зависимостей
+### Object.is и ссылки
 
-Эффект выполняется после каждого рендера — включая самый первый. На практике используется крайне редко и обычно является ошибкой:
+`Object.is` сравнивает значения, а для объектов, массивов и функций проверяет ссылку. Новый объект с теми же полями, созданный при рендере или переданный из родителя, считается другим значением и перезапускает эффект.
 
-```jsx
-function Broken({ count }) {
-  useEffect(() => {
-    console.log(`Рендер с count = ${count}`);
-    // Этот эффект вызывается после КАЖДОГО рендера
-  }); // ← нет массива зависимостей
-}
-```
-
-### useEffect с пустым массивом `[]`
-
-Гарантирует однократное выполнение при монтировании:
+Разница между объектом в зависимостях и набором примитивов видна в двух панелях:
 
 ```jsx
-function AppInit() {
+function OptionsPanel({ options }) {
   useEffect(() => {
-    // Выполнится только один раз
-    analytics.track("app_opened");
-    setupGlobalListeners();
-
-    return () => {
-      // Выполнится только при размонтировании
-      teardownGlobalListeners();
-    };
-  }, []); // ← пустой массив — эффект не зависит ни от чего
-
-  return <Main />;
-}
-```
-
-### useEffect с конкретными зависимостями
-
-Самый распространённый паттерн. Эффект перезапускается только при изменении указанных значений:
-
-```jsx
-function UserProfile({ userId }) {
-  const [user, setUser] = useState(null);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    fetch(`/api/users/${userId}`)
-      .then(res => res.json())
-      .then(data => {
-        if (!cancelled) setUser(data);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [userId]); // ← перезапуск только при смене userId
-
-  if (!user) return <Skeleton />;
-  return <div>{user.name}</div>;
-}
-```
-
-### Примитивы vs объекты/массивы в зависимостях
-
-`Object.is` — поверхностное сравнение. Два объекта с одинаковым содержимым, но разными ссылками — **разные** зависимости:
-
-```jsx
-function Bad({ options }) {
-  useEffect(() => {
-    // ❌ options — новый объект на каждом рендере родителя
-    applyOptions(options);
-  }, [options]); // Эффект перезапускается каждый рендер!
+    applyOptions(options); // новый объект → эффект на каждом рендере
+  }, [options]);
 }
 
-// ✅ Исправление: передавайте примитивы или стабильные ссылки
-function Good({ fontSize, lineHeight }) {
+function TypographyPanel({ fontSize, lineHeight }) {
   useEffect(() => {
     applyOptions({ fontSize, lineHeight });
-  }, [fontSize, lineHeight]); // Перезапуск только при изменении примитивов
+  }, [fontSize, lineHeight]);
 }
 ```
 
-### Честные зависимости
+В первом компоненте объект создаётся родителем заново, поэтому `applyOptions` вызывается после каждого рендера. Во втором эффект зависит от чисел и перезапускается только при их изменении.
 
-Любая переменная из замыкания, используемая внутри эффекта, **обязана** быть в массиве зависимостей. ESLint-плагин `eslint-plugin-react-hooks` с правилом `react-hooks/exhaustive-deps` автоматически проверяет это.
+Функции в зависимостях ведут себя так же: объявленная внутри компонента функция получает новую ссылку при каждом рендере. Если она нужна эффекту, её стабилизируют через `useCallback` или выносят за пределы компонента, когда она не читает его состояние.
 
-Ложь о зависимостях приводит к **stale closure** — эффект «видит» устаревшие значения из прошлого рендера:
+### Честные зависимости и stale closure
+
+Любое реактивное значение, которое эффект читает из замыкания, должно быть в массиве зависимостей. Правило `react-hooks/exhaustive-deps` из `eslint-plugin-react-hooks` находит пропущенные зависимости автоматически.
+
+Если скрыть зависимость, эффект продолжит видеть значение из рендера, в котором создан. Такое поведение называют stale closure (устаревшее замыкание).
+
+В `Timer` интервал читает `count`, но массив пуст, поэтому счётчик не растёт после первого тика:
 
 ```jsx
-function StaleClosure({ step }) {
+function Timer({ step }) {
   const [count, setCount] = useState(0);
 
   useEffect(() => {
     const id = setInterval(() => {
-      // ❌ count всегда равен 0 — значение из первого рендера!
-      setCount(count + step);
+      setCount(count + step); // count из первого рендера
     }, 1000);
-
     return () => clearInterval(id);
-  }, []); // ESLint предупредит: missing deps: count, step
-
-  return <div>{count}</div>;
-}
-
-// ✅ Исправление через функциональный setState
-function Fixed({ step }) {
-  const [count, setCount] = useState(0);
-
-  useEffect(() => {
-    const id = setInterval(() => {
-      setCount(c => c + step); // Читаем актуальное значение
-    }, 1000);
-
-    return () => clearInterval(id);
-  }, [step]); // Честная зависимость
+  }, []); // ESLint попросит добавить count и step
 
   return <div>{count}</div>;
 }
 ```
 
----
-
-## Функция очистки
-
-Функция, возвращаемая из эффекта — это **cleanup-функция**. React вызывает её в двух случаях:
-
-1. **Перед повторным запуском эффекта** (изменились зависимости).
-2. **При размонтировании компонента.**
+`count` навсегда остаётся нулём из первого рендера: замыкание не обновляется вместе со state. Функциональное обновление убирает `count` из зависимостей, но `step` остаётся обязательной зависимостью:
 
 ```jsx
 useEffect(() => {
-  // Установка
-  const controller = new AbortController();
-  const { signal } = controller;
+  const id = setInterval(() => setCount(c => c + step), 1000);
+  return () => clearInterval(id);
+}, [step]);
+```
 
-  fetch(url, { signal })
+Теперь функция обновления получает актуальное `count` от React, а перезапуск интервала происходит только при смене `step`.
+
+## Функция очистки
+
+Функция, которую эффект возвращает, называется cleanup. React вызывает её перед следующим запуском при изменении зависимостей и при размонтировании компонента.
+
+Очистка должна возвращать ресурс в исходное состояние: отменять подписку, останавливать таймер, закрывать соединение. Если эффект создал что-то во внешней системе, cleanup обязан это убрать.
+
+Эффект загрузки пользователя отменяет запрос при смене `userId` или размонтировании:
+
+```jsx
+useEffect(() => {
+  const controller = new AbortController();
+
+  fetch(`/api/users/${userId}`, { signal: controller.signal })
     .then(res => res.json())
-    .then(setData)
+    .then(setUser)
     .catch(err => {
       if (err.name !== "AbortError") setError(err);
     });
 
-  // Очистка
-  return () => {
-    controller.abort();
-  };
-}, [url]);
+  return () => controller.abort();
+}, [userId]);
 ```
 
-### Что обязательно чистить
+`AbortController` прерывает старый fetch, поэтому ответ для прежнего `userId` не перезапишет новый state. Ошибку отмены нужно отфильтровать по имени `AbortError`.
+
+Отмена через `AbortController` предпочтительнее флага `cancelled`: флаг защищает только от `setState`, а контроллер ещё и останавливает сетевой запрос.
+
+> **Примечание:** для загрузки данных чаще берут **TanStack Query** или загрузчик данных фреймворка; в React 19 хук `use()` читает закэшированный Promise вместе с `<Suspense>`. Подробнее: [TanStack Query](./tanstack-query.md) и [React `use()`](./use.md).
+
+### Async-колбэк
+
+Колбэк `useEffect` не может быть `async`-функцией. `async` всегда возвращает Promise, а колбэк должен вернуть либо `undefined`, либо функцию cleanup. React не будет вызывать Promise как cleanup и предупредит о неверном возврате в режиме разработки.
+
+Если объявить колбэк `async`, React получит Promise вместо cleanup; правильный вариант объявляет `async`-функцию внутри:
+
+```jsx
+// Не работает: React получает Promise вместо cleanup
+useEffect(async () => {
+  setData(await fetchData(id));
+}, [id]);
+
+// Async-функция объявляется внутри эффекта
+useEffect(() => {
+  let cancelled = false;
+
+  async function load() {
+    const data = await fetchData(id);
+    if (!cancelled) setData(data);
+  }
+  load();
+
+  return () => { cancelled = true; };
+}, [id]);
+```
+
+Второй вариант объявляет `async`-функцию внутри и возвращает синхронную cleanup-функцию. Флаг защищает от записи результата после размонтирования или смены `id`.
+
+### Что чистить
 
 | Ресурс | Создание | Очистка |
 |---|---|---|
-| `setInterval` / `setTimeout` | `const id = setInterval(fn, ms)` | `clearInterval(id)` |
+| `setInterval` / `setTimeout` | `const id = setInterval(fn, ms)` | `clearInterval(id)` / `clearTimeout(id)` |
 | `addEventListener` | `window.addEventListener("resize", fn)` | `window.removeEventListener("resize", fn)` |
 | WebSocket / SSE | `const ws = new WebSocket(url)` | `ws.close()` |
 | IntersectionObserver | `const io = new IntersectionObserver(fn)` | `io.disconnect()` |
 | `fetch` / AbortController | `const ctrl = new AbortController()` | `ctrl.abort()` |
-| Подписки (EventEmitter) | `emitter.on("event", fn)` | `emitter.off("event", fn)` |
-| Прямые DOM-мутации | `el.style.color = "red"` | `el.style.color = ""` (восстановить) |
+| Подписки EventEmitter | `emitter.on("event", fn)` | `emitter.off("event", fn)` |
+| Прямые DOM-мутации | `el.style.color = "red"` | `el.style.color = ""` |
 
-### Очистка не нужна
+Некоторым эффектам cleanup не нужен. Если компонент лишь создаёт DOM-узел через ref, браузер освободит его после удаления компонента; очистка нужна, когда ресурс живёт вне React-дерева.
 
-Некоторым эффектам не нужна очистка — например, отправка аналитики, логирование или однократная настройка глобального состояния:
+Если эффект совмещает загрузку данных, подписку и аналитику, раздели его на несколько эффектов. У каждого будут свои зависимости и cleanup, и один эффект не будет перезапускаться из-за чужих данных.
 
-```jsx
-useEffect(() => {
-  analytics.track("page_view", { page: pathname });
-}, [pathname]);
-// Нет возврата cleanup-функции — это нормально
-```
+## Типичные сценарии
 
----
+### Подписка на внешний поток данных
 
-## Типичные сценарии использования
-
-### 1. Подписка на внешний источник данных
+WebSocket, SSE и EventEmitter требуют явного закрытия. Подписка на курс закрывает соединение перед новой подпиской:
 
 ```jsx
 function StockTicker({ symbol }) {
@@ -343,678 +245,192 @@ function StockTicker({ symbol }) {
   useEffect(() => {
     const ws = new WebSocket(`wss://stocks.example.com/${symbol}`);
 
-    ws.onmessage = (event) => {
-      const data = JSON.parse(event.data);
-      setPrice(data.price);
+    ws.onmessage = event => {
+      setPrice(JSON.parse(event.data).price);
     };
 
-    ws.onerror = (err) => {
-      console.error("WebSocket error", err);
-    };
-
-    return () => {
-      ws.close();
-    };
+    return () => ws.close();
   }, [symbol]);
 
-  return <div>{symbol}: ${price ?? "..."}</div>;
+  return <div>{symbol}: {price ?? "..."}</div>;
 }
 ```
 
-### 2. Синхронизация с DOM API (классы, атрибуты, фокус)
+При смене `symbol` старый сокет закрывается до открытия нового, а размонтирование не оставляет активного соединения.
+
+### Интеграция со сторонней библиотекой
+
+Карта, график или видеоплеер создают собственный объект поверх DOM-узла. Такой объект инициализируют в эффекте по ref и уничтожают в cleanup, а обновление данных выносят в отдельный эффект:
 
 ```jsx
-function Modal({ isOpen, children }) {
-  const dialogRef = useRef(null);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-
-    if (isOpen) {
-      dialog.showModal();
-      document.body.style.overflow = "hidden";
-    } else {
-      dialog.close();
-      document.body.style.overflow = "";
-    }
-
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [isOpen]);
-
-  return <dialog ref={dialogRef}>{children}</dialog>;
-}
-```
-
-### 3. Загрузка данных (fetch)
-
-```jsx
-function ProductPage({ productId }) {
-  const [product, setProduct] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    const controller = new AbortController();
-
-    setLoading(true);
-    setError(null);
-
-    fetch(`/api/products/${productId}`, { signal: controller.signal })
-      .then(res => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json();
-      })
-      .then(data => {
-        if (!cancelled) {
-          setProduct(data);
-          setLoading(false);
-        }
-      })
-      .catch(err => {
-        if (!cancelled && err.name !== "AbortError") {
-          setError(err);
-          setLoading(false);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, [productId]);
-
-  if (loading) return <Skeleton />;
-  if (error) return <ErrorBanner error={error} />;
-  return <ProductDetail product={product} />;
-}
-```
-
-> **Примечание:** В 2026 году для загрузки данных рекомендуется использовать **TanStack Query** (ранее React Query) или хук `use()` из React 19 + `<Suspense>`, а не `useEffect` + `useState`. Подробнее: [TanStack Query](./tanstack-query.md) и [React `use()`](./use.md).
-
-### 4. Интеграция со сторонними библиотеками
-
-```jsx
-function Chart({ data, width, height }) {
+function Chart({ data }) {
   const containerRef = useRef(null);
   const chartRef = useRef(null);
 
   useEffect(() => {
-    if (!containerRef.current) return;
-
-    // Инициализация D3 / Chart.js / Leaflet
-    const chart = new ThirdPartyChart(containerRef.current, {
-      width,
-      height,
-    });
-
-    chart.render(data);
+    const chart = new ThirdPartyChart(containerRef.current);
     chartRef.current = chart;
-
     return () => {
       chart.destroy();
       chartRef.current = null;
     };
-  }, [data, width, height]);
+  }, []);
+
+  useEffect(() => {
+    chartRef.current?.render(data);
+  }, [data]);
 
   return <div ref={containerRef} />;
 }
 ```
 
-### 5. Обработка глобальных событий (клавиатура, resize, scroll)
+Первый эффект владеет жизненным циклом библиотеки и вызывает `destroy` в cleanup, второй только передаёт новые данные. Такой раздел не пересоздаёт виджет на каждом обновлении.
 
-```jsx
-function useKeyPress(targetKey) {
-  const [isPressed, setIsPressed] = useState(false);
+## useEffect и useLayoutEffect
 
-  useEffect(() => {
-    const handleDown = (e) => {
-      if (e.key === targetKey) setIsPressed(true);
-    };
-    const handleUp = (e) => {
-      if (e.key === targetKey) setIsPressed(false);
-    };
-
-    window.addEventListener("keydown", handleDown);
-    window.addEventListener("keyup", handleUp);
-
-    return () => {
-      window.removeEventListener("keydown", handleDown);
-      window.removeEventListener("keyup", handleUp);
-    };
-  }, [targetKey]);
-
-  return isPressed;
-}
-```
-
-### 6. Установка и очистка интервалов
-
-```jsx
-function Countdown({ from }) {
-  const [count, setCount] = useState(from);
-
-  useEffect(() => {
-    const id = setInterval(() => {
-      setCount(c => {
-        if (c <= 1) {
-          clearInterval(id);
-          return 0;
-        }
-        return c - 1;
-      });
-    }, 1000);
-
-    return () => clearInterval(id);
-  }, [from]);
-
-  return <div>{count}</div>;
-}
-```
-
----
-
-## Сравнение с useLayoutEffect
-
-`useLayoutEffect` — менее известный «брат» `useEffect`. Разница — в моменте выполнения:
+`useLayoutEffect` использует тот же API, но запускается синхронно после DOM-мутаций и гарантированно до отрисовки кадра. `useEffect` откладывается после коммита и обычно выполняется после отрисовки, но этот порядок зависит от типа обновления.
 
 | | `useEffect` | `useLayoutEffect` |
 |---|---|---|
-| Момент выполнения | **После** отрисовки в браузере (асинхронно) | **До** отрисовки в браузере (синхронно, блокирует) |
-| Пользователь видит | Промежуточное состояние → эффект → перерисовка | Сразу финальное состояние |
-| Для чего | Подавляющее большинство эффектов | Измерения DOM, синхронные мутации DOM |
-| Производительность | Не блокирует отрисовку | Блокирует — используйте редко |
+| Момент запуска | После коммита, обычно после отрисовки, без гарантии | Синхронно после DOM-мутаций, гарантированно до отрисовки |
+| Влияние на кадр | Не блокирует отрисовку | Блокирует отрисовку до завершения эффекта и его обновлений |
+| Применение | Сеть, подписки, таймеры, логирование | Измерения DOM, позиционирование, синхронные мутации |
+
+Тултип измеряет свою высоту и поднимает позицию, если не помещается в окно:
 
 ```jsx
-function Tooltip({ x, y, content }) {
-  const tooltipRef = useRef(null);
-  const [adjustedY, setAdjustedY] = useState(y);
+function Tooltip({ y, children }) {
+  const ref = useRef(null);
+  const [top, setTop] = useState(y);
 
-  // ❌ useEffect: пользователь увидит моргание — сначала старый y, потом скорректированный
-  // ✅ useLayoutEffect: коррекция ДО отрисовки, моргания нет
   useLayoutEffect(() => {
-    if (!tooltipRef.current) return;
-    const { height } = tooltipRef.current.getBoundingClientRect();
-    if (y + height > window.innerHeight) {
-      setAdjustedY(window.innerHeight - height - 10);
-    } else {
-      setAdjustedY(y);
-    }
+    const { height } = ref.current.getBoundingClientRect();
+    const next = y + height > window.innerHeight
+      ? window.innerHeight - height - 8
+      : y;
+    setTop(next);
   }, [y]);
 
-  return (
-    <div ref={tooltipRef} style={{ position: "fixed", left: x, top: adjustedY }}>
-      {content}
-    </div>
-  );
+  return <div ref={ref} style={{ position: "fixed", top }}>{children}</div>;
 }
 ```
 
-> **Правило:** всегда начинайте с `useEffect`. Если видите визуальное моргание или неправильные замеры — переходите на `useLayoutEffect`.
+`useLayoutEffect` успевает измерить элемент и перерендерить его до отрисовки, поэтому пользователь не видит старую позицию. С `useEffect` тултип мог бы моргнуть.
 
-> **Vue-аналог:** `useEffect` ≈ `watch` / `watchEffect` с `nextTick` (после обновления DOM). `useLayoutEffect` ≈ `watch` с `flush: "sync"` или `onMounted` / `onUpdated` — вызываются синхронно после мутации DOM, но до отрисовки браузером.
+> **Правило:** начинай с `useEffect`; переходи на `useLayoutEffect`, только если видишь моргание или неверные замеры до отрисовки. `useLayoutEffect` блокирует отрисовку и не выполняется при серверном рендеринге.
 
----
+> **Vue-аналог:** `useEffect` ближе к `watch` и `watchEffect` с `flush: "post"` (после обновления DOM) или к `nextTick()` после изменения состояния. Прямого аналога `useLayoutEffect` нет: `flush: "sync"` реагирует сразу при изменении, но Vue не гарантирует выполнение до отрисовки кадра.
 
-## Сравнение с Vue-аналогами
+## Отличия от Vue
 
-В Vue нет единого хука, идентичного `useEffect`. Функциональность `useEffect` распределена между несколькими API Composition API:
+В Vue нет одного хука с API `useEffect`: жизненный цикл и реакция на изменения разделены между `onMounted`, `onUnmounted`, `onUpdated`, `watch` и `watchEffect`.
 
-### 1. `onMounted` + `onUnmounted` — аналог `useEffect(fn, [])`
+`onMounted` и `onUnmounted` покрывают случай `useEffect(fn, [])`: первый запускает код после вставки DOM, второй освобождает ресурсы при удалении компонента. `onUpdated` вызывается после каждого обновления компонента и ближе к `useEffect` без массива зависимостей, но не срабатывает при первичном монтировании.
 
-```ts
-// React: однократное выполнение с очисткой
-useEffect(() => {
-  const ws = connect(url);
-  return () => ws.close();
-}, []);
+`watch` следит за явно указанным источником и близок к `useEffect(fn, [a, b])`; `immediate: true` добавляет запуск при монтировании. `watchEffect` сразу выполняет функцию и сам собирает зависимости из всех реактивных значений, прочитанных во время выполнения, поэтому пропустить зависимость сложнее, чем в React.
 
-// Vue: отдельные хуки жизненного цикла
-import { onMounted, onUnmounted } from "vue";
+`watchEffect` и `watch` поддерживают очистку через аргумент `onCleanup` внутри колбэка: Vue вызывает переданную функцию перед следующим запуском и при остановке watcher. Параметр `flush` задаёт момент запуска: по умолчанию `"pre"` до обновления DOM компонента, `"post"` после обновления DOM, `"sync"` сразу при изменении реактивного значения.
 
-let ws;
-onMounted(() => {
-  ws = connect(url);
-});
-onUnmounted(() => {
-  ws?.close();
-});
-```
+Прямого аналога `useLayoutEffect` с гарантией запуска до отрисовки в Vue нет. `flush: "sync"` исполняет обработчик в момент изменения данных, `flush: "post"` — после обновления DOM, а `nextTick()` позволяет дождаться очереди обновлений Vue.
 
-### 2. `watchEffect` — аналог `useEffect` с авто-отслеживанием зависимостей
+Пример подключается к комнате и закрывает соединение в обоих фреймворках:
 
-```ts
-// React: явный массив зависимостей
-useEffect(() => {
-  console.log(`Count изменился: ${count}`);
-}, [count]);
-
-// Vue: автоматическое отслеживание
-watchEffect(() => {
-  console.log(`Count изменился: ${count.value}`);
-  // Vue сам понимает, что эффект зависит от count
-});
-```
-
-`watchEffect` немедленно выполняет эффект и автоматически отслеживает все реактивные значения, использованные внутри. Это ближайший аналог React-эффекта **без необходимости вручную указывать зависимости**.
-
-### 3. `watch` — аналог `useEffect` с явными зависимостями
-
-```ts
+```jsx
 // React
 useEffect(() => {
-  fetchUser(userId, role);
-}, [userId, role]);
+  const ws = connect(roomId);
+  return () => ws.close();
+}, [roomId]);
 
 // Vue
 watch(
-  [() => userId.value, () => role.value],
-  ([newUserId, newRole]) => {
-    fetchUser(newUserId, newRole);
-  }
+  () => roomId.value,
+  (id, _, onCleanup) => {
+    const ws = connect(id);
+    onCleanup(() => ws.close());
+  },
+  { immediate: true, flush: "post" }
 );
 ```
 
-### 4. Cleanup-функция
+В React массив зависимостей задаёт перезапуск, а возвращённая функция отвечает за cleanup. В Vue источник `watch` явно указывает, за чем следить, `immediate: true` запускает обработчик при создании, `flush: "post"` ждёт обновления DOM, а `onCleanup` регистрирует очистку.
 
-```ts
-// React: возврат cleanup-функции
-useEffect(() => {
-  const id = setInterval(tick, 1000);
-  return () => clearInterval(id);
-}, []);
+| Задача | React | Vue (Composition API) |
+|---|---|---|
+| Один раз при монтировании с очисткой | `useEffect(fn, [])` | `onMounted(fn)` + `onUnmounted(fn)` или `watch(..., { immediate: true })` |
+| Реакция на конкретные значения | `useEffect(fn, [a, b])` | `watch([a, b], fn)` |
+| Автосбор зависимостей | Нет | `watchEffect(fn)` |
+| После каждого обновления компонента | `useEffect(fn)` | `onUpdated(fn)` (без первичного монтирования) |
+| После обновления DOM | `useEffect` (обычно после отрисовки) | `watch` / `watchEffect` с `flush: "post"` |
+| Очистка | Возврат cleanup-функции | `onCleanup(fn)` внутри `watch` / `watchEffect` |
+| Гарантированно до отрисовки | `useLayoutEffect(fn, deps)` | Нет прямого аналога; `flush: "sync"` выполняется сразу при изменении |
 
-// Vue: onCleanup внутри watchEffect / watch
-watchEffect((onCleanup) => {
-  const id = setInterval(tick, 1000);
-  onCleanup(() => clearInterval(id));
-});
-```
+> **Ключевое архитектурное различие:** React требует явного массива зависимостей и сравнивает его элементы через `Object.is`. Vue отслеживает чтение реактивных значений во время выполнения, поэтому пропустить зависимость в `watchEffect` сложнее; явный массив в React делает запуск предсказуемым, но требует следить за ссылками и правилом `exhaustive-deps`.
 
-### 5. `onUpdated` — аналог `useEffect` без зависимостей
+> **Главный вывод:** при переходе на Vue привыкают к автосбору зависимостей в `watchEffect` и раздельным хукам `onMounted` / `onUnmounted`, а при переходе на React — к явному массиву и единому `useEffect`. Обе модели дают одинаковые возможности, разница в эргономике и цене ошибки.
 
-```ts
-// React: эффект после каждого рендера
-useEffect(() => {
-  console.log("Компонент обновился");
-});
+## Когда useEffect не нужен
 
-// Vue
-onUpdated(() => {
-  console.log("Компонент обновился");
-});
-```
+`useEffect` не подходит для вычислений, которые выводятся из props и state, и не заменяет обработчики событий. Эффект нужен только для синхронизации с внешней системой, которой нет у React.
 
-### Сводная таблица соответствий
+### Производные данные
 
-| React | Vue (Composition API) |
-|---|---|
-| `useEffect(fn, [])` — монтирование | `onMounted(fn)` |
-| `return () => cleanup()` внутри `useEffect` | `onUnmounted(fn)` |
-| `useEffect(fn, [a, b])` — по зависимостям | `watch([a, b], fn)` |
-| `useEffect(fn)` — после каждого рендера | `onUpdated(fn)` |
-| `useEffect(fn)` с авто-отслеживанием | `watchEffect(fn)` |
-| Cleanup-функция | `onCleanup(fn)` — переданная в `watch`/`watchEffect` |
-| `useLayoutEffect(fn, deps)` | `watch(fn, { flush: "sync" })` |
+Отфильтрованный список, сумму и форматированную строку считают во время рендера. `useMemo` нужен только для дорогих вычислений или стабильной ссылки, которую передают дальше; для `filter` и `map` он обычно избыточен.
 
-> **Ключевое архитектурное различие:** React требует явного массива зависимостей для `useEffect`. Vue, благодаря системе реактивности на Proxy, автоматически собирает зависимости внутри `watchEffect`, что исключает ошибки пропущенных или лишних зависимостей. С другой стороны, явный массив в React даёт более предсказуемое поведение и упрощает дебаггинг — вы всегда видите, от чего зависит эффект.
-
----
-
-## Лучшие практики
-
-### 1. Каждый эффект — одна ответственность
-
-Не смешивайте несвязанную логику в одном `useEffect`. Лучше несколько узконаправленных эффектов:
+Фильтрацию списка можно хранить в state или вычислять при рендере:
 
 ```jsx
-// ❌ Смешанная логика
-useEffect(() => {
-  analytics.track("page_view");
-  document.title = `${user.name} — Dashboard`;
-  const id = setInterval(pollNotifications, 5000);
-  return () => clearInterval(id);
-}, [user]);
-
-// ✅ Раздельные эффекты
-useEffect(() => {
-  analytics.track("page_view", { page: pathname });
-}, [pathname]);
-
-useEffect(() => {
-  document.title = `${user.name} — Dashboard`;
-}, [user.name]);
-
-useEffect(() => {
-  const id = setInterval(pollNotifications, 5000);
-  return () => clearInterval(id);
-}, []);
-```
-
-### 2. Выносите логику в пользовательские хуки
-
-```jsx
-function useDocumentTitle(title) {
-  useEffect(() => {
-    const prev = document.title;
-    document.title = title;
-    return () => {
-      document.title = prev;
-    };
-  }, [title]);
-}
-
-function useInterval(callback, delay) {
-  const savedCallback = useRef(callback);
-
-  useEffect(() => {
-    savedCallback.current = callback;
-  }, [callback]);
-
-  useEffect(() => {
-    if (delay === null) return;
-    const id = setInterval(() => savedCallback.current(), delay);
-    return () => clearInterval(id);
-  }, [delay]);
-}
-```
-
-### 3. Всегда предусматривайте отмену асинхронных операций
-
-```jsx
-useEffect(() => {
-  let cancelled = false;
-
-  fetchData(id).then(data => {
-    if (!cancelled) setData(data);
-  });
-
-  return () => {
-    cancelled = true;
-  };
-}, [id]);
-```
-
-### 4. Используйте функциональный setState внутри эффектов
-
-Когда новое состояние зависит от предыдущего — чтобы избежать `count` в зависимостях:
-
-```jsx
-// ❌ count в зависимостях — эффект перезапускается при каждом изменении
-useEffect(() => {
-  const id = setInterval(() => setCount(count + 1), 1000);
-  return () => clearInterval(id);
-}, [count]);
-
-// ✅ Функциональный setState — count не нужен в зависимостях
-useEffect(() => {
-  const id = setInterval(() => setCount(c => c + 1), 1000);
-  return () => clearInterval(id);
-}, []);
-```
-
-### 5. Предпочитайте `use()` + `<Suspense>` для загрузки данных
-
-В React 19 классический паттерн `useEffect` + `useState` для загрузки данных устарел. Современная альтернатива:
-
-```jsx
-// ❌ Устаревший подход (React 16–18)
-function Profile({ userId }) {
-  const [user, setUser] = useState(null);
-  useEffect(() => {
-    fetch(`/api/user/${userId}`).then(r => r.json()).then(setUser);
-  }, [userId]);
-  if (!user) return <Loading />;
-  return <div>{user.name}</div>;
-}
-
-// ✅ Современный подход (React 19+)
-function Profile({ userPromise }) {
-  const user = use(userPromise);
-  return <div>{user.name}</div>;
-}
-```
-
-Подробнее — [React `use()` — Полное руководство](./use.md).
-
-### 6. Не бойтесь нескольких useEffect
-
-Больше эффектов = читаемее код. React группирует обновления от нескольких `setState` внутри одного эффекта в один батч, так что дополнительные рендеры не возникают.
-
----
-
-## Распространённые ошибки
-
-### 1. Бесконечный цикл ререндеров
-
-Эффект обновляет состояние, которое указано в его зависимостях — и так по кругу:
-
-```jsx
-// ❌ Бесконечный цикл
-useEffect(() => {
-  setData(transform(data));  // data изменяется → эффект запускается → data изменяется → ...
-}, [data]);
-
-// ✅ Решение: вычислять transform в рендере, а не в эффекте
-const transformedData = useMemo(() => transform(rawData), [rawData]);
-```
-
-### 2. Stale closure (устаревшее замыкание)
-
-```jsx
-function Bad({ userId }) {
-  const [count, setCount] = useState(0);
-
-  useEffect(() => {
-    const id = setInterval(() => {
-      console.log(`User ${userId}, count ${count}`);
-      // userId и count — значения на момент создания эффекта!
-    }, 1000);
-    return () => clearInterval(id);
-  }, []); // ← пустой массив, хотя userId и count используются внутри
-}
-```
-
-### 3. Пропуск функции очистки
-
-```jsx
-// ❌ Утечка: интервал продолжает тикать после размонтирования
-useEffect(() => {
-  setInterval(() => {
-    setCount(c => c + 1);
-  }, 1000);
-}, []);
-
-// ✅ Очистка
-useEffect(() => {
-  const id = setInterval(() => {
-    setCount(c => c + 1);
-  }, 1000);
-  return () => clearInterval(id);
-}, []);
-```
-
-### 4. Объект как зависимость
-
-```jsx
-function Bad() {
-  const [options, setOptions] = useState({ page: 1, size: 10 });
-
-  useEffect(() => {
-    fetchPage(options.page, options.size);
-  }, [options]); // ❌ options — новый объект при каждом setOptions
-}
-
-// ✅ Примитивы
-function Good() {
-  const [page, setPage] = useState(1);
-  const [size, setSize] = useState(10);
-
-  useEffect(() => {
-    fetchPage(page, size);
-  }, [page, size]); // ✅ Сравнение Object.is примитивов
-}
-```
-
-### 5. useEffect там, где эффект не нужен
-
-Не всякая логика, вызываемая «при изменении», должна идти в `useEffect`:
-
-```jsx
-// ❌ Избыточный эффект — фильтрацию можно сделать прямо в рендере
-function Bad({ items, query }) {
+// Лишний эффект: ещё один рендер и риск цикла
+function FilteredListWithEffect({ items, query }) {
   const [filtered, setFiltered] = useState([]);
 
   useEffect(() => {
-    setFiltered(items.filter(i => i.name.includes(query)));
+    setFiltered(items.filter(item => item.name.includes(query)));
   }, [items, query]);
 
   return <List items={filtered} />;
 }
 
-// ✅ Производные данные вычисляются в рендере (или через useMemo для оптимизации)
-function Good({ items, query }) {
-  const filtered = useMemo(
-    () => items.filter(i => i.name.includes(query)),
-    [items, query]
-  );
-
+// Данные вычисляются в рендере
+function FilteredList({ items, query }) {
+  const filtered = items.filter(item => item.name.includes(query));
   return <List items={filtered} />;
 }
 ```
 
-### 6. Асинхронная функция как колбэк useEffect
+В первом варианте эффект записывает `filtered`, вызывая дополнительный рендер и добавляя лишнее состояние, которое может устареть. Во втором список вычисляется из текущих props прямо в рендере и не требует синхронизации.
 
-```jsx
-// ❌ Не работает как ожидается — async-функция возвращает Promise, не cleanup
-useEffect(async () => {
-  const data = await fetchData();
-  setData(data);
-}, []);
+### Синхронизация пропса в state
 
-// ✅ Правильно: определить async-функцию внутри, вызвать её
-useEffect(() => {
-  async function load() {
-    const data = await fetchData();
-    setData(data);
-  }
-  load();
-}, []);
-```
+Копирование пропа в state через `useEffect` показывает старые данные один кадр и усложняет сброс. Если значение нужно только как начальное, используй проп напрямую или сбрасывай компонент пропом `key`. Если компонент должен редактировать копию, обновляй её по событию или делай компонент управляемым.
 
----
+### События и загрузка данных
 
-## Антипаттерны
+Логику отправки формы или реакции на клик кладут в обработчик события. Эффект, который зависит от состояния, выполнится ещё и при монтировании, и при любом другом обновлении этих данных.
 
-### ❌ Огромный эффект со всей логикой компонента
+Для загрузки данных на сервере и в маршрутизаторах обычно используют механизмы фреймворка, а для клиентского кэша — TanStack Query или аналоги. Если проект обходится без них, fetch в `useEffect` остаётся рабочим вариантом: нужны отмена запроса и состояния загрузки и ошибки.
 
-```jsx
-// ❌ 50+ строк в одном эффекте
-useEffect(() => {
-  // Загрузка данных
-  // Подписка на события
-  // Аналитика
-  // Таймеры
-  // Обновление document.title
-  // ...
-}, [dep1, dep2, dep3, dep4, dep5]);
-```
-
-### ❌ Подавление ESLint-правила `exhaustive-deps`
-
-```jsx
-// ❌ Отключение предупреждения — верный путь к stale closure
-useEffect(() => {
-  doSomething(count, userId);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-}, []);
-```
-
-### ❌ Использование useEffect только для запуска setState
-
-```jsx
-// ❌ Эффект, который просто синхронизирует пропс в состояние
-function Bad({ initialValue }) {
-  const [value, setValue] = useState(initialValue);
-
-  useEffect(() => {
-    setValue(initialValue);
-  }, [initialValue]);
-}
-
-// ✅ Либо используйте пропс напрямую, либо key для сброса
-function Good({ initialValue }) {
-  const [value, setValue] = useState(initialValue);
-  // Если initialValue меняется — используйте key на родителе для ремаунта
-  return <input value={value} onChange={e => setValue(e.target.value)} />;
-}
-
-// Альтернативный родитель:
-<ControlledInput key={userId} initialValue={fetchDefault(userId)} />
-```
-
-### ❌ Создание Promise прямо в эффекте без отмены
-
-```jsx
-// ❌ Race condition: если userId меняется быстро, старый запрос может перезаписать новый
-useEffect(() => {
-  fetchUser(userId).then(setUser);
-}, [userId]);
-
-// ✅ AbortController или флаг cancelled
-useEffect(() => {
-  const controller = new AbortController();
-  fetchUser(userId, { signal: controller.signal })
-    .then(setUser)
-    .catch(err => {
-      if (err.name !== "AbortError") throw err;
-    });
-  return () => controller.abort();
-}, [userId]);
-```
-
----
-
-## Шпаргалка: useEffect ↔ Vue
-
-| Ситуация | React (`useEffect`) | Vue (Composition API) |
-|---|---|---|
-| Выполнить один раз при монтировании | `useEffect(fn, [])` | `onMounted(fn)` |
-| Очистка при размонтировании | `return () => cleanup()` | `onUnmounted(cleanup)` |
-| Реакция на изменение `a` и `b` | `useEffect(fn, [a, b])` | `watch([a, b], fn)` |
-| Автоматическое отслеживание зависимостей | Нет аналога (`useEffectEvent` — другое) | `watchEffect(fn)` |
-| Выполнить перед каждым рендером | `useLayoutEffect(fn, deps)` | `watch(fn, { flush: "sync" })` |
-| Очистка внутри watch | `return () => cleanup()` | `onCleanup(() => cleanup())` |
-| Несколько эффектов | Несколько `useEffect` (рекомендуется) | Несколько `watch` / `onMounted` |
-| Отказ от эффекта для загрузки данных | `use(promise)` + `<Suspense>` | `await` + `<Suspense>` |
-| Отмена fetch при размонтировании | `AbortController` в cleanup | `AbortController` в `onCleanup` |
-| StrictMode (двойной вызов в dev) | Да, встроен в React 18+ | Нет аналога |
-
-> **Главный вывод:** React-разработчику, переходящему на Vue, нужно привыкнуть к автоматическому отслеживанию зависимостей в `watchEffect` и разделению логики монтирования/размонтирования на отдельные хуки `onMounted`/`onUnmounted`. Vue-разработчику, переходящему на React, — к явному массиву зависимостей и единому `useEffect` вместо разрозненных хуков жизненного цикла. Обе модели эквивалентны по возможностям, разница — в эргономике и подверженности ошибкам: React легче дебажить (видно все зависимости), Vue сложнее забыть зависимость (она отслеживается автоматически).
-
----
+В React 19 `use()` читает Promise во время рендера, показывает fallback ближайшего `<Suspense>` и передаёт ошибку в Error Boundary. Promise должен быть закэширован и стабилен между рендерами; создавать новый запрос прямо в рендере нельзя.
 
 ## Ключевые тезисы для интервью
 
-- `useEffect` выполняется после commit phase — изменения уже в DOM.
-- Массив зависимостей определяет, когда эффект перезапускается; `Object.is` для сравнения.
-- Честные зависимости обязательны — иначе stale closure (устаревшее замыкание).
-- Cleanup-функция чистит подписки, таймеры, AbortController перед повторным запуском и при размонтировании.
-- `useLayoutEffect` — синхронно до paint, для измерений DOM; `useEffect` — асинхронно после paint.
-- StrictMode вызывает эффект дважды в dev для обнаружения проблем с очисткой.
-- Каждый эффект — одна ответственность; не смешивайте несвязанную логику.
-- Производные данные вычисляйте в рендере (или через `useMemo`), а не в `useEffect`.
-- В React 19 для загрузки данных предпочтительнее `use()` + `<Suspense>`.
+- `useEffect` синхронизирует компонент с внешней системой: запускается после коммита, обычно после отрисовки, но без гарантии этого порядка относительно paint.
+- `useLayoutEffect` выполняется синхронно после DOM-мутаций и гарантированно до отрисовки; его применяют для измерений и устранения моргания.
+- Зависимости сравниваются через `Object.is`; объекты и функции сравниваются по ссылке, поэтому новый объект в массиве запускает эффект заново.
+- Пропуск зависимости в эффекте даёт stale closure; `exhaustive-deps` и функциональный `setState` помогают держать зависимости честными.
+- Cleanup вызывается перед следующим запуском и при размонтировании; асинхронный колбэк нельзя передавать напрямую, потому что он возвращает Promise.
+- StrictMode в dev делает setup → cleanup → setup для обнаружения утечек; эффекты детей запускаются раньше родителей, а unmount cleanup — родителей раньше детей.
+- Производные значения и синхронизация пропса в state не требуют эффекта: значение вычисляют в рендере или сбрасывают компонент через `key`.
 
 ## Заключение
 
-`useEffect` — основной хук для побочных эффектов в React. Ключевые правила: честные зависимости, обязательная очистка подписок и таймеров, один эффект — одна ответственность. Всегда начинайте с `useEffect`; переходите на `useLayoutEffect` только при визуальном моргании. Для загрузки данных в React 19 предпочтительнее `use()` + `<Suspense>`, а не `useEffect` + `useState`.
+`useEffect` предназначен для синхронизации компонента с внешними системами. Вычисления при изменении данных не требуют эффекта, а честные зависимости, cleanup и правильный выбор между `useEffect` и `useLayoutEffect` избавляют от утечек и моргания.
 
 ## Полезные ссылки
 
 - [useEffect](https://react.dev/reference/react/useEffect)
 - [useLayoutEffect](https://react.dev/reference/react/useLayoutEffect)
 - [Synchronizing with Effects](https://react.dev/learn/synchronizing-with-effects)
+- [You Might Not Need an Effect](https://react.dev/learn/you-might-not-need-an-effect)
+- [Watchers](https://vuejs.org/guide/essentials/watchers)
+- [watchEffect](https://vuejs.org/api/reactivity-core#watcheffect)
