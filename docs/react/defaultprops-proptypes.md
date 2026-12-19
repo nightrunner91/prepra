@@ -1,30 +1,32 @@
 ﻿---
 title: "defaultProps и propTypes в React"
 section: react
-description: "Классические механизмы React для валидации и задания значений по умолчанию для пропсов. С появлением TypeScript уступили место compile-time проверке, но необходимы для работы с legacy-кодом."
+description: "Runtime-валидация пропсов через propTypes и значения по умолчанию через defaultProps: как они работают, что изменилось в React 19 и чем их заменили."
 order: 15
-tags: ["defaultprops", "proptypes", "prop-types", "typescript", "validation"]
+tags: ["defaultprops", "proptypes", "prop-types", "typescript", "vue"]
 questions:
   - "Как работает propTypes и какие валидаторы доступны"
   - "Что делает .isRequired при валидации пропсов"
-  - "Почему propTypes игнорируется в production-сборке"
+  - "Почему propTypes отключены в production-сборке"
   - "Как работает порядок разрешения props: JSX → defaultProps → undefined"
-  - "Почему defaultProps deprecated для функциональных компонентов в React 19+"
+  - "Почему React 19 убрал defaultProps для функциональных компонентов"
   - "Чем TypeScript лучше propTypes для типизации пропсов"
-  - "Как во Vue аналогичные механизмы встроены в defineProps"
+  - "Как во Vue объявляются типы, дефолты и валидация props"
 answers:
-  - "propTypes — статическое свойство компонента для runtime-валидации props; доступны валидаторы string, number, func, node, element, oneOf (enum), oneOfType, arrayOf, shape и exact."
-  - ".isRequired делает пропс обязательным — в консоли появится предупреждение, если он не передан (валидация работает только в development)."
-  - "propTypes убирается из production-сборки для производительности — предупреждения о типах видны только разработчику в dev, а в проде код выполняется без лишних проверок."
-  - "Приоритет такой: значение из JSX → значение из defaultProps → undefined, то есть дефолт применяется только если пропс явно не передан."
-  - "Для функциональных компонентов в React 19+ defaultProps deprecated — рекомендуемый способ это деструктуризация с дефолтами function Button({ size = 'md' }); для class-компонентов defaultProps остаётся поддерживаемым."
-  - "TypeScript проверяет типы на этапе компиляции, а не в runtime, даёт автодополнение в IDE, не требует пакета prop-types и поддерживает более выразительные конструкции (union types, generics, utility types)."
-  - "В Vue defineProps объединяет объявление типов и дефолтов внутри <script setup> — { type: String, default: 'md', validator: ... } — без отдельных пакетов, а withDefaults задаёт значения по умолчанию для типизированных props."
+  - "propTypes — статическое свойство компонента с валидаторами (string, number, func, node, element, oneOf, oneOfType, arrayOf, shape, exact). В React до 19 проверка выполняется в development-режиме и пишет предупреждение в консоль при несовпадении типа."
+  - ".isRequired делает пропс обязательным: валидатор выдаёт предупреждение, если значение равно null или undefined, а без него пропс необязателен."
+  - "В React до 19 проверки propTypes обёрнуты в условие NODE_ENV !== 'production', чтобы не тратить время в рантайме, и отключаются в production-сборке. В React 19 проверки удалены из пакета React и молча игнорируются даже в development."
+  - "Сначала берётся значение из JSX, затем из defaultProps, затем undefined. defaultProps подставляется, когда пропс равен undefined, в том числе при явной передаче."
+  - "React 19 убрал defaultProps у функциональных компонентов: стандартные параметры функции function Button({ size = 'md' }) решают ту же задачу без статического свойства. Для классовых компонентов defaultProps оставили, потому что там нет такого синтаксиса."
+  - "TypeScript проверяет типы на этапе компиляции, даёт автодополнение в IDE и не требует рантайм-пакета prop-types. Он также поддерживает union types, generics и utility types, которых нет в наборе валидаторов PropTypes."
+  - "В Vue 3 defineProps принимает объект с type, required, default и validator, а в TypeScript-режиме — дженерик defineProps<Props>() с withDefaults() для значений по умолчанию. Runtime-валидация встроена во Vue и работает только в development-режиме."
 ---
 
 # defaultProps и propTypes в React
 
-`propTypes` и `defaultProps` — классические механизмы React для валидации и задания значений по умолчанию для пропсов компонентов. С появлением TypeScript они уступили место compile-time проверке, но понимание этих API необходимо для работы с legacy-кодом и классами. В этой статье разберём оба механизма, их современные альтернативы и сравнение с Vue.
+`propTypes` и `defaultProps` — статические свойства React-компонентов, которые задают проверку пропсов и значения по умолчанию. До распространения TypeScript это был основной способ описать контракт компонента, и они до сих пор встречаются в legacy-коде и классовых компонентах.
+
+Разберём, как работают оба механизма и что изменилось в React 19. Затем сравним их с TypeScript и аналогичными механизмами Vue.
 
 ## Содержание
 
@@ -34,12 +36,15 @@ answers:
 4. [Сравнение с Vue](#сравнение-с-vue)
 5. [Ключевые тезисы для интервью](#ключевые-тезисы-для-интервью)
 6. [Заключение](#заключение)
+7. [Полезные ссылки](#полезные-ссылки)
 
 ---
 
 ## propTypes
 
-`propTypes` — статическое свойство компонента для декларирования типов и валидации props. Работает только в runtime (не в compile-time).
+`propTypes` — статическое свойство компонента, в котором указывают типы пропсов и валидаторы. React проверяет их в рантайме при рендере компонента и пишет предупреждение в консоль, если значение не совпало с ожидаемым.
+
+В примере ниже кнопка объявляет три пропса: обязательную строку `label`, функцию `onClick` и `size` из фиксированного набора значений.
 
 ```jsx
 import PropTypes from 'prop-types';
@@ -55,7 +60,11 @@ Button.propTypes = {
 };
 ```
 
+Если передать `size="xl"` или не передать `label`, React в development-режиме выведет предупреждение с именем компонента и пропса. Рендер при этом продолжится: валидатор только сообщает об ошибке и не бросает исключение.
+
 ### Встроенные валидаторы
+
+Пакет `prop-types` экспортирует набор готовых валидаторов, которые комбинируются друг с другом.
 
 | Валидатор | Описание |
 |-----------|----------|
@@ -69,29 +78,30 @@ Button.propTypes = {
 | `PropTypes.element` | React-элемент |
 | `PropTypes.instanceOf(Class)` | Экземпляр класса |
 | `PropTypes.oneOf(['a', 'b'])` | Одно из значений (enum) |
-| `PropTypes.oneOfType([...])` | Один из типов |
+| `PropTypes.oneOfType([...])` | Значение, подходящее под один из валидаторов |
 | `PropTypes.arrayOf(...)` | Массив определённого типа |
-| `PropTypes.shape({...})` | Объект с конкретной формой |
-| `PropTypes.exact({...})` | Объект без лишних ключей |
+| `PropTypes.shape({...})` | Объект с описанными ключами, лишние разрешены |
+| `PropTypes.exact({...})` | Объект с описанными ключами без лишних |
 
 ### `.isRequired`
 
-Добавление `.isRequired` к любому валидатору делает prop обязательным. В консоли появится предупреждение, если prop не передан.
+Метод `.isRequired` доступен у любого валидатора и заставляет React предупредить, если пропс равен `null` или `undefined`. Без него пропс необязателен, но переданное значение всё равно проверяется по типу.
 
-```jsx
-Button.propTypes = {
-  label: PropTypes.string.isRequired,
-  onClick: PropTypes.func.isRequired,
-};
-```
+В React до 19 проверка `propTypes` выполняется после подстановки `defaultProps`, поэтому значение по умолчанию удовлетворяет `.isRequired`.
 
-> **Примечание:** `propTypes` игнорируется в production-сборке. Валидация работает только в development.
+### Production и React 19
+
+В React до версии 19 вызовы валидаторов обёрнуты в проверку `process.env.NODE_ENV !== 'production'`. В production-сборках эта ветка отключается, поэтому `propTypes` там не выполняются и не замедляют рендер.
+
+В React 19 проверки `propTypes` удалены из пакета React. Свойство можно назначить, но React его молча проигнорирует даже в development; замена — TypeScript или другая проверка типов на этапе сборки.
 
 ---
 
 ## defaultProps
 
-`defaultProps` — статическое свойство, задающее значения по умолчанию для props, если они не были переданы.
+`defaultProps` — статическое свойство компонента с объектом значений по умолчанию. React подставляет оттуда значение, если соответствующий пропс равен `undefined`.
+
+Так выглядел типичный функциональный компонент до React 19:
 
 ```jsx
 function Button({ label, size, disabled }) {
@@ -105,13 +115,21 @@ Button.defaultProps = {
 };
 ```
 
+При рендере `<Button />` пропсы получат значения из `defaultProps`. Явно переданный пропс, например `<Button size="lg" />`, перекроет значение по умолчанию.
+
 ### Порядок разрешения props
 
-1. Значение, переданное в JSX (`<Button label="Submit" />`)
-2. Значение из `defaultProps`
-3. `undefined`
+Для каждого пропса React действует в таком порядке:
 
-### defaultProps с функциональными компонентами
+1. Значение из JSX (`<Button label="Submit" />`).
+2. Значение из `defaultProps`.
+3. `undefined`, если значение не задано ни там, ни там.
+
+На втором шаге проверяется именно `undefined`: явная передача `<Button size={undefined} />` тоже получит дефолт, а `null` останется `null`. То же правило работает для стандартных параметров функции в современном синтаксисе.
+
+### Деструктуризация с дефолтами
+
+В функциональных компонентах то же поведение выражается стандартными параметрами функции. `Greeting` ниже получит `Hello` и `World`, если родитель не передал `greeting` и `name`:
 
 ```jsx
 function Greeting({ name = 'World', greeting = 'Hello' }) {
@@ -119,9 +137,11 @@ function Greeting({ name = 'World', greeting = 'Hello' }) {
 }
 ```
 
-Parameters with defaults (деструктуризация с дефолтами) — современный и рекомендуемый способ. `defaultProps` считается устаревшим подходом для функциональных компонентов.
+Такой синтаксис не создаёт статическое свойство и работает в React 19, где `defaultProps` у функциональных компонентов уже удалён.
 
-### defaultProps с class-компонентами
+### Классовые компоненты
+
+В классовых компонентах `defaultProps` объявляют статическим полем. React подставляет значения до вызова `render`, поэтому в `this.props` они уже есть:
 
 ```jsx
 class Button extends React.Component {
@@ -137,11 +157,17 @@ class Button extends React.Component {
 }
 ```
 
+Для классов `defaultProps` поддерживается и в React 19, потому что стандартных параметров функции у них нет.
+
+### React 19
+
+В React 19 `defaultProps` у функциональных компонентов удалён: React больше не применяет это свойство. Значения по умолчанию задают прямо в параметрах функции, как в `Greeting` выше, а `defaultProps` остался только у классов.
+
 ---
 
 ## Современная альтернатива: TypeScript
 
-React-сообщество постепенно отказывается от `propTypes` в пользу TypeScript, который даёт compile-time проверку:
+TypeScript описывает пропсы интерфейсом и проверяет типы на этапе компиляции. Для кнопки из примеров выше контракт выглядит так:
 
 ```tsx
 interface ButtonProps {
@@ -155,21 +181,19 @@ function Button({ label, onClick, size = 'md' }: ButtonProps) {
 }
 ```
 
-Преимущества TypeScript перед propTypes:
-- Проверка на этапе компиляции, а не runtime
-- Автодополнение в IDE
-- Не нужен дополнительный пакет `prop-types`
-- Более выразительная система типов (generics, union types, utility types)
+Знак `?` делает пропс необязательным, а union `'sm' | 'md' | 'lg'` ограничивает допустимые значения. Передать `size="xl"` или забыть `label` не получится скомпилировать, а значение по умолчанию задаётся в параметре функции.
+
+TypeScript проверяет типы только при сборке: после компиляции типы стираются, и защиты от неверных пропсов из JS-кода или внешних данных не остаётся. Взамен в IDE появляется автодополнение пропсов, не нужен пакет `prop-types`, а система типов позволяет описывать union types, generics и utility types.
 
 ---
 
 ## Сравнение с Vue
 
-### Vue: `defineProps` + `defineEmits` (Composition API)
+Во Vue 3 пропсы объявляют внутри `<script setup>` через компиляторный макрос `defineProps`. Runtime-форма принимает объект с описанием типов, обязательности, значений по умолчанию и собственной проверки:
 
 ```vue
 <script setup>
-const props = defineProps({
+defineProps({
   label: {
     type: String,
     required: true,
@@ -187,7 +211,11 @@ const props = defineProps({
 </script>
 ```
 
-### Vue: TypeScript с `defineProps`
+`required: true` даёт предупреждение, если пропс не передан, а `validator` возвращает `false` для недопустимого значения. Проверки выполняются только в development-режиме; в production Vue их отключает.
+
+### TypeScript в Vue
+
+Для типизированного варианта пропсы описывают через дженерик `defineProps<Props>()`. Дефолты в таком объявлении задаёт макрос `withDefaults`:
 
 ```vue
 <script setup lang="ts">
@@ -197,120 +225,49 @@ interface Props {
   disabled?: boolean;
 }
 
-const props = withDefaults(defineProps<Props>(), {
+withDefaults(defineProps<Props>(), {
   size: 'md',
   disabled: false,
 });
 </script>
 ```
 
+Vue использует типы только на этапе компиляции, а `withDefaults` переносит значения по умолчанию в runtime-описание props.
+
 ### Таблица соответствий
 
 | Концепция | React | Vue 3 |
 |-----------|-------|-------|
 | Объявление типов props | `Component.propTypes = {...}` | `defineProps({...})` или `defineProps<T>()` |
-| Значения по умолчанию | `Component.defaultProps = {...}` или деструктуризация | `withDefaults()` или `defineProps` с `default` |
-| Обязательные props | `PropTypes.string.isRequired` | `required: true` в options API |
+| Значения по умолчанию | `Component.defaultProps = {...}` или деструктуризация | `withDefaults()` или `default` в `defineProps` |
+| Обязательные props | `PropTypes.string.isRequired` | `required: true` в `defineProps` |
 | Валидация значений | `PropTypes.oneOf([...])` | `validator: (val) => ...` |
-| Runtime-валидация | `prop-types` (отдельный пакет) | Встроена в Vue (dev-only) |
+| Runtime-валидация | `prop-types` (отдельный пакет, dev-only до React 19) | Встроена во Vue (dev-only) |
 | Compile-time проверка | TypeScript | TypeScript (`lang="ts"`) |
-| Вложенная валидация | `PropTypes.shape({...})` | Нет встроенного аналога |
-| Массив определённого типа | `PropTypes.arrayOf(...)` | `type: Array` (без параметризации) |
+| Вложенная валидация | `PropTypes.shape({...})` | Нет встроенного валидатора, проверка вручную в `validator` |
+| Массив определённого типа | `PropTypes.arrayOf(...)` | `type: Array` в runtime-опциях или `string[]` в TypeScript |
 
-### Ключевые различия
-
-**1. Где объявляются**
-
-```jsx
-// React — ВНЕ компонента (или как static property)
-Button.propTypes = { ... };
-Button.defaultProps = { ... };
-```
-
-```vue
-<!-- Vue — ВНУТРИ <script setup> -->
-<script setup>
-const props = defineProps({ ... });
-</script>
-```
-
-**2. Объединение типов и дефолтов**
-
-```jsx
-// React — раздельно
-Button.propTypes = { size: PropTypes.string };
-Button.defaultProps = { size: 'md' };
-// Или через деструктуризацию
-function Button({ size = 'md' }) { ... }
-```
-
-```vue
-<!-- Vue — вместе -->
-<script setup>
-defineProps({
-  size: { type: String, default: 'md' }
-});
-</script>
-```
-
-**3. Валидация**
-
-```jsx
-// React — через prop-types (нужна установка)
-import PropTypes from 'prop-types';
-Button.propTypes = {
-  size: PropTypes.oneOf(['sm', 'md', 'lg']),
-};
-```
-
-```vue
-<!-- Vue — встроено, без дополнительных пакетов -->
-<script setup>
-defineProps({
-  size: {
-    type: String,
-    validator: (v) => ['sm', 'md', 'lg'].includes(v),
-  },
-});
-</script>
-```
-
-**4. Предупреждения**
-
-Оба фреймворка выводят предупреждения в консоль только в development-режиме. В production валидация отключена.
-
-**5. React 19+ — defaultProps для функциональных компонентов**
-
-Начиная с React 19, `defaultProps` для функциональных компонентов **deprecated**. Рекомендуется использовать значения по умолчанию через деструктуризацию:
-
-```jsx
-// React 19+ (рекомендуется)
-function Button({ size = 'md', label = 'Click' }) { ... }
-
-// React 19+ (deprecated для функциональных компонентов)
-Button.defaultProps = { size: 'md' };
-```
-
-Для class-компонентов `defaultProps` остаётся поддерживаемым.
+Контракт пропсов в Vue описан в одном месте внутри компонента: `type`, `required`, `default` и `validator` живут в одном объекте. В React до 19 типы и дефолты разделены между `propTypes` и `defaultProps`, а с TypeScript объявление типов находится в интерфейсе, дефолты — в параметрах функции. Ещё одно отличие — встроенная runtime-валидация Vue: в React для неё нужен отдельный пакет `prop-types`, и в React 19 этих проверок уже нет.
 
 ---
 
 ## Ключевые тезисы для интервью
 
-- `propTypes` — runtime-валидация пропсов, работает только в development-режиме.
-- `defaultProps` задаёт значения по умолчанию; для функциональных компонентов deprecated в React 19+.
-- Порядок разрешения props: JSX → defaultProps → undefined.
-- Современная альтернатива `propTypes` — TypeScript с compile-time проверкой.
-- В Vue `defineProps` объединяет типы и дефолты, валидация встроена без доп. пакетов.
-- React 19+ рекомендует деструктуризацию с дефолтами вместо `defaultProps` для функциональных компонентов.
-- `propTypes` игнорируется в production-сборке.
+- `propTypes` — runtime-валидация пропсов, которая в React до 19 работает только в development, а в React 19 полностью удалена из пакета.
+- Валидатор с `.isRequired` предупреждает о `null` и `undefined`; проверка идёт после подстановки `defaultProps`.
+- Порядок разрешения props: значение из JSX → `defaultProps` → `undefined`; дефолты срабатывают только на `undefined`.
+- React 19 убрал `defaultProps` у функциональных компонентов; стандартные параметры функции заменили его, а для классов `defaultProps` остался.
+- TypeScript проверяет типы на этапе компиляции, не оставляет runtime-проверок и не требует пакета `prop-types`.
+- Во Vue объявление типов, `required`, `default` и `validator` находятся в `defineProps` и встроены во фреймворк; `withDefaults` задаёт дефолты для типизированного варианта.
 
 ## Заключение
 
-`propTypes` и `defaultProps` — исторически важные API React, которые в 2026 году в значительной степени заменены TypeScript. Для функциональных компонентов `defaultProps` deprecated — используйте деструктуризацию с дефолтами. `propTypes` остаётся в legacy-коде, но новые проекты должны использовать TypeScript для compile-time типизации. Во Vue аналогичные механизмы (`defineProps`, `withDefaults`) встроены в фреймворк и не требуют отдельных пакетов.
+В новом коде контракт компонента описывают типами TypeScript, а значения по умолчанию задают в параметрах функции. `propTypes` и `defaultProps` остаются нужны для чтения и поддержки legacy-компонентов, особенно классовых.
 
 ## Полезные ссылки
 
 - [TypeScript with React](https://react.dev/learn/typescript)
+- [React 19 upgrade guide](https://react.dev/blog/2024/04/25/react-19-upgrade-guide)
 - [prop-types (npm)](https://www.npmjs.com/package/prop-types)
-- [Vue defineProps](https://vuejs.org/api/sfc-script-setup.html#defineprops)
+- [Vue defineProps and defineEmits](https://vuejs.org/api/sfc-script-setup.html#defineprops-defineemits)
+- [Vue withDefaults](https://vuejs.org/api/sfc-script-setup.html#default-props-values-when-using-type-declaration)

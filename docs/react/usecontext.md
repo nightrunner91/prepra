@@ -1,54 +1,53 @@
 ﻿---
-title: "useContext — передача данных через дерево компонентов"
+title: "useContext: контекст без prop drilling"
 section: react
-description: "Хук для чтения данных из Context без prop drilling. Создание контекста, оптимизация рендеров, связка с useReducer, сравнение с Zustand и Redux, замена на use() в React 19."
+description: "Хук useContext: Provider, перерендеры потребителей, разделение state и dispatch, useReducer, сравнение с Zustand, Redux и use() из React 19."
 order: 4
-tags: ["usecontext", "createcontext", "context", "prop-drilling", "provider"]
+tags: ["usecontext", "context", "createcontext", "prop-drilling", "provider"]
 questions:
-  - "Какую проблему решает useContext и что такое prop drilling"
-  - "Как работают createContext, Provider и useContext вместе"
-  - "Почему все потребители перерендериваются при изменении value"
-  - "Как разделение state/dispatch на два контекста оптимизирует рендеры"
-  - "Как useMemo для значения контекста предотвращает лишние ререндеры"
-  - "Как работает связка useReducer + useContext как мини-Redux"
-  - "Чем Context отличается от Zustand и когда что использовать"
-  - "Как use(context) в React 19 заменяет useContext"
+  - "Какую задачу решает useContext и почему prop drilling усложняет рефакторинг"
+  - "Что происходит с потребителями контекста, когда Provider получает новое value"
+  - "Почему новый объект в value вызывает лишние перерендеры и как помогает useMemo"
+  - "Зачем разделять контексты состояния и dispatch"
+  - "Какие ограничения у связки useReducer и useContext по сравнению с Zustand"
+  - "Чем Context отличается от Zustand и Redux по механизму обновлений"
+  - "Что меняет use(context) в React 19 по сравнению с useContext"
 answers:
-  - "useContext решает prop drilling — передачу данных через уровни компонентов, которым они не нужны: компонент читает данные из ближайшего <Provider> напрямую, минуя промежуточные компоненты."
-  - "createContext(defaultValue) создаёт объект-идентификатор, <Context.Provider value={...}> оборачивает дерево и предоставляет значение, а useContext(Context) читает его в любом дочернем компоненте независимо от глубины."
-  - "При изменении value в Provider React перерендеривает всех потребителей контекста, даже если они используют только часть данных, — сравнение идёт по ссылке на значение, а не по использованным полям."
-  - "Разделение на ThemeContext (state) и ThemeDispatchContext (dispatch) означает, что компоненты, читающие только dispatch, не перерендерятся при изменении state, и наоборот."
-  - "Без useMemo объект { theme, setTheme } создаётся заново при каждом рендере ThemeProvider, вызывая перерендер всех потребителей, даже когда theme не изменился; useMemo(() => ({ theme, setTheme }), [theme]) стабилизирует ссылку."
-  - "useReducer даёт чистое обновление (state, action) => nextState, а два контекста разносят state и dispatch по дереву — мини-Redux без зависимостей: читающие только dispatch компоненты не перерендерятся при изменении state."
-  - "Context передаёт данные через дерево и перерендеривает всех потребителей при смене value; Zustand даёт глобальный стор с селекторами для точечной подписки, доступом вне React и middleware — Context для редко меняющихся данных (тема, локаль, авторизация), Zustand для высокочастотных обновлений."
-  - "use(ThemeContext) полностью эквивалентен useContext(ThemeContext) для чтения, но добавляет условный вызов (в if, циклах, после return), что запрещено для useContext."
+  - "useContext позволяет компоненту прочитать значение из ближайшего Provider, не пробрасывая пропсы через промежуточные уровни. Без контекста изменение формы данных ломает сигнатуры всех компонентов на пути prop drilling."
+  - "React сравнивает старое и новое value через Object.is; если ссылка изменилась, все потребители этого контекста перерендериваются, даже когда читают одно поле. При той же ссылке уведомления о контексте не происходит."
+  - "Объект-значение, созданный в рендере Provider, получает новую ссылку при каждом его рендере, поэтому потребители перерендериваются без изменения данных. useMemo возвращает прежний объект, пока не изменились его зависимости."
+  - "Потребители, которым нужен только dispatch, подписаны на второй контекст со стабильной ссылкой и не уведомляются об изменении state. Читатели state в свою очередь не зависят от dispatch."
+  - "Связка даёт reducer без зависимостей, но без middleware, DevTools и селекторов: любой потребитель state перерендеривается при любом изменении состояния. Для крупного состояния и точечных подписок нужен Zustand или Redux."
+  - "Context хранит значение в дереве и уведомляет всех подписчиков контекста по новой ссылке value. Zustand хранит состояние вне React и подписывает компонент только на выбранный селектором срез; Redux Toolkit добавляет reducer-контракт, middleware и DevTools."
+  - "use(Context) читает контекст так же, как useContext, но его можно вызывать внутри условий, циклов и после раннего return. useContext остаётся доступным и требует соблюдения правил хуков."
 ---
 
-# useContext — передача данных через дерево компонентов
+# useContext: контекст без prop drilling
 
-`useContext` — хук для чтения данных из Context, минуя промежуточные уровни компонентов. Вместе с `createContext` и `Provider` он решает проблему prop drilling — передачи данных через компоненты, которым они не нужны. В React 19 `use(context)` заменяет `useContext` и добавляет возможность условного вызова.
+`useContext` читает значение из `Context` в любом месте дерева компонентов, не передавая его через промежуточные пропсы. Такой механизм убирает prop drilling и позволяет держать в контексте тему, локаль, авторизацию и другие данные, общие для поддерева.
+
+Разбор начинается с `createContext` и `Provider`, затем объясняет, почему обновление `value` перерендеривает всех потребителей и как уменьшить эти перерендеры. Дальше разобраны связка с `useReducer`, сравнение с Zustand и Redux, Vue-аналог `provide`/`inject` и чтение контекста через `use()` в React 19.
 
 ## Содержание
 
 1. [Что такое useContext](#что-такое-usecontext)
 2. [Какую проблему решает](#какую-проблему-решает)
 3. [Базовое использование](#базовое-использование)
-4. [Vue-аналог: provide/inject](#vue-аналог-provideinject)
-5. [Оптимизация рендеров](#оптимизация-рендеров)
-6. [useReducer + useContext — мини-Redux](#usereducer--usecontext--мини-redux)
-7. [use() в React 19 — замена useContext](#use-в-react-19--замена-usecontext)
-8. [Сравнение с Zustand и Redux](#сравнение-с-zustand-и-redux)
-9. [Лучшие практики](#лучшие-практики)
-10. [Антипаттерны](#антипаттерны)
-11. [Ключевые тезисы для интервью](#ключевые-тезисы-для-интервью)
-12. [Заключение](#заключение)
-13. [Полезные ссылки](#полезные-ссылки)
+4. [Оптимизация рендеров](#оптимизация-рендеров)
+5. [useReducer и useContext](#usereducer-и-usecontext)
+6. [use() в React 19](#use-в-react-19)
+7. [Сравнение с Zustand и Redux](#сравнение-с-zustand-и-redux)
+8. [Vue: provide и inject](#vue-provide-и-inject)
+9. [Практики и ошибки](#практики-и-ошибки)
+10. [Ключевые тезисы для интервью](#ключевые-тезисы-для-интервью)
+11. [Заключение](#заключение)
+12. [Полезные ссылки](#полезные-ссылки)
 
 ---
 
 ## Что такое useContext
 
-`useContext` — встроенный хук React, позволяющий компоненту **получать данные из Context**, минуя промежуточные уровни компонентов. Вместе с `createContext` и `Provider` он образует механизм передачи данных через дерево без пробрасывания пропсов (prop drilling).
+`useContext` — встроенный хук React, который возвращает текущее значение контекста из ближайшего `Provider` выше по дереву. Контекст создаётся через `createContext`, а провайдер оборачивает поддерево и передаёт ему значение.
 
 ```jsx
 import { createContext, useContext } from "react";
@@ -61,18 +60,17 @@ function Button() {
 }
 ```
 
-Ключевая идея: вы создаёте **контекст** (объект-идентификатор), оборачиваете часть дерева в `<Provider value={...}>`, и любой дочерний компонент может прочитать значение через `useContext`, независимо от глубины вложенности.
+`createContext` возвращает объект-идентификатор. Его рендер с пропом `value` предоставляет значение всем потомкам, и `useContext` находит ближайший такой объект, независимо от глубины вложенности.
 
----
+В React 19 контекст можно рендерить напрямую как `<ThemeContext value={...}>`. В React 18 и раньше использовали `<ThemeContext.Provider value={...}>`; дальше в примерах применяется синтаксис React 19.
 
 ## Какую проблему решает
 
-### Проблема: Prop Drilling
+### Prop drilling
 
-Без контекста данные передаются через каждый уровень компонентов, даже если промежуточные компоненты их не используют:
+Без контекста `ThemeToggle` получает тему и её сеттер через каждый промежуточный компонент, хотя `Layout`, `Header` и `Nav` эти данные не используют. Изменение набора передаваемых полей заставляет править сигнатуры всех уровней.
 
 ```jsx
-// ❌ Prop drilling: тема передаётся через 4 уровня
 function App() {
   const [theme, setTheme] = useState("light");
   return <Layout theme={theme} setTheme={setTheme} />;
@@ -85,25 +83,15 @@ function Layout({ theme, setTheme }) {
 function Header({ theme, setTheme }) {
   return <Nav theme={theme} setTheme={setTheme} />;
 }
-
-function Nav({ theme, setTheme }) {
-  return <ThemeToggle theme={theme} setTheme={setTheme} />;
-}
-
-function ThemeToggle({ theme, setTheme }) {
-  return <button onClick={() => setTheme(theme === "light" ? "dark" : "light")}>{theme}</button>;
-}
 ```
 
-Проблемы:
-- Промежуточные компоненты (`Layout`, `Header`, `Nav`) вынуждены принимать и передавать пропсы, которые им не нужны.
-- Изменение структуры данных требует изменения сигнатур всех промежуточных компонентов.
-- Код становится хрупким и сложным для рефакторинга.
+Промежуточные компоненты знают о чужих данных, а лишний проп легко потерять при рефакторинге.
 
-### Решение: Context
+### Контекст вместо цепочки пропсов
+
+`Provider` передаёт `theme` и `setTheme` сразу на нужный уровень. `Layout`, `Header` и `Nav` снова рендерят детей без пропсов, а `ThemeToggle` читает пару из контекста:
 
 ```jsx
-// ✅ Context: данные доступны напрямую
 const ThemeContext = createContext(null);
 
 function App() {
@@ -115,199 +103,19 @@ function App() {
   );
 }
 
-function Layout() {
-  return <Header />;
-}
-
-function Header() {
-  return <Nav />;
-}
-
-function Nav() {
-  return <ThemeToggle />;
-}
-
 function ThemeToggle() {
   const { theme, setTheme } = useContext(ThemeContext);
   return <button onClick={() => setTheme(theme === "light" ? "dark" : "light")}>{theme}</button>;
 }
 ```
 
-Промежуточные компоненты больше не участвуют в передаче данных. `ThemeToggle` получает `theme` и `setTheme` напрямую из контекста, независимо от глубины вложенности.
-
----
+Промежуточным компонентам больше не нужно передавать тему. Но `ThemeToggle` всё равно зависит от структуры значения из `Provider`, поэтому контракт объекта-значения стоит держать явным.
 
 ## Базовое использование
 
-### Шаг 1: Создание контекста
+`createContext(defaultValue)` принимает значение по умолчанию. Оно используется, когда компонент читает контекст без подходящего `Provider` выше по дереву. `Provider` предоставляет своё `value`, а `useContext` возвращает ближайшее из них.
 
 ```jsx
-import { createContext } from "react";
-
-const ThemeContext = createContext("light");
-```
-
-`createContext` принимает **значение по умолчанию**, которое используется, если компонент читает контекст без `<Provider>` выше. Это полезно для тестирования и fallback-поведения.
-
-### Шаг 2: Provider — предоставление значения
-
-```jsx
-function App() {
-  const [theme, setTheme] = useState("light");
-
-  return (
-    <ThemeContext value={{ theme, setTheme }}>
-      <MainLayout />
-    </ThemeContext>
-  );
-}
-```
-
-`<Provider>` оборачивает часть дерева компонентов и предоставляет значение всем дочерним компонентам. Если значение меняется, все потребители контекста перерендериваются.
-
-### Шаг 3: useContext — чтение значения
-
-```jsx
-function ThemeToggle() {
-  const { theme, setTheme } = useContext(ThemeContext);
-  return (
-    <button onClick={() => setTheme(theme === "light" ? "dark" : "light")}>
-      Current: {theme}
-    </button>
-  );
-}
-```
-
-`useContext` возвращает текущее значение контекста из ближайшего `<Provider>` выше в дереве.
-
-### Полный пример: тема приложения
-
-```jsx
-import { createContext, useContext, useState } from "react";
-
-const ThemeContext = createContext(null);
-
-function ThemeProvider({ children }) {
-  const [theme, setTheme] = useState("light");
-
-  return (
-    <ThemeContext value={{ theme, setTheme }}>
-      {children}
-    </ThemeContext>
-  );
-}
-
-function App() {
-  return (
-    <ThemeProvider>
-      <Header />
-      <MainContent />
-    </ThemeProvider>
-  );
-}
-
-function Header() {
-  const { theme } = useContext(ThemeContext);
-  return <header className={`header header--${theme}`}>Header</header>;
-}
-
-function MainContent() {
-  const { theme, setTheme } = useContext(ThemeContext);
-  return (
-    <main>
-      <p>Current theme: {theme}</p>
-      <button onClick={() => setTheme(theme === "light" ? "dark" : "light")}>
-        Toggle Theme
-      </button>
-    </main>
-  );
-}
-```
-
----
-
-## Vue-аналог: provide/inject
-
-В Vue эквивалент `useContext` — это `provide`/`inject`:
-
-```js
-// Vue 3 Composition API
-import { provide, inject, ref } from "vue";
-
-// App.vue
-export default {
-  setup() {
-    const theme = ref("light");
-    provide("theme", { theme });
-  },
-};
-
-// ChildComponent.vue
-export default {
-  setup() {
-    const { theme } = inject("theme");
-    return { theme };
-  },
-};
-```
-
-### Сравнение React и Vue
-
-| Концепт | React | Vue |
-|---|---|---|
-| **Создание контекста** | `createContext(defaultValue)` | Нет отдельного объекта, используется строковый ключ |
-| **Предоставление** | `<Context.Provider value={...}>` | `provide(key, value)` |
-| **Чтение** | `useContext(Context)` | `inject(key)` |
-| **Типизация** | Через TypeScript-генерики | Через TypeScript или JSDoc |
-| **Реактивность** | Перерендер при изменении value | Автоматическая реактивность через `ref`/`reactive` |
-
-### Ключевые различия
-
-**1. Идентификатор контекста:**
-- React: `createContext` возвращает **объект**, который используется как идентификатор.
-- Vue: используется **строковый ключ** (или Symbol).
-
-```jsx
-// React: объект-идентификатор
-const ThemeContext = createContext("light");
-<ThemeContext value={theme}>...</ThemeContext>
-const theme = useContext(ThemeContext);
-```
-
-```js
-// Vue: строковый ключ
-provide("theme", theme);
-const theme = inject("theme");
-```
-
-**2. Реактивность:**
-- React: при изменении `value` в `<Provider>` все потребители перерендериваются.
-- Vue: если передать `ref` или `reactive` через `provide`, изменения автоматически отслеживаются — повторный `inject` не нужен.
-
-```js
-// Vue: реактивность "из коробки"
-const theme = ref("light");
-provide("theme", theme);
-
-// В дочернем компоненте:
-const theme = inject("theme");
-theme.value = "dark"; // Автоматически обновится во всех inject
-```
-
-**3. Значение по умолчанию:**
-- React: задаётся в `createContext(defaultValue)`.
-- Vue: задаётся вторым аргументом `inject(key, defaultValue)`.
-
----
-
-## Оптимизация рендеров
-
-### Проблема: избыточные перерендеры
-
-Когда значение контекста меняется, **все** потребители перерендериваются, даже если они используют только часть данных:
-
-```jsx
-// ❌ Все потребители перерендериваются при изменении theme ИЛИ setTheme
 const ThemeContext = createContext(null);
 
 function ThemeProvider({ children }) {
@@ -319,25 +127,38 @@ function ThemeProvider({ children }) {
   );
 }
 
-function ThemeDisplay() {
+function ThemeBadge() {
   const { theme } = useContext(ThemeContext);
   return <span>{theme}</span>;
 }
+```
 
-function ThemeToggle() {
-  const { setTheme } = useContext(ThemeContext);
-  return <button onClick={() => setTheme("dark")}>Toggle</button>;
+Здесь `ThemeProvider` держит состояние темы и отдаёт вниз объект с `theme` и `setTheme`. `ThemeBadge` рендерится внутри провайдера и получает актуальную тему.
+
+## Оптимизация рендеров
+
+React сравнивает старое и новое `value` через `Object.is`. Если ссылка изменилась, все потребители этого контекста перерендериваются, даже когда читают только одно поле. Поэтому любой рендер `ThemeProvider` с новым объектом `{ theme, setTheme }` уведомляет всех подписчиков, даже если тема не менялась.
+
+### Мемоизация value
+
+Для объекта-значения `useMemo` сохраняет прежнюю ссылку, пока не изменились её зависимости:
+
+```jsx
+function ThemeProvider({ children }) {
+  const [theme, setTheme] = useState("light");
+  const value = useMemo(() => ({ theme, setTheme }), [theme]);
+
+  return <ThemeContext value={value}>{children}</ThemeContext>;
 }
 ```
 
-При клике на `ThemeToggle` меняется `setTheme` (ссылка стабильна, но объект `{ theme, setTheme }` создаётся заново), и `ThemeDisplay` перерендеривается, хотя использует только `theme`.
+`setTheme` из `useState` имеет стабильную ссылку, поэтому `value` меняется только вместе с `theme`. Потребители не перерендериваются при рендере `ThemeProvider` по другой причине. `React.memo` в этой ситуации не поможет: он сравнивает пропсы и не блокирует обновления контекста.
 
-### Решение 1: Разделение контекстов
+### Разделение state и dispatch
 
-Разделите `state` и `dispatch` на два контекста:
+Если `value` содержит и состояние, и функцию изменения, при смене состояния перерендериваются все потребители, включая те, которым нужен только сеттер. Два контекста разделяют подписки:
 
 ```jsx
-// ✅ Два контекста: ThemeContext для чтения, ThemeDispatchContext для действий
 const ThemeContext = createContext("light");
 const ThemeDispatchContext = createContext(null);
 
@@ -350,11 +171,6 @@ function ThemeProvider({ children }) {
       </ThemeDispatchContext>
     </ThemeContext>
   );
-}
-
-function ThemeDisplay() {
-  const theme = useContext(ThemeContext);
-  return <span>{theme}</span>;
 }
 
 function ThemeToggle() {
@@ -363,59 +179,22 @@ function ThemeToggle() {
 }
 ```
 
-Теперь `ThemeToggle` не перерендеривается при изменении `theme`, а `ThemeDisplay` не перерендеривается при изменении `setTheme` (хотя `setTheme` стабилен, поэтому это не проблема).
+`ThemeDisplay` читает `ThemeContext` и перерендерится только при смене темы. `ThemeToggle` подписан на `ThemeDispatchContext`, где ссылка на `setTheme` стабильна, поэтому изменение темы его не затрагивает. Тот же приём работает с `dispatch` из `useReducer`.
 
-### Решение 2: Мемоизация значения контекста
+## useReducer и useContext
 
-Если значение контекста — объект, мемоизируйте его через `useMemo`:
-
-```jsx
-function ThemeProvider({ children }) {
-  const [theme, setTheme] = useState("light");
-
-  const value = useMemo(() => ({ theme, setTheme }), [theme]);
-
-  return <ThemeContext value={value}>{children}</ThemeContext>;
-}
-```
-
-Без `useMemo` объект `{ theme, setTheme }` создаётся заново при каждом рендере `ThemeProvider`, что вызывает перерендер всех потребителей, даже если `theme` не изменился.
-
-### Решение 3: Мемоизация потребителей
-
-Оберните компоненты, читающие контекст, в `React.memo`:
+`useReducer` обновляет состояние чистой функцией `(state, action) => nextState`, а два контекста разносят состояние и `dispatch` по дереву. Получается минимальный аналог Redux без зависимостей:
 
 ```jsx
-const ThemeDisplay = React.memo(function ThemeDisplay() {
-  const theme = useContext(ThemeContext);
-  return <span>{theme}</span>;
-});
-```
-
-`React.memo` предотвращает перерендер, если пропсы не изменились. Но для контекста это работает только если значение контекста стабильно (мемоизировано через `useMemo`).
-
----
-
-## useReducer + useContext — мини-Redux
-
-Связка `useReducer` + `useContext` — минималистичная альтернатива Redux для приложений малого и среднего размера:
-
-```jsx
-import { createContext, useContext, useReducer } from "react";
-
 const CounterContext = createContext(null);
 const CounterDispatchContext = createContext(null);
 
 function counterReducer(state, action) {
   switch (action.type) {
-    case "increment":
-      return { count: state.count + 1 };
-    case "decrement":
-      return { count: state.count - 1 };
-    case "reset":
-      return { count: 0 };
-    default:
-      return state;
+    case "increment": return { count: state.count + 1 };
+    case "decrement": return { count: state.count - 1 };
+    case "reset": return { count: 0 };
+    default: return state;
   }
 }
 
@@ -423,13 +202,15 @@ function CounterProvider({ children }) {
   const [state, dispatch] = useReducer(counterReducer, { count: 0 });
   return (
     <CounterContext value={state}>
-      <CounterDispatchContext value={dispatch}>
-        {children}
-      </CounterDispatchContext>
+      <CounterDispatchContext value={dispatch}>{children}</CounterDispatchContext>
     </CounterContext>
   );
 }
+```
 
+`dispatch` из `useReducer` стабилен, поэтому кнопки не перерендериваются при изменении счётчика. Читатели состояния подписаны на отдельный контекст:
+
+```jsx
 function CounterDisplay() {
   const state = useContext(CounterContext);
   return <span>Count: {state.count}</span>;
@@ -437,66 +218,15 @@ function CounterDisplay() {
 
 function CounterButtons() {
   const dispatch = useContext(CounterDispatchContext);
-  return (
-    <>
-      <button onClick={() => dispatch({ type: "increment" })}>+</button>
-      <button onClick={() => dispatch({ type: "decrement" })}>-</button>
-      <button onClick={() => dispatch({ type: "reset" })}>Reset</button>
-    </>
-  );
-}
-
-function App() {
-  return (
-    <CounterProvider>
-      <CounterDisplay />
-      <CounterButtons />
-    </CounterProvider>
-  );
+  return <button onClick={() => dispatch({ type: "increment" })}>+</button>;
 }
 ```
 
-### Преимущества
+Reducer можно тестировать без React, а логика обновлений остаётся предсказуемой. Ограничения связки: нет middleware, DevTools и селекторов, поэтому при любом изменении `state` перерендериваются все его потребители. Для крупного состояния или асинхронных сценариев используют [Zustand](./zustand.md) или Redux Toolkit.
 
-- **Zero dependencies:** не нужны Redux, Zustand или другие библиотеки.
-- **Предсказуемость:** `useReducer` — чистая функция `(state, action) => nextState`.
-- **Тестируемость:** редуктор тестируется без React.
-- **Разделение state/dispatch:** компоненты, читающие только `dispatch`, не перерендериваются при изменении `state`.
+## use() в React 19
 
-### Ограничения
-
-- Нет middleware (логирование, асинхронные экшоны, персистентность).
-- Нет DevTools из коробки (Redux DevTools не работает).
-- Нет селекторов — все потребители перерендериваются при изменении `state`.
-
-### Когда использовать
-
-- Простые приложения с глобальным состоянием.
-- Нет необходимости в middleware и DevTools.
-- Хотите избежать дополнительных зависимостей.
-
-Для сложных случаев используйте [Zustand](./zustand.md) или Redux Toolkit.
-
----
-
-## use() в React 19 — замена useContext
-
-В React 19 хук `use(context)` полностью заменяет `useContext(context)` с дополнительной возможностью **условного вызова**:
-
-```jsx
-import { use, createContext } from "react";
-
-const ThemeContext = createContext("light");
-
-function Button() {
-  const theme = use(ThemeContext); // Вместо useContext(ThemeContext)
-  return <button className={`btn btn--${theme}`}>Click me</button>;
-}
-```
-
-### Ключевое отличие: условный вызов
-
-`useContext` запрещено вызывать условно (внутри `if`, `for`, после `return`), а `use` — разрешено:
+В React 19 появился хук `use(context)`, который читает контекст так же, как `useContext`. `useContext` не удалён, но `use()` разрешает вызов внутри условий, циклов и после раннего `return`:
 
 ```jsx
 function Header({ variant }) {
@@ -504,371 +234,113 @@ function Header({ variant }) {
     return <MinimalHeader />;
   }
 
-  const theme = use(ThemeContext); // ✅ Условный вызов разрешён
+  const theme = use(ThemeContext);
   return <FullHeader theme={theme} />;
 }
 ```
 
-### Сравнение
+`use()` не хранит состояние между рендерами и только читает внешний источник, поэтому ему не нужна фиксированная позиция в списке хуков. Оба хука вызывают только во время рендера компонента или внутри собственного хука; в обработчиках событий и эффектах их не вызывают.
 
 | | `useContext()` | `use()` |
 |---|---|---|
-| Условный вызов | ❌ Запрещён | ✅ Разрешён |
-| В циклах | ❌ Запрещён | ✅ Разрешён |
-| После return | ❌ Запрещён | ✅ Разрешён |
-| Синтаксис | `useContext(MyContext)` | `use(MyContext)` |
-| Совместимость | React 16.8+ | React 19.0+ |
+| Условный вызов | Нет | Да |
+| В циклах | Нет | Да |
+| После раннего `return` | Нет | Да |
+| Аргумент | Объект контекста | Объект контекста или Promise |
+| Совместимость | React 16.8+ | React 19+ |
 
-В новых проектах на React 19 предпочитайте `use(context)` вместо `useContext(context)`.
-
-(Подробнее: [React `use()` — Полное руководство](./use.md))
-
----
+`use()` также разворачивает Promise совместно с `Suspense`; подробности в статье [React `use()` — Полное руководство](./use.md).
 
 ## Сравнение с Zustand и Redux
 
-### Context vs Zustand
-
 | Характеристика | Context | Zustand |
 |---|---|---|
-| **Основное назначение** | Передача данных через дерево | Глобальное управление состоянием |
-| **Оптимизация рендеров** | Все потребители перерендериваются | Селекторы для точечной подписки |
-| **Провайдер** | Требуется `<Provider>` | Не требуется |
-| **Доступ вне React** | ❌ Нет | ✅ Да (`useStore.getState()`) |
-| **Middleware** | ❌ Нет | ✅ Да (`persist`, `devtools`, `immer`) |
-| **DevTools** | ❌ Нет | ✅ Redux DevTools |
-| **Размер** | Встроен в React | ~1 KB |
+| Назначение | Передача данных через дерево | Глобальное управление состоянием |
+| Обновление подписчиков | Все потребители при новой ссылке `value` | Только компоненты с изменившимся селектором |
+| Provider | Нужен для значения, отличного от дефолтного | Не нужен |
+| Доступ вне React | Нет | Да, через `store.getState()` |
+| Middleware и DevTools | Нет встроенных | `persist`, `devtools`, `immer` |
 
-**Когда использовать Context:**
-- Тема, локаль, авторизация — данные, которые меняются редко.
-- Нужно передать данные через несколько уровней компонентов.
-- Нет необходимости в сложной логике обновления.
+Context подходит для редко меняющихся данных: темы, локали, авторизации, конфигурации. Zustand выбирают для высокочастотных обновлений, точечных подписок через селекторы, доступа к состоянию вне React и middleware.
 
-**Когда использовать Zustand:**
-- Высокочастотные обновления состояния (счётчики, формы, корзина).
-- Нужны селекторы для оптимизации рендеров.
-- Требуется доступ к состоянию вне React (обработчики событий, утилиты).
-- Нужны middleware (персистентность, логирование, DevTools).
+Redux Toolkit хранит состояние в отдельном store с reducer-контрактом, middleware и Redux DevTools. `react-redux` передаёт store через Context, но компоненты подписываются на изменения через `store.subscribe` и селекторы, поэтому обновление store не перерендеривает всех потребителей контекста. Redux оправдан в крупных приложениях с жёсткими требованиями к предсказуемости обновлений и отладке; для большинства новых проектов Zustand проще.
 
-### Context vs Redux
+## Vue: provide и inject
 
-Redux — это **надстройка** над Context (или похожим механизмом), добавляющая:
-- Единое хранилище (store) для всего приложения.
-- Редукторы и экшоны для предсказуемого обновления состояния.
-- Middleware для асинхронности, логирования, персистентности.
-- Redux DevTools для отладки с time-travel.
+В Vue аналог контекста — `provide` и `inject`. Родительский компонент регистрирует значение под ключом, а любой потомок читает его по тому же ключу:
 
-Context — это **примитив** для передачи данных. Redux использует его (или похожий механизм подписки) под капотом, но добавляет богатую экосистему поверх.
+```js
+import { provide, inject, ref } from "vue";
 
-**Когда использовать Context:**
-- Простые приложения без сложной логики состояния.
-- Нет необходимости в DevTools и middleware.
-- Хотите избежать дополнительных зависимостей.
+function setupParent() {
+  const theme = ref("light");
+  provide("theme", theme);
+}
 
-**Когда использовать Redux:**
-- Крупные приложения с десятками разрозненных компонентов.
-- Нужна предсказуемость: `(state, action) => nextState`.
-- Требуется time-travel debugging и middleware.
-- Команда уже знакома с Redux.
-
-Для большинства современных приложений **Zustand проще и легче**, чем Redux, и покрывает 90% случаев.
-
----
-
-## Лучшие практики
-
-### 1. Используйте отдельные контексты для state и dispatch
-
-```jsx
-// ✅ Два контекста: для чтения и для действий
-const ThemeContext = createContext("light");
-const ThemeDispatchContext = createContext(null);
-
-function ThemeProvider({ children }) {
-  const [theme, setTheme] = useState("light");
-  return (
-    <ThemeContext value={theme}>
-      <ThemeDispatchContext value={setTheme}>
-        {children}
-      </ThemeDispatchContext>
-    </ThemeContext>
-  );
+function setupChild() {
+  const theme = inject("theme");
+  theme.value = "dark";
 }
 ```
 
-Это предотвращает перерендер компонентов, читающих только `dispatch`, при изменении `state`.
+В Vue нет отдельного объекта контекста: ключом служит строка или `Symbol`. Если передать через `provide` `ref` или `reactive`, мутация автоматически обновит всех, кто прочитал это значение через `inject`.
 
-### 2. Мемоизируйте значение контекста
+| | React | Vue |
+|---|---|---|
+| Идентификатор | Объект из `createContext` | Ключ: строка или `Symbol` |
+| Предоставление | `<Context value={...}>` | `provide(key, value)` |
+| Чтение | `useContext(Context)` | `inject(key)` |
+| Значение по умолчанию | `createContext(defaultValue)` | Второй аргумент `inject(key, defaultValue)` |
+| Обновление | Новое `value` уведомляет потребителей | Мутация `ref`/`reactive` обновляет читателей |
 
-Если значение контекста — объект, используйте `useMemo`:
+В React `Provider` заново передаёт значение при обновлении состояния, и потребители сравнивают ссылку. В Vue реактивность встроена в сам `ref`, поэтому повторный `provide` при изменении значения не нужен.
 
-```jsx
-function UserProvider({ children }) {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(false);
+## Практики и ошибки
 
-  const value = useMemo(() => ({ user, loading, setUser }), [user, loading]);
+### Где размещать Provider
 
-  return <UserContext value={value}>{children}</UserContext>;
-}
-```
+`Provider` ставят на уровне общего предка всех потребителей. Для глобальных данных это корень приложения, для локального блока — граница этого блока. Чем ниже провайдер, тем меньше поддерево, которое затрагивает его состояние.
 
-Без `useMemo` объект создаётся заново при каждом рендере, вызывая перерендер всех потребителей.
+### Забытый Provider
 
-### 3. Используйте Context для редко изменяющихся данных
-
-Context идеален для данных, которые меняются нечасто:
-- Тема приложения
-- Локаль (язык)
-- Аутентификация (текущий пользователь)
-- Конфигурация приложения
-
-```jsx
-const LocaleContext = createContext("en");
-const AuthContext = createContext(null);
-const ConfigContext = createContext(null);
-```
-
-Для высокочастотных обновлений (счётчики, формы, ввод текста) используйте `useState` или Zustand.
-
-### 4. Выносите Provider на верхний уровень
-
-Оборачивайте всё приложение в Provider в корневом компоненте:
-
-```jsx
-function App() {
-  return (
-    <ThemeProvider>
-      <AuthProvider>
-        <LocaleProvider>
-          <MainLayout />
-        </LocaleProvider>
-      </AuthProvider>
-    </ThemeProvider>
-  );
-}
-```
-
-### 5. Используйте use() в React 19
-
-Если ваш проект на React 19+, предпочитайте `use(context)` вместо `useContext(context)`:
-
-```jsx
-// ✅ React 19+
-const theme = use(ThemeContext);
-
-// ✅ React 16.8–18.x
-const theme = useContext(ThemeContext);
-```
-
-`use()` добавляет возможность условного вызова, что открывает новые паттерны.
-
----
-
-## Антипаттерны
-
-### ❌ Создание нового объекта value при каждом рендере
-
-```jsx
-// ❌ Плохо: объект создаётся заново при каждом рендере
-function UserProvider({ children }) {
-  const [user, setUser] = useState(null);
-  return (
-    <UserContext value={{ user, setUser }}>
-      {children}
-    </UserContext>
-  );
-}
-
-// ✅ Хорошо: мемоизация через useMemo
-function UserProvider({ children }) {
-  const [user, setUser] = useState(null);
-  const value = useMemo(() => ({ user, setUser }), [user]);
-  return <UserContext value={value}>{children}</UserContext>;
-}
-```
-
-Без `useMemo` все потребители перерендериваются при каждом рендере `UserProvider`, даже если `user` не изменился.
-
-### ❌ Использование Context для высокочастотных обновлений
-
-```jsx
-// ❌ Плохо: все потребители перерендериваются при каждом изменении count
-const CounterContext = createContext(null);
-
-function CounterProvider({ children }) {
-  const [count, setCount] = useState(0);
-  return (
-    <CounterContext value={{ count, setCount }}>
-      {children}
-    </CounterContext>
-  );
-}
-
-function Counter() {
-  const { count } = useContext(CounterContext);
-  return <span>{count}</span>;
-}
-
-function IncrementButton() {
-  const { setCount } = useContext(CounterContext);
-  return <button onClick={() => setCount((c) => c + 1)}>+</button>;
-}
-```
-
-При каждом клике на `IncrementButton` все потребители `CounterContext` перерендериваются. Для высокочастотных обновлений используйте Zustand с селекторами:
-
-```jsx
-// ✅ Zustand: перерендер только при изменении count
-const useCounterStore = create((set) => ({
-  count: 0,
-  increment: () => set((state) => ({ count: state.count + 1 })),
-}));
-
-function Counter() {
-  const count = useCounterStore((state) => state.count);
-  return <span>{count}</span>;
-}
-```
-
-### ❌ Чтение Context без Provider
-
-```jsx
-const ThemeContext = createContext("light");
-
-function Button() {
-  const theme = useContext(ThemeContext);
-  return <button>{theme}</button>;
-}
-
-// ❌ Button рендерится без Provider — используется значение по умолчанию "light"
-function App() {
-  return <Button />;
-}
-```
-
-Если компонент читает контекст без `<Provider>` выше, он получает значение по умолчанию из `createContext`. Это может привести к неожиданному поведению, если вы забыли обернуть дерево в Provider.
-
-Решение: используйте `null` как значение по умолчанию и проверяйте его:
+Если `Provider` не обёрнут вокруг потребителя, `useContext` молча вернёт значение по умолчанию из `createContext`. Дефолт `null` вместе с проверкой превращает такую ошибку в явное исключение:
 
 ```jsx
 const ThemeContext = createContext(null);
 
-function Button() {
-  const theme = useContext(ThemeContext);
-  if (!theme) {
-    throw new Error("Button must be used within ThemeProvider");
+function useTheme() {
+  const value = useContext(ThemeContext);
+  if (!value) {
+    throw new Error("useTheme must be used within ThemeProvider");
   }
-  return <button>{theme}</button>;
+  return value;
 }
 ```
 
-### ❌ Вложенные Provider без необходимости
+Проверку выносят в собственный хук, чтобы не повторять её в каждом компоненте. Если отсутствие провайдера допустимо, значение по умолчанию становится осознанным fallback-поведением.
 
-```jsx
-// ❌ Плохо: избыточная вложенность
-function App() {
-  return (
-    <ThemeProvider>
-      <AuthProvider>
-        <LocaleProvider>
-          <ConfigProvider>
-            <ThemeSubProvider>
-              <MainLayout />
-            </ThemeSubProvider>
-          </ConfigProvider>
-        </LocaleProvider>
-      </AuthProvider>
-    </ThemeProvider>
-  );
-}
+### Один контекст на всё приложение
 
-// ✅ Хорошо: плоская структура
-function App() {
-  return (
-    <ThemeProvider>
-      <AuthProvider>
-        <LocaleProvider>
-          <ConfigProvider>
-            <MainLayout />
-          </ConfigProvider>
-        </LocaleProvider>
-      </AuthProvider>
-    </ThemeProvider>
-  );
-}
-```
-
-Избегайте избыточной вложенности Provider'ов. Каждый Provider добавляет уровень вложенности и усложняет чтение кода.
-
-### ❌ Использование Context для всего глобального состояния
-
-```jsx
-// ❌ Плохо: один контекст для всего
-const AppContext = createContext(null);
-
-function AppProvider({ children }) {
-  const [user, setUser] = useState(null);
-  const [cart, setCart] = useState([]);
-  const [theme, setTheme] = useState("light");
-  const [locale, setLocale] = useState("en");
-
-  const value = useMemo(
-    () => ({ user, cart, theme, locale, setUser, setCart, setTheme, setLocale }),
-    [user, cart, theme, locale]
-  );
-
-  return <AppContext value={value}>{children}</AppContext>;
-}
-```
-
-Проблемы:
-- Все потребители перерендериваются при изменении любого поля.
-- Сложно отследить, какие компоненты используют какие данные.
-- Трудно рефакторить.
-
-Решение: разделите состояние на отдельные контексты или используйте Zustand:
-
-```jsx
-// ✅ Хорошо: отдельные контексты
-const UserContext = createContext(null);
-const CartContext = createContext(null);
-const ThemeContext = createContext(null);
-const LocaleContext = createContext(null);
-
-// ✅ Ещё лучше: Zustand для всего глобального состояния
-const useAppStore = create((set) => ({
-  user: null,
-  cart: [],
-  theme: "light",
-  locale: "en",
-  setUser: (user) => set({ user }),
-  addToCart: (item) => set((state) => ({ cart: [...state.cart, item] })),
-  setTheme: (theme) => set({ theme }),
-  setLocale: (locale) => set({ locale }),
-}));
-```
-
----
+Контекст с пользователем, корзиной, темой и локалью сразу перерендеривает всех потребителей при изменении любого поля. Разделяй такие данные на контексты по домену и частоте изменений либо переноси общее состояние в стор.
 
 ## Ключевые тезисы для интервью
 
-- `useContext` читает данные из ближайшего `<Provider>` выше в дереве, минуя промежуточные компоненты.
-- Решает проблему prop drilling — передачи данных через компоненты, которым они не нужны.
-- При изменении `value` в Provider все потребители перерендериваются — нужна оптимизация.
-- Разделение state/dispatch на два контекста предотвращает лишние ререндеры.
-- `useMemo` для значения контекста предотвращает пересоздание объекта при каждом рендере.
-- `useReducer + useContext` — минималистичная альтернатива Redux без зависимостей.
-- Context идеален для редко изменяющихся данных: тема, локаль, авторизация.
-- Для высокочастотных обновлений используйте Zustand с селекторами.
-- В React 19 `use(context)` заменяет `useContext` и добавляет условный вызов.
+- `useContext` читает значение ближайшего `Provider` выше по дереву и убирает prop drilling.
+- `Provider` уведомляет потребителей, когда новое `value` не равно старому по `Object.is`; новый объект-значение перерендеривает всех подписчиков.
+- `useMemo` стабилизирует объект `value`, а разделение state и dispatch изолирует компоненты, которым нужен только сеттер или `dispatch`.
+- `React.memo` не блокирует обновления контекста: он сравнивает пропсы, а изменение контекста приходит мимо них.
+- `useReducer` вместе с `useContext` даёт reducer без зависимостей, но без middleware, DevTools и селекторов.
+- Context подходит для редко меняющихся данных; Zustand и Redux дают точечные подписки, доступ вне React и экосистему.
+- `use(Context)` в React 19 разрешает условный и циклический вызов; `useContext` не удалён и подчиняется правилам хуков.
 
 ## Заключение
 
-`useContext` — механизм передачи данных через дерево компонентов без prop drilling. Он решает конкретную проблему, но не заменяет библиотеки управления состоянием. Context идеален для темы, локали, авторизации — данных, которые меняются редко. Для высокочастотных обновлений используйте Zustand с селекторами. Связка `useReducer + useContext` — минималистичная альтернатива Redux. В React 19 `use(context)` заменяет `useContext` и добавляет возможность условного вызова.
+`useContext` передаёт данные через дерево без prop drilling, но при смене ссылки `value` уведомляет всех потребителей. Для редких данных достаточно контекста с мемоизацией и разделением состояния и действий; для высокочастотных обновлений и крупного состояния подходят Zustand или Redux. В React 19 контекст можно читать через `use()`, если нужен условный вызов.
 
 ## Полезные ссылки
 
 - [useContext](https://react.dev/reference/react/useContext)
 - [use()](https://react.dev/reference/react/use)
 - [createContext](https://react.dev/reference/react/createContext)
+- [Passing Data Deeply with Context](https://react.dev/learn/passing-data-deeply-with-context)
+- [Vue: Provide / Inject](https://vuejs.org/guide/components/provide-inject)

@@ -1,30 +1,32 @@
 ﻿---
 title: "useImperativeHandle: императивный API компонента через ref"
 section: react
-description: "Хук для определения публичного API дочернего компонента, доступного через ref. Связка с forwardRef, зависимости, React 19 с ref как пропом, TypeScript-типизация и аналог defineExpose из Vue."
+description: "useImperativeHandle задаёт методы компонента, доступные через ref: зависимости, forwardRef, ref как проп в React 19, TypeScript и аналог в Vue."
 order: 14
-tags: ["useimperativehandle", "forwardref", "ref", "defineexpose", "imperative-handle"]
+tags: ["useimperativehandle", "forwardref", "ref", "defineexpose", "react-hooks"]
 questions:
-  - "Для каких сценариев нужен useImperativeHandle"
-  - "Как работает связка useImperativeHandle + forwardRef"
-  - "Зачем нужен третий аргумент deps и что происходит без него"
-  - "Что изменилось в React 19 с передачей ref как пропа"
-  - "Как типизировать useImperativeHandle в TypeScript"
-  - "Чем useImperativeHandle отличается от Vue defineExpose"
-  - "Когда НЕ стоит использовать useImperativeHandle"
+  - "Для каких задач нужен useImperativeHandle и почему его используют редко"
+  - "Как устроена связка useImperativeHandle и forwardRef до React 19"
+  - "Что происходит с handle без массива зависимостей и с пустым массивом"
+  - "Что меняется в React 19 при передаче ref как пропа"
+  - "Как типизировать handle, forwardRef и ref в TypeScript"
+  - "Чем defineExpose из Vue отличается от useImperativeHandle"
+  - "Когда императивный handle не нужен и чем его заменить"
 answers:
-  - "Для императивного доступа к дочернему компоненту, когда декларативных props недостаточно: фокус, прокрутка, выделение текста, управление плеером (play/pause/seek), анимации и интеграция со сторонними императивными библиотеками."
-  - "forwardRef пробрасывает ref из родителя в дочерний компонент, а useImperativeHandle(ref, createHandle) определяет, какие методы/свойства попадут в этот ref — createHandle возвращает объект-API (focus, getValue), скрывая внутренний DOM."
-  - "deps — массив зависимостей как в useEffect: если handle использует значения из пропсов/состояния (например, name), их нужно указать, иначе метод будет пересоздаваться при каждом рендере и ссылка в ref станет нестабильной."
-  - "В React 19 forwardRef больше не нужен — ref передаётся как обычный проп function CustomInput({ label, ref }), что упрощает типизацию и убирает обёртку."
-  - "Нужно определить интерфейс handle (InputHandle { focus: () => void; getValue: () => string }) и передать его дженериком forwardRef<InputHandle, InputProps>, а ref в родителе типизировать useRef<InputHandle>(null)."
-  - "Оба механизма ограничивают публичный API дочернего компонента, доступный через ref, но Vue defineExpose работает без обёрток, а в React до 19 нужен forwardRef."
-  - "Когда данные можно передать через props, для потока данных в обратном направлении (используйте callback-пропсы) и как замену state management — это сделает архитектуру запутанной и непредсказуемой."
+  - "Он нужен для редких случаев, когда родителю требуется управлять дочерним компонентом императивно: поставить фокус, прокрутить, вызвать play или pause, запустить анимацию. Декларативных props и состояния для этого недостаточно."
+  - "forwardRef передаёт ref из родителя вторым аргументом в функцию компонента, а useImperativeHandle записывает в этот ref объект с выбранными методами. Внутренний DOM-узел остаётся скрытым."
+  - "Без третьего аргумента createHandle вызывается на каждом рендере, и в ref попадает новый объект. Пустой массив создаёт handle один раз, поэтому чтение пропсов внутри него зафиксирует начальные значения, если пропсы не перечислены явно."
+  - "Функциональный компонент получает ref обычным пропом, поэтому обёртка forwardRef больше не обязательна. Старый синтаксис с forwardRef продолжает работать, но React называет проп ref предпочтительным способом."
+  - "Handle описывают интерфейсом и передают его первым дженериком forwardRef<InputHandle, Props>, а ref в родителе типизируют как useRef<InputHandle>(null). В React 19 ref входит в тип пропсов через Ref<InputHandle>."
+  - "Оба механизма задают публичный API компонента через ref; в Vue это делает макрос defineExpose в script setup, а в React до 19 нужен forwardRef. В React 19 обёртка больше не нужна."
+  - "Он не нужен, когда данные идут вниз через props, а события вверх через callback-пропсы; также не стоит заменять им state management. Если родителю нужен только DOM-узел, пробрось ref напрямую."
 ---
 
 # useImperativeHandle: императивный API компонента через ref
 
-`useImperativeHandle` — хук, который настраивает, какие методы и свойства будут доступны родительскому компоненту через `ref`. Он позволяет явно определить публичный API дочернего компонента, скрывая внутреннюю реализацию. Используется редко — только когда императивный доступ действительно необходим (фокус, плеер, анимации).
+`useImperativeHandle` задаёт объект, который родитель получает через `ref` дочернего компонента. В нём перечислены только те методы и свойства, которые компонент готов показать наружу; остальная реализация и DOM-узлы остаются скрытыми. Хук нужен в узких случаях, когда декларативной передачи props недостаточно.
+
+Способ проброса `ref` зависит от версии: до React 19 нужен `forwardRef`, в React 19 `ref` приходит обычным пропом. Разбор покрывает массив зависимостей handle, типизацию и отличие от `defineExpose` во Vue.
 
 ## Содержание
 
@@ -33,28 +35,28 @@ answers:
 3. [Базовый пример](#базовый-пример)
 4. [Зависимости](#зависимости)
 5. [React 19: ref как проп](#react-19-ref-как-проп)
-6. [Практический пример: VideoPlayer](#практический-пример-videoplayer)
-7. [TypeScript](#typescript)
-8. [Аналогия с Vue](#аналогия-с-vue)
-9. [Когда использовать](#когда-использовать)
-10. [Когда НЕ использовать](#когда-не-использовать)
-11. [Ограничения и подводные камни](#ограничения-и-подводные-камни)
-12. [Ключевые тезисы для интервью](#ключевые-тезисы-для-интервью)
-13. [Заключение](#заключение)
-14. [Полезные ссылки](#полезные-ссылки)
+6. [TypeScript](#typescript)
+7. [Аналогия с Vue](#аналогия-с-vue)
+8. [Когда НЕ использовать](#когда-не-использовать)
+9. [Ограничения и подводные камни](#ограничения-и-подводные-камни)
+10. [Ключевые тезисы для интервью](#ключевые-тезисы-для-интервью)
+11. [Заключение](#заключение)
+12. [Полезные ссылки](#полезные-ссылки)
 
 ---
 
 ## Когда нужен
 
-React по умолчанию не даёт родителю доступ к внутреннему DOM или методам дочернего компонента. `useImperativeHandle` вместе с `forwardRef` решает эту задачу, но используется только тогда, когда императивный доступ действительно необходим.
+React не даёт родителю напрямую управлять внутренним состоянием и DOM-узлами дочернего компонента. Это ограничение намеренное: данные идут вниз через props, а события возвращаются наверх через callback-пропсы. Императивный доступ нужен, когда действие запускает родитель, а результат нельзя выразить пропом состояния.
 
 Типичные сценарии:
 
-- Фокус, прокрутка, выделение текста.
-- Управление плеером (`play`, `pause`, `seek`).
-- Управление анимациями (например, через библиотеку GSAP).
-- Интеграция с императивными сторонними библиотеками.
+- Поставить фокус, прокрутить контейнер, выделить текст.
+- Управлять воспроизведением: `play`, `pause`, `seek`.
+- Запустить или откатить анимацию (например, через GSAP).
+- Подключить императивную библиотеку: карту, видеоплеер, редактор.
+
+Если родителю нужен сам DOM-узел, например для измерения или нативного метода, проще пробросить `ref` на нужный элемент. `useImperativeHandle` пригодится, когда наружу выставляют собственный набор методов вместо всего DOM-узла.
 
 ## Синтаксис
 
@@ -62,25 +64,21 @@ React по умолчанию не даёт родителю доступ к в�
 useImperativeHandle(ref, createHandle, deps);
 ```
 
-- `ref` — объект ref из `forwardRef`.
-- `createHandle` — функция, возвращающая объект с методами/свойствами, доступными родителю.
-- `deps` — массив зависимостей (как в `useEffect`).
+`ref` — объект, полученный компонентом из `forwardRef` или пропа `ref`. `createHandle` — функция без аргументов, которая возвращает объект с публичными методами; React вызывает её при монтировании и при изменении зависимостей. `deps` — необязательный массив зависимостей, элементы которого сравниваются через `Object.is`.
+
+Хук не возвращает значение и ничего не хранит в состоянии: его задача — записать результат `createHandle` в `ref.current`. Родитель видит ровно этот объект; экземпляр компонента и его DOM-узлы ему недоступны.
 
 ## Базовый пример
 
-```jsx
-import { forwardRef, useRef, useImperativeHandle } from 'react';
+В примере `CustomInput` скрывает `<input>` и открывает только методы `focus` и `getValue`. Импорты `forwardRef` и `useImperativeHandle` опущены.
 
+```jsx
 const CustomInput = forwardRef((props, ref) => {
   const inputRef = useRef(null);
 
   useImperativeHandle(ref, () => ({
     focus: () => inputRef.current?.focus(),
-    blur: () => inputRef.current?.blur(),
-    getValue: () => inputRef.current?.value,
-    setValue: (val) => {
-      if (inputRef.current) inputRef.current.value = val;
-    },
+    getValue: () => inputRef.current?.value ?? '',
   }), []);
 
   return <input ref={inputRef} {...props} />;
@@ -88,24 +86,20 @@ const CustomInput = forwardRef((props, ref) => {
 
 function Form() {
   const inputRef = useRef(null);
-
-  const handleClick = () => {
-    inputRef.current?.focus();
-    console.log(inputRef.current?.getValue());
-  };
-
   return (
     <>
       <CustomInput ref={inputRef} />
-      <button onClick={handleClick}>Focus</button>
+      <button onClick={() => inputRef.current?.focus()}>Focus</button>
     </>
   );
 }
 ```
 
+В `Form` вызов `inputRef.current?.focus()` уходит внутрь компонента и вызывает `focus` у настоящего `<input>`. Доступа к узлу целиком через handle нет: в `inputRef.current` лежат только `focus` и `getValue`. До монтирования и после размонтирования `inputRef.current` равен `null`, поэтому методы вызывают из обработчиков событий или эффектов, а не во время рендера.
+
 ## Зависимости
 
-Если handle использует значения из пропсов или состояния, укажите их в deps:
+Третий аргумент управляет временем жизни объекта handle, как зависимости в `useEffect`. Если `createHandle` читает проп или состояние, перечисли их, иначе метод запомнит значение из замыкания, в котором был создан.
 
 ```jsx
 useImperativeHandle(ref, () => ({
@@ -113,11 +107,11 @@ useImperativeHandle(ref, () => ({
 }), [name]);
 ```
 
-Без deps метод будет пересоздаваться при каждом рендере, что может привести к лишним вычислениям.
+Здесь React пересоздаёт handle только при изменении `name`. Пустой массив `[]` создал бы handle один раз, и `greet` всегда использовал бы начальное имя. Без третьего аргумента handle пересоздавался бы на каждом рендере, и родитель, который следит за идентичностью `ref.current`, видел бы новый объект.
 
 ## React 19: ref как проп
 
-В React 19 `forwardRef` больше не обязателен — `ref` передаётся как обычный проп:
+В React 19 функциональный компонент принимает `ref` как обычный проп и обходится без `forwardRef`. Это убирает лишнюю обёртку и упрощает типизацию: `ref` виден в списке пропсов и пробрасывается так же, как остальные значения.
 
 ```jsx
 function CustomInput({ label, ref }) {
@@ -127,85 +121,46 @@ function CustomInput({ label, ref }) {
     focus: () => inputRef.current?.focus(),
   }), []);
 
-  return <input ref={inputRef} />;
-}
-```
-
-Это упрощает типизацию и убирает необходимость обёртки `forwardRef`.
-
-## Практический пример: VideoPlayer
-
-```jsx
-const VideoPlayer = forwardRef(({ src }, ref) => {
-  const videoRef = useRef(null);
-
-  useImperativeHandle(ref, () => ({
-    play: () => videoRef.current?.play(),
-    pause: () => videoRef.current?.pause(),
-    seek: (time) => {
-      if (videoRef.current) videoRef.current.currentTime = time;
-    },
-    getCurrentTime: () => videoRef.current?.currentTime || 0,
-  }), []);
-
-  return <video ref={videoRef} src={src} controls />;
-});
-
-function App() {
-  const playerRef = useRef(null);
-
   return (
-    <>
-      <VideoPlayer ref={playerRef} src="/video.mp4" />
-      <button onClick={() => playerRef.current?.play()}>Play</button>
-      <button onClick={() => playerRef.current?.seek(120)}>Seek to 2:00</button>
-    </>
+    <label>
+      {label}
+      <input ref={inputRef} />
+    </label>
   );
 }
 ```
 
+`ref` в параметрах — внешний ref от родителя, в него `useImperativeHandle` записывает handle. Внутренний `inputRef` остаётся локальным и нужен только для вызова `focus` у DOM-узла. Старый вариант с `forwardRef` в React 19 продолжает работать, но документация предлагает передавать `ref` пропом и даёт codemod для миграции.
+
 ## TypeScript
 
-```tsx
-import { forwardRef, useRef, useImperativeHandle } from 'react';
+Handle описывают отдельным интерфейсом, чтобы контракт компонента был явным. Первым дженериком `forwardRef` идёт тип handle, вторым — тип пропсов; тогда `useImperativeHandle` проверяет возвращаемый объект на совпадение с интерфейсом. Импорты `forwardRef`, `useImperativeHandle` и `useRef` опущены.
 
+```tsx
 interface InputHandle {
   focus: () => void;
   getValue: () => string;
 }
 
-interface InputProps {
-  placeholder?: string;
-}
-
-const CustomInput = forwardRef<InputHandle, InputProps>(
+const CustomInput = forwardRef<InputHandle, { placeholder?: string }>(
   ({ placeholder }, ref) => {
     const inputRef = useRef<HTMLInputElement>(null);
 
     useImperativeHandle(ref, () => ({
       focus: () => inputRef.current?.focus(),
-      getValue: () => inputRef.current?.value || '',
+      getValue: () => inputRef.current?.value ?? '',
     }), []);
 
     return <input ref={inputRef} placeholder={placeholder} />;
   }
 );
-
-function Form() {
-  const inputRef = useRef<InputHandle>(null);
-
-  return (
-    <>
-      <CustomInput ref={inputRef} placeholder="Enter text" />
-      <button onClick={() => inputRef.current?.focus()}>Focus</button>
-    </>
-  );
-}
 ```
+
+В родителе ref типизируют как `useRef<InputHandle>(null)`, после чего вызов `inputRef.current?.focus()` проверяется компилятором. В React 19 тип пропа `ref` описывают как `ref?: Ref<InputHandle>` и передают в `useImperativeHandle` без `forwardRef`.
 
 ## Аналогия с Vue
 
-В Vue 3 Composition API аналог — `defineExpose()`:
+В Vue 3 компонент на `<script setup>` по умолчанию закрыт: то, что не попало в `defineExpose`, родитель через template ref не увидит. Макрос задаёт тот же публичный контракт, что и `useImperativeHandle` в React.
 
 ```vue
 <script setup>
@@ -221,42 +176,39 @@ defineExpose({
 <template><input ref="inputRef" /></template>
 ```
 
-Оба механизма решают одну задачу: ограничить публичный API дочернего компонента, доступный через ref.
-
-## Когда использовать
-
-- Работа с DOM: фокус, прокрутка, анимации.
-- Управление вложенными компонентами (плеер, карта, редактор).
-- Интеграция с императивными библиотеками.
+Родитель в Vue обращается к методам через `childRef.value?.focus()`, в React — через `inputRef.current?.focus()`. Разница в обвязке: `defineExpose` не требует `forwardRef`, а в React до 19 без него ref не доходит до функционального компонента.
 
 ## Когда НЕ использовать
 
-- Если данные можно передать через props — используйте props.
-- Для потока данных в обратном направлении — используйте callback-пропсы.
-- Как замену state management — это приведёт к запутанной архитектуре.
+- Данные вниз передают через props; если компонент показывает значение, handle для этого не нужен.
+- События наверх отправляют callback-пропсами; для этого не нужен вызов родительского метода через ref.
+- Состояние приложения не держат в дочернем компоненте ради доступа через ref: это размазывает источник правды.
+- Если нужен только DOM-узел, пробрасывают `ref` напрямую, не оборачивая элементы в собственный API.
 
 ## Ограничения и подводные камни
 
-- Работает только с `forwardRef` (до React 19) или с `ref` как пропом (React 19+).
-- Нельзя использовать для передачи данных в обратном направлении.
-- Не заменяет нормальное проектирование пропсов.
-- В Vue `defineExpose` работает без обёрток, в React до 19 нужен `forwardRef`.
+- `ref.current` заполняется во время коммита, поэтому в первом рендере родителя он равен `null`. Методы вызывают в эффектах и обработчиках событий.
+- Handle не реактивен: изменение состояния внутри дочернего компонента не обновляет объект и не вызывает рендер родителя. Данные, от которых зависит UI родителя, передают через props и callback.
+- Пустой массив зависимостей замораживает замыкание `createHandle`. Все пропсы и состояние, которые он читает, перечисляют в `deps`.
+- До React 19 без `forwardRef` функциональный компонент не получает ref и выдаёт предупреждение.
 
 ## Ключевые тезисы для интервью
 
-- `useImperativeHandle` определяет публичный API компонента, доступный через `ref`.
-- Работает в связке с `forwardRef` (до React 19) или с `ref` как пропом (React 19+).
-- Третий аргумент — массив зависимостей, аналогичный `useEffect`.
-- Типичные сценарии: фокус, прокрутка, управление плеером, анимации.
-- Не используется для передачи данных — для этого есть props и callback-пропсы.
-- Vue-аналог: `defineExpose()` — ограничивает публичный API компонента.
-- В React 19 `forwardRef` не обязателен — `ref` передаётся как обычный проп.
+- `useImperativeHandle(ref, createHandle, deps)` записывает в ref объект с публичными методами и скрывает DOM и внутреннее состояние.
+- До React 19 ref пробрасывают через `forwardRef`; в React 19 ref передаётся обычным пропом, и обёртка не нужна.
+- `deps` работают как в `useEffect`: `createHandle` пересоздаётся при изменении зависимостей, пустой массив фиксирует начальные замыкания, отсутствие массива пересоздаёт handle на каждом рендере.
+- Handle доступен только после коммита: до монтирования `ref.current` равен `null`, а изменения внутри компонента не вызывают рендер родителя.
+- В TypeScript тип handle задают первым дженериком `forwardRef<Handle, Props>`, а ref у родителя — как `useRef<Handle>(null)`.
+- Vue-аналог `defineExpose` в `<script setup>` задаёт публичный API компонента без обёртки.
+- Императивный API применяют для фокуса, прокрутки, плеера и анимаций; данные и события передают через props и callback-пропсы.
 
 ## Заключение
 
-`useImperativeHandle` — мощный, но редко нужный инструмент. Используйте его, когда без императивного доступа к DOM или внутренним методам не обойтись: фокус, прокрутка, управление плеером, интеграция с императивными библиотеками. Во всех остальных случаях отдавайте предпочтение props и композиции — это делает код более предсказуемым и тестируемым.
+`useImperativeHandle` стоит держать маленьким и явным: один-два метода, которые действительно нельзя выразить пропсами. Когда родителю нужен только DOM-узел, пробрасывай `ref` напрямую, а для данных и событий оставляй props и callback-пропсы.
 
 ## Полезные ссылки
 
 - [useImperativeHandle](https://react.dev/reference/react/useImperativeHandle)
 - [forwardRef](https://react.dev/reference/react/forwardRef)
+- [ref as a prop (React 19)](https://react.dev/blog/2024/12/05/react-19#ref-as-a-prop)
+- [defineExpose](https://vuejs.org/api/sfc-script-setup#defineexpose)

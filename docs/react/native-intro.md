@@ -1,34 +1,32 @@
 ---
 title: "React Native для React-разработчиков"
 section: react
-description: "React Native для тех, кто пришёл из React: как устроен рантайм, чем отличаются компоненты, стилизация, навигация и как выбрать между Expo и Bare CLI."
+description: "React Native для React-разработчика: нативные компоненты, JSI и Fabric, StyleSheet, Expo Router, нативные модули, Expo и EAS."
 order: 17
 tags: ["react-native", "expo", "fabric", "turbomodules", "expo-router"]
 questions:
   - "Как React Native рендерит UI и почему это не WebView"
-  - "В чём разница между старой архитектурой (Bridge) и новой (JSI + Fabric + TurboModules)"
-  - "Какие концепции React переносятся в React Native без изменений, а какие меняются"
-  - "Чем `StyleSheet` в React Native отличается от CSS в вебе"
-  - "Как устроена файловая маршрутизация в Expo Router и в чём её отличие от React Navigation"
-  - "Как работать с AsyncStorage, Zustand и TanStack Query в React Native"
-  - "Когда выбирать Expo, а когда Bare CLI"
-  - "Что даёт EAS Build и EAS Update"
+  - "Чем старая архитектура с Bridge отличается от JSI, Fabric и TurboModules"
+  - "Какие концепции React работают без изменений, а какие примитивы и события меняются"
+  - "Чем StyleSheet и Flexbox в React Native отличаются от CSS"
+  - "Как устроена файловая маршрутизация Expo Router и чем она отличается от React Navigation"
+  - "Когда выбирать Expo, а когда Bare CLI, и что дают EAS Build и EAS Update"
   - "В каких сценариях React Native не подходит"
 answers:
-  - "React Native рендерит настоящие нативные UI-компоненты (UIView на iOS, android.widget на Android) через нативный рендерер — это не WebView и не кросс-платформенный HTML/CSS."
-  - "Старый Bridge асинхронно сериализовал дерево в JSON и был узким местом для скролла/анимаций; новый JSI — C++-интерфейс прямых синхронных вызовов без сериализации, поверх которого работают Fabric (рендерер) и TurboModules (ленивые нативные модули)."
-  - "Без изменений переносятся компоненты, JSX, хуки, Context, custom hooks, Zustand, TanStack Query и TypeScript; меняются примитивы (div → View, span → Text), события (onClick → onPress, onChange → onChangeText), стили и навигация."
-  - "StyleSheet.create использует подмножество CSS: flexDirection по умолчанию column (не row), нет grid/float/relative, position только relative/absolute, и не работают shorthand-свойства вроде margin: 10px 20px."
-  - "Expo Router — файловая маршрутизация как Next.js App Router: файлы в app/ и _layout.tsx образуют роуты и вложенные layouts; React Navigation — императивный API с NavigationContainer и Stack.Screen name/component."
-  - "AsyncStorage — асинхронный key-value аналог localStorage через setItem/getItem с JSON.stringify; Zustand и TanStack Query работают в React Native точно как в вебе (create(), useQuery)."
-  - "Expo — рекомендуемая стартовая точка: не нужны Xcode/Android Studio, есть EAS Build и готовые модули; Bare CLI — когда нужен полный контроль над нативным кодом и нет ограничений Expo, но требуются ручная настройка нативных модулей."
-  - "EAS Build — облачная сборка iOS/Android без локального Xcode/Android Studio, а EAS Update — OTA-обновления JS-кода без ревью App Store/Google Play."
-  - "Для тяжёлых 3D/игр, AR/VR, критической производительности, глубокой работы с Bluetooth/IoT и если планируется только одна платформа — там лучше нативные SDK или Flutter/Unity."
+  - "React Native рендерит интерфейс в настоящие нативные виджеты платформы: `UIView` и `UILabel` на iOS, `ViewGroup` и `TextView` на Android. WebView и HTML/CSS в этом не участвуют, поэтому жесты и отрисовка остаются нативными, а JavaScript-поток выполняет React-логику."
+  - "Старый Bridge передавал обновления UI и вызовы нативных модулей асинхронной очередью сериализованных сообщений. JSI даёт JavaScript прямые синхронные ссылки на C++-объекты, Fabric убирает сериализацию из рендеринга и открывает синхронный layout, а TurboModules лениво загружают нативные модули."
+  - "Без изменений работают компоненты, JSX, хуки, Context, Zustand и TanStack Query. Меняются UI-примитивы (`div` → `View`, `span` → `Text`), события (`onClick` → `onPress`), стили, навигация и доступ к платформе: DOM-API и `localStorage` заменяются нативными аналогами."
+  - "`StyleSheet.create` возвращает JS-объект со стилями в camelCase; числа задаются в dp/pt, каскада и селекторов нет. Flexbox устроен как в CSS, но `flexDirection` по умолчанию `column`, `flexShrink` равен 0, `display: grid` и `float` отсутствуют, а CSS-шорткат вроде `margin: 10px 20px` не поддерживается."
+  - "Expo Router — файловый роутер поверх React Navigation: файлы в `app/` задают URL, а `_layout.tsx` описывает вложенные стеки и табы. React Navigation настраивается вручную через `NavigationContainer`, `Stack.Navigator` и `Stack.Screen` с именами и компонентами."
+  - "Expo — рекомендуемая стартовая точка: Expo Go и development build для запуска, config plugins для нативных модулей, EAS Build собирает подписанные бинарники в облаке, а EAS Update доставляет JS и ассеты по воздуху. Bare CLI выбирают, когда нужен ручной контроль над `ios/` и `android/` и прямая работа с нативными проектами."
+  - "React Native уступает в тяжёлых 3D-играх, AR/VR и задачах, где почти вся логика завязана на камеру, Bluetooth или IoT: там проще работать с нативными SDK или Unity. Если приложение нужно только для одной платформы, нативная разработка даёт более короткий путь к её API."
 ---
 
 # React Native для React-разработчиков
 
-React Native позволяет писать мобильные приложения для iOS и Android на React, но рендерить их в настоящие нативные компоненты — не WebView и не кросс-платформенный HTML. Статья для тех, кто знает React и хочет понять, что переносится напрямую, что меняется и как устроен рантайм под капотом. Разбираем архитектуру (Bridge → JSI + Fabric), основные компоненты, стилизацию, навигацию через Expo Router и выбор между Expo и Bare CLI.
+React Native позволяет писать приложение для iOS и Android на React и TypeScript, но отрисовывает интерфейс силами платформы: в дереве оказываются настоящие `UIView` и `android.view.View`, а HTML из WebView не используется. Для React-разработчика модель компонентов и хуков остаётся прежней; меняется слой под ней — примитивы, стили, навигация и доступ к возможностям устройства.
+
+Разбор идёт от рантайма: старый Bridge, JSI, Fabric и TurboModules; затем компоненты, `StyleSheet`, навигация Expo Router и работа с данными. В финале — выбор между Expo и Bare CLI, EAS Build с EAS Update, отладка и случаи, когда React Native уступает нативной разработке.
 
 ## Содержание
 
@@ -43,8 +41,8 @@ React Native позволяет писать мобильные приложен
 9. [Нативные модули](#нативные-модули)
 10. [Expo vs Bare CLI](#expo-vs-bare-cli)
 11. [Отладка](#отладка)
-12. [Публикация в сторах](#публикация-в-сторах)
-13. [Когда НЕ выбирать React Native](#когда-не-выбирать-react-native)
+12. [Сборка и публикация](#сборка-и-публикация)
+13. [Когда не выбирать React Native](#когда-не-выбирать-react-native)
 14. [Ключевые тезисы для интервью](#ключевые-тезисы-для-интервью)
 15. [Заключение](#заключение)
 16. [Полезные ссылки](#полезные-ссылки)
@@ -53,110 +51,56 @@ React Native позволяет писать мобильные приложен
 
 ## Что такое React Native
 
-**React Native** — фреймворк для создания нативных мобильных приложений (iOS и Android) с использованием React. Код пишется на JavaScript/TypeScript, но рендеринг происходит в нативные UI-компоненты платформы — не WebView, не кросс-платформенный HTML/CSS.
+React Native — фреймворк для мобильных приложений на JavaScript или TypeScript с React-моделью компонентов. Вместо браузерного DOM он создаёт нативные виджеты платформы: `UIView` и `UILabel` на iOS, `android.view.View` и `TextView` на Android. React-код описывает, что показать, а рендерер React Native применяет это к виджетам через платформенные API.
 
-```
-React (Web) → ReactDOM → HTML / CSS / DOM
-React Native → Native Renderer → UIKit (iOS) / Android Views
-```
-
-Ключевые особенности:
-- **Один код** для iOS и Android (с нативными исключениями)
-- **Нативные компоненты** — не WebView, настоящие `UIView`, `android.widget`
-- **Hot Reload** — мгновенное обновление без пересборки
-- **Нативные модули** — доступ к камере, GPS, push-уведомлениям, Bluetooth
-- **Expo** — managed workflow без необходимости Xcode / Android Studio
-
-> 💡 В 2026 году React Native используется в production в приложениях Meta (Facebook, Instagram), Shopify, Discord, Coinbase, Microsoft Office Mobile и тысячах других.
-
----
+Общий код покрывает бизнес-логику и большую часть интерфейса, но различия платформ остаются: разрешения, жесты, навигационные паттерны и часть компонентов устроены по-разному. Условные файлы `.ios.tsx` и `.android.tsx`, `Platform.select` и нативные модули помогают развести такие места, когда одного JavaScript недостаточно.
 
 ## Как работает React Native
 
-### Архитектура (старая — Bridge)
+JavaScript выполняет React-компоненты и бизнес-логику в отдельном JS-потоке, а отрисовку и обработку жестов ведёт UI-поток. Связь между ними определяет задержку обновлений; в старой архитектуре её обеспечивал асинхронный Bridge, в новой — JSI.
 
-```
-┌──────────────────┐          ┌──────────────────┐
-│  JavaScript      │          │  Native          │
-│  Thread          │          │  Thread          │
-│                  │  Bridge  │                  │
-│  React           │◄────────►│  UIKit / Views   │
-│  Components      │  (JSON)  │  Native Modules  │
-│                  │          │                  │
-└──────────────────┘          └──────────────────┘
-```
+### Старый Bridge
 
-JavaScript-поток вычисляет дерево компонентов, сериализует его в JSON и отправляет через асинхронный «мост» (Bridge) в нативный поток. Нативный поток десериализует и рендерит реальные UI-компоненты.
+В архитектуре Paper рендерер в JS-потоке вычислял изменения дерева и отправлял нативной стороне пакеты команд через Bridge. Эти пакеты сериализовались и проходили через асинхронную очередь, поэтому JS не мог дождаться ответа нативного модуля или синхронно измерить размер компонента.
 
-**Проблема:** Bridge — узкое место. Большие объёмы данных (скролл, жесты, анимации) вызывают задержки.
+Для обычных экранов задержка незаметна, но частые обновления layout и анимации в кадре упираются в пропускную способность очереди. Синхронные вызовы нативного кода и чтение layout без раунда через Bridge были недоступны, что ограничивало сложные жесты и конкурентный рендеринг.
 
-### Архитектура (новая — JSI)
+### JSI
 
-```
-┌──────────────────┐          ┌──────────────────┐
-│  JavaScript      │          │  Native          │
-│  (Hermes)        │◄────────►│  (Fabric +       │
-│                  │   JSI    │   TurboModules)  │
-│  React           │ (C++)    │                  │
-│  Components      │          │                  │
-└──────────────────┘          └──────────────────┘
-```
+JSI (JavaScript Interface) — слой на C++, который позволяет JS-движку держать ссылку на C++-объект и вызывать его методы напрямую. Сериализация и очередь Bridge не нужны: вызов синхронный, а буферы вроде `ArrayBuffer` и ссылки на нативные объекты можно разделять без копирования.
 
-**JSI (JavaScript Interface)** — C++ интерфейс, позволяющий JavaScript напрямую вызывать нативные методы без сериализации. Это убирает bottleneck Bridge и открывает путь к синхронным вызовам.
-
----
+JSI — только прослойка между JS и C++. Поверх неё работают рендерер Fabric и нативные модули TurboModules.
 
 ## React Native vs React
 
-| | React (Web) | React Native |
+React-часть переносится почти целиком: компоненты, JSX, хуки, Context, TypeScript, Zustand и TanStack Query не зависят от того, где рендерится дерево. Меняется слой под ними: вместо `react-dom` работает собственный рендерер React Native, вместо DOM-элементов используются нативные компоненты, а браузерных API вроде `window`, `document` и `localStorage` нет.
+
+| Аспект | React (Web) | React Native |
 |---|---|---|
-| Рендеринг | HTML + CSS + DOM | Нативные UI-компоненты |
-| Стилизация | CSS / CSS-in-JS / Tailwind | StyleSheet (подмножество CSS) |
-| Навигация | React Router | React Navigation / Expo Router |
+| Рендеринг | DOM и `react-dom` | нативные UI-компоненты через Fabric |
+| Примитивы | `div`, `span`, `button` | `View`, `Text`, `Pressable` |
+| Стили | CSS и каскад | JS-объекты `StyleSheet`, без каскада |
 | События | `onClick`, `onChange` | `onPress`, `onChangeText` |
-| Анимации | CSS transitions / Framer Motion | `Animated`, `react-native-reanimated` |
-| Списки | `<ul>` / `map()` | `<FlatList>`, `<SectionList>` |
-| Формы | `<form>`, `<input>` | `<TextInput>`, библиотеки форм |
-| Отладка | Chrome DevTools | Flipper, React DevTools, Metro |
-| Деплой | Vercel / Netlify | App Store / Google Play |
-| Hot Reload | Vite HMR | Fast Refresh |
+| Списки | `map` и DOM-скролл | `FlatList` с виртуализацией |
+| Навигация | React Router и другие | Expo Router или React Navigation |
+| Деплой | хостинг и CDN | App Store и Google Play, сборка EAS |
+| Отладка | браузерные DevTools | React Native DevTools и Metro |
 
-### Общие концепции
-
-Всё, что вы знаете из React, работает:
-- Компоненты, JSX, пропсы, состояние
-- Хуки (`useState`, `useEffect`, `useRef`, `useMemo`, `useCallback`)
-- Context API
-- Custom Hooks
-- Zustand, Jotai, TanStack Query
-- TypeScript
-
-### Ключевые различия
+Тот же счётчик выглядит в React Native так:
 
 ```jsx
-// React (Web)
 import { useState } from "react";
+import { View, Text, Pressable, StyleSheet } from "react-native";
 
-function Counter() {
+export function Counter() {
   const [count, setCount] = useState(0);
-  return (
-    <div>
-      <h1>Count: {count}</h1>
-      <button onClick={() => setCount(c => c + 1)}>Increment</button>
-    </div>
-  );
-}
 
-// React Native
-import { useState } from "react";
-import { View, Text, Button, StyleSheet } from "react-native";
-
-function Counter() {
-  const [count, setCount] = useState(0);
   return (
     <View style={styles.container}>
       <Text style={styles.title}>Count: {count}</Text>
-      <Button title="Increment" onPress={() => setCount(c => c + 1)} />
+      <Pressable onPress={() => setCount((c) => c + 1)}>
+        <Text>Increment</Text>
+      </Pressable>
     </View>
   );
 }
@@ -167,110 +111,58 @@ const styles = StyleSheet.create({
 });
 ```
 
----
+Логика `useState` и обработчика не изменилась. `View` заменяет `div`, `Text` обязателен для любой строки, а `Pressable` принимает `onPress`; стили передаются пропом `style` вместо `className`.
 
 ## Новая архитектура (Fabric + TurboModules)
 
-React Native постепенно переходит на новую архитектуру:
+Новая архитектура включена по умолчанию с React Native 0.76 и заменяет и рендерер, и способ вызова нативного кода. Старый Bridge остаётся только для миграции несовместимых библиотек.
 
-### Fabric (новый рендерер)
+### Fabric
 
-- Синхронный рендеринг (приоритетные обновления, как Concurrent React)
-- Прямое взаимодействие с нативным UI через JSI
-- Поддержка Suspense и concurrent features
+Fabric — общий для iOS и Android рендерер на C++. Он строит теневые узлы (shadow tree), считает layout через Yoga и монтирует нативные view, а React-код общается с ним через JSI. Синхронный доступ к layout позволяет измерять компоненты без асинхронного `onLayout`, а конкурентные возможности React (приоритеты обновлений, `startTransition`, Suspense) работают в React Native так же, как в вебе.
 
-### TurboModules (нативные модули)
+### TurboModules
 
-- Ленивая загрузка нативных модулей (не все при старте)
-- Прямые вызовы через JSI (без Bridge)
-- Типобезопасность через CodeGen (автоматическая генерация типов)
+TurboModules заменяют старые нативные модули: загружаются лениво при первом обращении и вызываются через JSI, без сериализации на каждом вызове. Типы методов описываются в TypeScript или Flow-спеке, а CodeGen на этапе сборки генерирует C++-привязки и платформенные интерфейсы для Objective-C++ и Java.
 
-### CodeGen
+Спека для модуля геолокации выглядит так:
 
-```json
-// NativeSpec.json
-{
-  "nativeModules": {
-    "Geolocation": {
-      "methods": {
-        "getCurrentPosition": {
-          "promise": true,
-          "params": []
-        }
-      }
-    }
-  }
+```ts
+// specs/NativeGeolocation.ts
+import type { TurboModule } from "react-native";
+import { TurboModuleRegistry } from "react-native";
+
+export interface Spec extends TurboModule {
+  getCurrentPosition(): Promise<{ latitude: number; longitude: number }>;
 }
+
+export default TurboModuleRegistry.getEnforcing<Spec>("Geolocation");
 ```
 
-CodeGen генерирует типобезопасные обёртки для JavaScript и нативного кода.
+`getEnforcing` находит нативную реализацию `Geolocation` при загрузке модуля и выбрасывает ошибку, если её нет в сборке. Реализацию пишут на Swift или Kotlin, а CodeGen создаёт связку между ней и JS-спекой, так что несовпадение сигнатур ловится на этапе сборки.
 
----
+### Hermes
+
+JavaScript выполняется на Hermes — движке, который компилирует байт-код на этапе сборки и рассчитан на быстрый старт и низкое потребление памяти на мобильных устройствах. Hermes используется по умолчанию на iOS и Android.
 
 ## Основные компоненты
 
-### View и Text
+Набор примитивов меньше, чем в DOM: интерфейс собирают из `View`, `Text`, `TextInput`, `Image`, `Pressable` и списков. Каждый примитив отображается в нативный виджет платформы, поэтому HTML-атрибутов и CSS-классов у них нет.
+
+### Базовые примитивы
+
+`View` — прямоугольный контейнер для flexbox-вёрстки, аналог `div`; он не скроллится и не принимает текст непосредственно внутри себя. Любую строку оборачивают в `Text`: только этот компонент умеет показывать текст, наследовать шрифтовые стили внутри вложенных `Text` и ограничивать строки через `numberOfLines`. `Pressable` обрабатывает нажатия и передаёт в `style` или `children` состояние `pressed`; `Button` рисует системную кнопку, но почти не настраивается по стилям, а `TouchableOpacity` остаётся альтернативой для простого затемнения при нажатии.
+
+`TextInput` — контролируемое поле ввода: значение приходит через `value`, а текст в обработчик передаёт `onChangeText` (в `onChange` лежит событие с `nativeEvent.text`). Для клавиатуры и режима ввода есть `keyboardType`, `secureTextEntry`, `multiline`, но HTML-формы и нативной валидации нет: отправку и проверку делаешь в JavaScript.
+
+### Списки и прокрутка
+
+`ScrollView` рендерит все дочерние элементы сразу и подходит для коротких форм и экранов. `FlatList` виртуализирует строки: держит в памяти окно рядом с видимой областью и переиспользует элементы при прокрутке. Вкладывать `FlatList` в `ScrollView` с той же ориентацией нельзя, иначе виртуализация перестаёт работать и все строки рендерятся сразу.
+
+Список с обновлением жестом и подгрузкой при прокрутке:
 
 ```jsx
-import { View, Text, StyleSheet } from "react-native";
-
-function Card({ title, description }) {
-  return (
-    <View style={styles.card}>
-      <Text style={styles.title}>{title}</Text>
-      <Text style={styles.description}>{description}</Text>
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  card: { padding: 16, borderRadius: 8, backgroundColor: "#fff" },
-  title: { fontSize: 18, fontWeight: "bold" },
-  description: { fontSize: 14, color: "#666", marginTop: 4 },
-});
-```
-
-### TouchableOpacity и Button
-
-```jsx
-import { TouchableOpacity, Button, Alert } from "react-native";
-
-function Actions() {
-  return (
-    <View>
-      <TouchableOpacity onPress={() => Alert.alert("Tapped!")}>
-        <Text>Custom Button</Text>
-      </TouchableOpacity>
-
-      <Button title="Default Button" onPress={() => {}} />
-    </View>
-  );
-}
-```
-
-### TextInput
-
-```jsx
-function SearchBar() {
-  const [query, setQuery] = useState("");
-
-  return (
-    <TextInput
-      style={styles.input}
-      placeholder="Search..."
-      value={query}
-      onChangeText={setQuery}
-      autoCapitalize="none"
-      autoCorrect={false}
-    />
-  );
-}
-```
-
-### FlatList (виртуализированный список)
-
-```jsx
-function UserList({ users }) {
+function UserList({ users, isRefreshing, onRefresh, onLoadMore }) {
   return (
     <FlatList
       data={users}
@@ -282,563 +174,244 @@ function UserList({ users }) {
         </View>
       )}
       refreshing={isRefreshing}
-      onRefresh={handleRefresh}
-      onEndReached={handleLoadMore}
+      onRefresh={onRefresh}
+      onEndReached={onLoadMore}
       onEndReachedThreshold={0.5}
     />
   );
 }
 ```
 
-### ScrollView
+`keyExtractor` возвращает стабильный идентификатор, чтобы строки переиспользовались без потери состояния. `onRefresh` включает pull-to-refresh и показывает индикатор, пока `refreshing` равен `true`, а `onEndReached` срабатывает, когда до конца списка остаётся меньше половины экрана; `SectionList` добавляет секции, а FlashList от Shopify ускоряет очень длинные списки за счёт переиспользования ячеек.
 
-```jsx
-function FormScreen() {
-  return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <TextInput placeholder="Name" />
-      <TextInput placeholder="Email" keyboardType="email-address" />
-      <Button title="Submit" onPress={handleSubmit} />
-    </ScrollView>
-  );
-}
-```
+### Изображения и безопасные зоны
 
-### Image
+`Image` принимает локальный файл через `require("./assets/logo.png")` — его размеры известны Metro-бандлеру — или удалённый `source={{ uri }}`, для которого нужно явно задать `width` и `height`. Проп `resizeMode` управляет вписыванием (`cover`, `contain`), а кэширование и приоритеты загрузки удобнее настраивать через `expo-image`.
 
-```jsx
-<Image
-  source={{ uri: "https://example.com/image.jpg" }}
-  style={{ width: 200, height: 200 }}
-  resizeMode="cover"
-/>
-
-// Локальное изображение
-<Image source={require("./assets/logo.png")} style={{ width: 100, height: 100 }} />
-```
-
-### SafeAreaView и StatusBar
-
-```jsx
-import { SafeAreaView, StatusBar } from "react-native";
-
-function App() {
-  return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" />
-      <MainContent />
-    </SafeAreaView>
-  );
-}
-```
-
----
+Встроенный `SafeAreaView` из `react-native` устарел; используй `SafeAreaProvider` и `SafeAreaView` или `useSafeAreaInsets` из `react-native-safe-area-context`, чтобы контент не заезжал под вырез, статус-бар и домашний индикатор. `StatusBar` управляет цветом системной строки состояния, а `KeyboardAvoidingView` помогает не перекрывать поля ввода клавиатурой.
 
 ## Стилизация
 
-### StyleSheet
+Стили в React Native — JavaScript-объекты с camelCase-ключами; `StyleSheet.create` группирует их и возвращает обычный объект, без CSS-парсера. Числа задаются в независимых от плотности единицах (points на iOS и dp на Android), а строки с процентами принимают свойства размеров и отступов. CSS-каскада, селекторов и наследования от `View` к дочерним элементам нет: стиль `Text` на родителе не покрасит `Text` внутри `View`, а проп `style` принимает объект или массив объектов, где последний элемент перекрывает предыдущие.
+
+Платформенные различия удобно собрать через `Platform.select`: тень на iOS задаётся несколькими пропсами, на Android — высотой `elevation`.
 
 ```jsx
-import { StyleSheet } from "react-native";
-
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: 16,
-    backgroundColor: "#f5f5f5",
-  },
   card: {
     padding: 16,
     borderRadius: 8,
     backgroundColor: "#fff",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    ...Platform.select({
+      ios: {
+        shadowColor: "#000",
+        shadowOpacity: 0.1,
+        shadowOffset: { width: 0, height: 2 },
+        shadowRadius: 4,
+      },
+      android: { elevation: 3 },
+    }),
   },
 });
 ```
 
-### Flexbox (отличия от CSS)
+Один и тот же `styles.card` на iOS содержит параметры тени, а на Android — только `elevation`. Остальные свойства общие, поэтому компонент использует один стиль без платформенных веток в разметке.
 
-React Native использует Flexbox, но с некоторыми отличиями:
+### Flexbox и отличия от CSS
 
-- `flexDirection` по умолчанию — `column` (не `row` как в CSS)
-- Нет `display: grid`, `float`, `position: relative`
-- `position` поддерживает только `relative` и `absolute`
-- Нет shorthand-свойств (`margin: 10px 20px` не работает)
+Flexbox в React Native считается движком Yoga и во многом повторяет CSS, но значения по умолчанию и набор свойств другие.
 
-```jsx
-<View style={{
-  flex: 1,
-  flexDirection: "row",
-  justifyContent: "space-between",
-  alignItems: "center",
-}}>
-  <View style={{ width: 50, height: 50, backgroundColor: "red" }} />
-  <View style={{ width: 50, height: 50, backgroundColor: "blue" }} />
-</View>
-```
+- `flexDirection` по умолчанию равен `column`, а `alignItems` — `stretch`; горизонтальную строку задают явно.
+- `flex` принимает число и разворачивается в `flexGrow`, `flexShrink: 1` и `flexBasis: 0`; строковая запись вроде `flex: "1 1 auto"` не работает. `flexShrink` по умолчанию равен 0, поэтому без `flex` или явного `flexShrink` дочерние элементы не сжимаются и вылезают за контейнер.
+- `display` поддерживает только `flex`, `none` и `contents`: `display: grid`, `float` и строчных раскладок нет.
+- `position` по умолчанию `relative` со смещениями от обычного места; также доступны `absolute` (относительно родителя) и `static`.
+- CSS-шорткат `margin: "10px 20px"` не работает: `margin` и `padding` принимают одно значение, а парные отступы задают через `marginHorizontal` и `marginVertical`. Для рамок и шрифтов тоже нужны отдельные пропсы вроде `borderWidth`, `borderColor`, `fontSize` и `fontWeight`.
+- Каскада, селекторов и псевдоклассов нет: состояние нажатия приходит из `Pressable` в `style={({ pressed }) => ...}` вместо псевдокласса `:active`.
 
-### Responsive design
+### Адаптивность и альтернативы
 
-```jsx
-import { Dimensions, useWindowDimensions } from "react-native";
+`useWindowDimensions` пересчитывает компонент при повороте и изменении размера окна, тогда как `Dimensions.get("window")` возвращает снимок на момент вызова. Тёмную тему и платформу определяют через `useColorScheme` и `Platform.OS`.
 
-function ResponsiveLayout() {
-  const { width, height } = useWindowDimensions();
-  const isPortrait = height > width;
-
-  return (
-    <View style={{
-      flexDirection: isPortrait ? "column" : "row",
-      flex: 1,
-    }}>
-      <Sidebar />
-      <Content />
-    </View>
-  );
-}
-```
-
-### Styled Components в React Native
-
-```jsx
-import styled from "styled-components/native";
-
-const Container = styled.View`
-  flex: 1;
-  justify-content: center;
-  align-items: center;
-  background-color: #f5f5f5;
-`;
-
-const Title = styled.Text`
-  font-size: 24px;
-  font-weight: bold;
-  color: #333;
-`;
-
-function Screen() {
-  return (
-    <Container>
-      <Title>Hello, React Native!</Title>
-    </Container>
-  );
-}
-```
-
-### NativeWind (Tailwind для React Native)
-
-```jsx
-import { View, Text } from "react-native";
-
-function Card() {
-  return (
-    <View className="p-4 bg-white rounded-lg shadow-md">
-      <Text className="text-lg font-bold text-gray-800">Title</Text>
-      <Text className="text-sm text-gray-500 mt-1">Description</Text>
-    </View>
-  );
-}
-```
-
----
+Помимо `StyleSheet`, применяют `styled-components/native` с шаблонными строками и NativeWind, который переносит Tailwind-классы в `className` компонентов. Оба варианта всё равно собирают объекты стилей React Native, поэтому ограничения Flexbox действуют и там.
 
 ## Навигация
 
-### Expo Router (рекомендуемый)
+Мобильная навигация состоит из стека экранов, вкладок, модальных окон и системного жеста «назад». В React Native есть библиотека React Navigation с готовыми навигаторами (native stack, bottom tabs, drawer) и файловый роутер Expo Router, который работает поверх неё и автоматически связывает экраны с URL и глубокими ссылками.
 
-Expo Router — файловая маршрутизация, аналог Next.js App Router:
+### Expo Router
 
-```
-app/
-├── _layout.tsx       # корневой layout
-├── index.tsx         # главная страница (/)
-├── (tabs)/
-│   ├── _layout.tsx   # tab layout
-│   ├── home.tsx      # вкладка "Home"
-│   └── profile.tsx   # вкладка "Profile"
-├── (auth)/
-│   ├── login.tsx     # /login
-│   └── register.tsx  # /register
-└── settings/
-    └── index.tsx     # /settings
-```
+Expo Router строит маршруты из файлов в каталоге `app/`: `index.tsx` соответствует `/`, папка `(tabs)` задаёт группу маршрутов без сегмента в URL, а `[id].tsx` — динамический параметр. Файл `_layout.tsx` описывает layout и навигатор для всех вложенных файлов.
 
 ```tsx
-// app/_layout.tsx
-import { Stack } from "expo-router";
-
-export default function RootLayout() {
-  return (
-    <Stack>
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-    </Stack>
-  );
-}
-
 // app/(tabs)/_layout.tsx
 import { Tabs } from "expo-router";
 
 export default function TabLayout() {
   return (
     <Tabs>
-      <Tabs.Screen name="home" options={{ title: "Home", tabBarIcon: HomeIcon }} />
-      <Tabs.Screen name="profile" options={{ title: "Profile", tabBarIcon: ProfileIcon }} />
+      <Tabs.Screen name="index" options={{ title: "Home" }} />
+      <Tabs.Screen name="profile" options={{ title: "Profile" }} />
     </Tabs>
   );
 }
 ```
 
+Этот layout оборачивает `index.tsx` и `profile.tsx` из той же папки и показывает нижние вкладки. Переходы выполняются через `<Link href="/profile">` или `router.push("/profile")`, параметры читаются хуком `useLocalSearchParams`, а группа `(tabs)` не попадает в URL и позволяет раскладывать файлы по смыслу.
+
 ### React Navigation
 
+React Navigation настраивается вручную: корневой `NavigationContainer` содержит `Stack.Navigator`, внутри которого объявляют `Stack.Screen` с именем и компонентом. Экран получает проп `navigation` и переходит вызовом `navigation.navigate("Details", { id })`; параметры типизируются через список маршрутов.
+
 ```jsx
-import { NavigationContainer } from "@react-navigation/native";
-import { createNativeStackNavigator } from "@react-navigation/native-stack";
-
-const Stack = createNativeStackNavigator();
-
-function App() {
-  return (
-    <NavigationContainer>
-      <Stack.Navigator>
-        <Stack.Screen name="Home" component={HomeScreen} />
-        <Stack.Screen name="Details" component={DetailsScreen} />
-      </Stack.Navigator>
-    </NavigationContainer>
-  );
-}
-
-function HomeScreen({ navigation }) {
-  return (
-    <View>
-      <Text>Home Screen</Text>
-      <Button title="Go to Details" onPress={() => navigation.navigate("Details")} />
-    </View>
-  );
-}
+<NavigationContainer>
+  <Stack.Navigator>
+    <Stack.Screen name="Home" component={HomeScreen} />
+    <Stack.Screen name="Details" component={DetailsScreen} />
+  </Stack.Navigator>
+</NavigationContainer>
 ```
 
----
+Здесь `Stack` создан через `createNativeStackNavigator()` выше по файлу. Нативные переходы и жесты работают через native stack, а вложенные навигаторы комбинируют вкладки и стеки, как в Expo Router; разница в том, что структура задаётся кодом, без файловой конвенции.
+
+Expo Router удобнее в Expo-проекте: он сам генерирует глубокие ссылки, поддерживает веб и типизированные маршруты. React Navigation напрямую выбирают, когда нужен ручной контроль над навигаторами или проект не использует Expo Router; смешивать оба роутера в одном приложении стоит только на этапе постепенной миграции.
 
 ## Состояние и данные
 
-### Локальное состояние
+Хуки состояния и работы с сервером переносятся без изменений, а хранилище и жизненный цикл приложения отличаются: в мобильном приложении нет `localStorage`, а сеть и фон работают иначе, чем во вкладке браузера.
 
-```jsx
-import { useState } from "react";
+Для локального состояния хватает `useState`, `useReducer` и `useRef`; Zustand, Jotai и Redux ведут себя как в вебе. Zustand не требует настройки, пока стор живёт в памяти, а для сохранения на диск нужен асинхронный адаптер. Стор с `persist` поверх `AsyncStorage` выглядит так:
 
-function Counter() {
-  const [count, setCount] = useState(0);
-  return <Button title={`Count: ${count}`} onPress={() => setCount(c => c + 1)} />;
-}
-```
-
-### AsyncStorage
-
-```jsx
+```tsx
 import AsyncStorage from "@react-native-async-storage/async-storage";
-
-async function saveUser(user) {
-  await AsyncStorage.setItem("user", JSON.stringify(user));
-}
-
-async function loadUser() {
-  const json = await AsyncStorage.getItem("user");
-  return json ? JSON.parse(json) : null;
-}
-```
-
-### Zustand (работает как в React)
-
-```jsx
 import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
 
-const useAuthStore = create((set) => ({
-  user: null,
-  login: (user) => set({ user }),
-  logout: () => set({ user: null }),
-}));
-
-function Profile() {
-  const { user, logout } = useAuthStore();
-  return (
-    <View>
-      <Text>{user?.name}</Text>
-      <Button title="Logout" onPress={logout} />
-    </View>
-  );
-}
+export const useAuthStore = create(
+  persist(
+    (set) => ({
+      user: null,
+      login: (user) => set({ user }),
+      logout: () => set({ user: null }),
+    }),
+    { name: "auth", storage: createJSONStorage(() => AsyncStorage) },
+  ),
+);
 ```
 
-### TanStack Query (работает как в React)
+Хранилище создаётся как в вебе, но `persist` получает адаптер над `AsyncStorage`: middleware сам сериализует состояние в JSON и восстанавливает его при старте. Восстановление асинхронное, поэтому экран, которому нужен пользователь из стора, показывают только после гидратации — `useAuthStore.persist.hasHydrated()`.
 
-```jsx
-import { useQuery } from "@tanstack/react-query";
+`AsyncStorage` — асинхронный key-value стор, который хранит только строки: объекты прогоняй через `JSON.stringify` и `JSON.parse`, а методы возвращают Promise. Запросов, транзакций и индексов у него нет, поэтому большие списки и офлайн-кэш лучше держать в `expo-sqlite` или MMKV, а токены — в `expo-secure-store` поверх Keychain и Keystore.
 
-function UserList() {
-  const { data, isLoading } = useQuery({
-    queryKey: ["users"],
-    queryFn: () => fetch("https://api.example.com/users").then((r) => r.json()),
-  });
-
-  if (isLoading) return <ActivityIndicator />;
-
-  return (
-    <FlatList
-      data={data}
-      keyExtractor={(item) => item.id}
-      renderItem={({ item }) => <Text>{item.name}</Text>}
-    />
-  );
-}
-```
-
----
+TanStack Query работает с теми же `useQuery`, `useMutation`, кэшем и инвалидацией, что и на вебе; в React Native добавляют две интеграции. `onlineManager` подключают к `@react-native-community/netinfo`, чтобы запросы не уходили без сети, а `focusManager` — к `AppState`, чтобы возврат приложения в foreground считался фокусом и обновлял устаревшие данные.
 
 ## Нативные модули
 
-### Доступ к камере
+Камера, геолокация, push-уведомления и Bluetooth доступны через нативные модули: код на Swift, Kotlin или C++ открывает API устройства в JavaScript. В Expo-проекте берут пакеты `expo-*` на Expo Modules API и библиотеки сообщества; и в том и в другом случае нужны разрешения и записи в `Info.plist` или `AndroidManifest.xml`, которые config plugin добавляет при prebuild.
+
+Модуль `expo-image-picker` запрашивает доступ к камере и возвращает URI снимка:
 
 ```jsx
 import * as ImagePicker from "expo-image-picker";
 
-async function pickImage() {
-  const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-  if (!permission.granted) return;
+async function takePhoto() {
+  const permission = await ImagePicker.requestCameraPermissionsAsync();
+  if (!permission.granted) return null;
 
-  const result = await ImagePicker.launchImageLibraryAsync({
+  const result = await ImagePicker.launchCameraAsync({
     mediaTypes: ["images"],
     quality: 0.8,
   });
 
-  if (!result.canceled) {
-    console.log("Selected:", result.assets[0].uri);
-  }
+  return result.canceled ? null : result.assets[0].uri;
 }
 ```
 
-### Push-уведомления
+Сначала запрашивается разрешение на камеру, без него `launchCameraAsync` не откроется. При отмене возвращается `canceled: true`, иначе URI лежит в `result.assets[0].uri`; его можно показать через `Image` или отправить на сервер.
 
-```jsx
-import * as Notifications from "expo-notifications";
-
-async function registerForPushNotifications() {
-  const { status } = await Notifications.requestPermissionsAsync();
-  if (status !== "granted") return;
-
-  const token = await Notifications.getExpoPushTokenAsync({
-    projectId: "your-project-id",
-  });
-
-  console.log("Push token:", token.data);
-}
-
-Notifications.addNotificationReceivedListener((notification) => {
-  console.log("Notification received:", notification.request.content.title);
-});
-```
-
-### Геолокация
-
-```jsx
-import * as Location from "expo-location";
-
-async function getCurrentLocation() {
-  const { status } = await Location.requestForegroundPermissionsAsync();
-  if (status !== "granted") return;
-
-  const location = await Location.getCurrentPositionAsync({});
-  return {
-    latitude: location.coords.latitude,
-    longitude: location.coords.longitude,
-  };
-}
-```
-
----
+Push-уведомления через `expo-notifications` требуют разрешения и токена устройства, который отправляется на бэкенд; на Android дополнительно создают канал уведомлений, а на iOS загружают ключ APNs в EAS. `expo-location` сначала запрашивает доступ к геолокации в foreground, а для фоновой геолокации нужны отдельные разрешения и пояснение в манифесте.
 
 ## Expo vs Bare CLI
 
-### Expo (рекомендуется)
+Expo поверх React Native даёт SDK, CLI и набор конвенций: проект создаётся через `create-expo-app`, а каталоги `ios/` и `android/` не хранятся в репозитории, пока не понадобятся. Их генерирует `npx expo prebuild` по `app.json` и config plugins, поэтому разрешения, шрифты и нативные зависимости описываются декларативно; сгенерированные проекты можно закоммитить и дальше править вручную.
 
-```bash
-npx create-expo-app my-app
-cd my-app
-npx expo start
-```
+| | Expo | Bare CLI |
+|---|---|---|
+| Старт | `npx create-expo-app@latest` | `npx @react-native-community/cli@latest init` |
+| Нативные проекты | генерируются `expo prebuild` из конфига и config plugins | `ios/` и `android/` лежат в репозитории |
+| Запуск | Expo Go для JS и встроенных модулей, development build для своих модулей | локальные Xcode и Android Studio для сборки |
+| Нативные модули | Expo SDK, готовые библиотеки, config plugins, Expo Modules API | любые модули с ручной настройкой CocoaPods и Gradle |
+| Сборка и обновления | EAS Build в облаке, EAS Update по воздуху | локальная сборка или своя CI, OTA настраивается отдельно |
 
-**Плюсы:**
-- Не нужен Xcode / Android Studio для разработки
-- EAS Build — облачная сборка для iOS/Android
-- EAS Update — OTA-обновления без ревью сторов
-- Готовые модули (камера, геолокация, уведомления)
-- Expo Router — файловая маршрутизация
+Expo Go запускает JS-код с фиксированным набором встроенных модулей и подходит для прототипа. Сторонняя библиотека с нативным кодом или свой модуль требуют development build: его собирают локально через `npx expo run:ios` или `npx expo run:android`, либо в облаке через EAS Build, а `expo start` подключает клиент к Metro.
 
-**Минусы:**
-- Ограничения при использовании кастомных нативных модулей
-- Expo Dev Client нужен для нативного кода
-
-### Bare CLI (React Native CLI)
-
-```bash
-npx @react-native-community/cli init my-app
-```
-
-**Плюсы:**
-- Полный контроль над нативным кодом
-- Нет ограничений Expo
-
-**Минусы:**
-- Нужен Xcode (macOS) для iOS
-- Нужен Android Studio для Android
-- Ручная настройка нативных модулей
-
-> 💡 В 2026 году **Expo — рекомендуемый способ** начать React Native проект. Даже если нужен нативный код, Expo C API и Config Plugins позволяют добавлять нативные модули без «eject».
-
----
+Bare CLI создаёт обычный проект с `ios/` и `android/` в репозитории и не накладывает конвенций Expo. Его выбирают, когда нативные проекты правят вручную, нужен нестандартный код вне config plugins или команда уже живёт на собственном нативном пайплайне; локальная сборка iOS требует macOS и Xcode, Android — Android Studio.
 
 ## Отладка
 
-### React DevTools
+Основной инструмент — React Native DevTools: он открывается клавишей `j` в терминале `expo start` или React Native CLI и работает с Hermes. Внутри есть Console, Sources с брейкпоинтами, Network, Memory, а также React Components и Profiler для просмотра пропсов и профилирования рендеров.
+
+`console.log` дублируется в терминал Metro и в Console, а предупреждения и ошибки в dev-режиме показывает LogBox поверх приложения. Fast Refresh применяет правки JavaScript без перезапуска и сохраняет состояние компонентов; изменения нативного кода, зависимостей и config plugins требуют пересборки.
+
+Для отладки нативного кода и падений смотрят Xcode Console и Android Logcat (`adb logcat`), а для инспекции нативных view — Layout Inspector в Android Studio и View Debugger в Xcode. Flipper исключили из стандартного шаблона React Native; его задачи закрывают React Native DevTools и платформенные инструменты.
+
+## Сборка и публикация
+
+Для App Store и Google Play нужен подписанный нативный бинарник. В Expo-проекте его собирает EAS Build в облаке: iOS-сборка не требует локального Mac, сертификаты и provisioning profiles хранятся в Expo или загружаются из App Store Connect. Профили в `eas.json` обычно делят сборки на `development` с dev client, `preview` для внутренних тестеров и `production` для стора; номер сборки можно поднимать автоматически через `autoIncrement`.
+
+После `eas init` и настройки профилей цикл выглядит так:
 
 ```bash
-npx react-devtools
-```
-
-Инспектирование дерева компонентов, пропсов, состояния — как в браузере.
-
-### Flipper
-
-Нативная отладка:
-- Просмотр нативного UI-дерева
-- Сетевые запросы
-- База данных (SQLite)
-- Логи
-
-### Console.log и Metro
-
-```bash
-npx expo start --dev-client
-```
-
-Metro bundler показывает логи в терминале.
-
-### Debugging в VS Code
-
-```json
-// .vscode/launch.json
-{
-  "version": "0.2.0",
-  "configurations": [
-    {
-      "name": "Debug Expo App",
-      "type": "exponent",
-      "request": "launch"
-    }
-  ]
-}
-```
-
----
-
-## Публикация в сторах
-
-### EAS Build (Expo)
-
-```bash
-npm install -g eas-cli
-
-eas login
-eas build:configure
-
-# iOS
 eas build --platform ios --profile production
-
-# Android
-eas build --platform android --profile production
+eas submit --platform ios --latest
 ```
 
-### eas.json
+`eas build` собирает артефакт в облаке и возвращает ссылку на него; для Android тот же профиль `production` собирает пакет для Google Play. `eas submit` отправляет последнюю сборку в App Store Connect или Google Play с учётом настроек submit-профиля.
 
-```json
-{
-  "build": {
-    "development": {
-      "developmentClient": true,
-      "distribution": "internal"
-    },
-    "preview": {
-      "distribution": "internal"
-    },
-    "production": {
-      "autoIncrement": true
-    }
-  },
-  "submit": {
-    "production": {
-      "ios": {
-        "appleId": "your@email.com",
-        "ascAppId": "123456789"
-      },
-      "android": {
-        "serviceAccountKeyPath": "./google-services.json",
-        "track": "production"
-      }
-    }
-  }
-}
-```
-
-### EAS Update (OTA)
+EAS Update публикует JavaScript-бандл и ассеты в ветку обновлений:
 
 ```bash
-eas update --branch production --message "Fix login bug"
+eas update --branch production --message "Fix login"
 ```
 
-Обновления JavaScript-кода без ревью App Store / Google Play.
+Установленное приложение с соответствующим каналом забирает обновление при следующей проверке, не проходя ревью стора. Это работает, пока нативный код не изменился и `runtimeVersion` совпадает; добавление нативного модуля или разрешения требует новой сборки через EAS Build. Правила App Store и Google Play разрешают такие обновления для исправлений и контента, но запрещают подменять основную функциональность приложения.
 
----
+В bare-проекте бинарники собирают локально через Xcode и Gradle или в собственной CI.
 
-## Когда НЕ выбирать React Native
+## Когда не выбирать React Native
 
-React Native не подходит, если:
+React Native закрывает большинство бизнес-приложений, но есть сценарии, где нативный стек или игровой движок обходятся дешевле.
 
-- **Тяжёлые анимации / игры** — используйте Unity, Flutter или нативные фреймворки
-- **AR / VR** — нативные SDK (ARKit, ARCore) дают больше контроля
-- **Bluetooth / IoT** — нативные модули существуют, но отладка сложнее
-- **Критическая производительность** — нативный код быстрее (хотя новая архитектура сократила разрыв)
-- **Одно приложение** — если не планируете iOS + Android, нативная разработка проще
-
----
+- Для тяжёлых 3D-игр и графики нужен Unity или Unreal: готовый рендер-пайплайн важнее единого кода с бизнес-логикой.
+- Для AR и VR нативные ARKit, ARCore и visionOS SDK дают прямой доступ к трекингу и камере без обёрток на JavaScript.
+- Глубокая работа с Bluetooth, IoT, камерой и фоновыми сервисами возможна через нативные модули, но тогда значительная часть приложения пишется и отлаживается на Swift или Kotlin.
+- Если приложение нужно только для iOS или только для Android, нативный стек быстрее ведёт к платформенным API и не тянет JS-рантайм.
+- При жёстких лимитах по памяти и времени старта нативная оболочка остаётся легче, хотя Fabric и Hermes сократили разрыв.
 
 ## Ключевые тезисы для интервью
 
-- React Native рендерит настоящие нативные компоненты (`UIView`, `android.widget`) — это не WebView и не HTML.
-- Старая архитектура использовала асинхронный Bridge с JSON-сериализацией; новая — JSI + Fabric + TurboModules с прямыми C++-вызовами.
-- Все базовые концепции React (хуки, Context, custom hooks, Zustand, TanStack Query, TS) работают в React Native без изменений.
-- Основные примитивы UI: `View`, `Text`, `TextInput`, `Button`/`TouchableOpacity`, `Image`, `ScrollView`, `FlatList`, `SafeAreaView`.
-- Стилизация — `StyleSheet.create` с подмножеством CSS: `flexDirection` по умолчанию `column`, нет grid/float, нет shorthand для margin.
-- `FlatList` — виртуализированный список, обязательный для длинных данных; поддерживает pull-to-refresh и infinite scroll.
-- Навигация: Expo Router даёт файловую маршрутизацию (аналог Next.js App Router), React Navigation — императивный API.
-- AsyncStorage — key-value хранилище для локальных данных; аналог `localStorage`, но асинхронное.
-- Expo рекомендован как стартовая точка: EAS Build (облачная сборка), EAS Update (OTA без ревью сторов), готовые модули для камеры, push, геолокации.
-- React Native не подходит для тяжёлых 3D/игр, AR/VR и глубокой работы с Bluetooth/IoT — там лучше нативные SDK.
+- React Native отрисовывает интерфейс нативными виджетами (`UIView`, `android.view.View`) через собственный рендерер; ReactDOM и WebView в этой схеме не участвуют.
+- Старая архитектура передавала команды через асинхронный Bridge с сериализацией, новая заменила его прямым JSI и построенными на нём Fabric и TurboModules с CodeGen.
+- React-логика (JSX, хуки, Context, Zustand, TanStack Query, TypeScript) переносится без изменений; заменяются UI-примитивы, события, стили, навигация и браузерные API.
+- `StyleSheet` — JS-объекты в dp/pt без каскада: `flexDirection` по умолчанию `column`, `flexShrink` равен 0, `display: grid` и `float` отсутствуют, CSS-шорткат из двух значений для `margin` не работает.
+- `FlatList` виртуализирует строки и подходит для длинных списков, а `ScrollView` рендерит всё содержимое сразу.
+- Expo Router строит маршруты из файлов `app/` поверх React Navigation; Expo остаётся рекомендуемой стартовой точкой с development builds и config plugins, а Bare CLI выбирают ради ручного контроля над нативными проектами.
+- EAS Build даёт облачные нативные сборки и подпись, EAS Update — OTA-обновления JS и ассетов при неизменном нативном коде; игры, AR/VR и сложная работа с железом остаются территорией нативных SDK и движков.
 
 ## Заключение
 
-Для React-разработчика вход в React Native — это в первую очередь смена набора компонентов и стилей: `div` → `View`, `span` → `Text`, `onClick` → `onPress`, CSS → `StyleSheet`. Логика, хуки, управление состоянием и запросы остаются теми же. Ключевое архитектурное знание — переход от Bridge к JSI, Fabric и TurboModules, который убирает главное узкое место старого рантайма. На практике почти всегда стоит начинать с Expo и EAS — они убирают Xcode/Android Studio из цикла разработки и дают OTA-обновления. Выбирайте нативную разработку тогда, когда упираетесь в 3D, AR/VR или сложную работу с железом.
+В React Native меняется слой под React: нативные примитивы вместо DOM, `StyleSheet` вместо CSS, файловая или ручная навигация и платформенные модули с разрешениями. Новая архитектура снимает ограничения Bridge: JSI даёт синхронные вызовы, Fabric — общий C++-рендерер, TurboModules — ленивые модули с кодогенерацией. Новый проект рационально начинать с Expo и EAS, а к нативным SDK или движку переходить, когда задача упирается в графику, AR/VR или железо.
 
 ## Полезные ссылки
 
-- [React Native — Official Docs](https://reactnative.dev/)
-- [New Architecture Overview](https://reactnative.dev/docs/the-new-architecture/landing-page)
+- [React Native — Official Docs](https://reactnative.dev/docs/getting-started)
+- [New Architecture Overview](https://reactnative.dev/architecture/landing-page)
+- [Fabric Renderer](https://reactnative.dev/architecture/fabric-renderer)
+- [Using Codegen](https://reactnative.dev/docs/the-new-architecture/using-codegen)
+- [React Native DevTools](https://reactnative.dev/docs/react-native-devtools)
 - [Expo Documentation](https://docs.expo.dev/)
 - [Expo Router](https://docs.expo.dev/router/introduction/)
 - [React Navigation](https://reactnavigation.org/)
-- [react-native-reanimated](https://docs.swmansion.com/react-native-reanimated/)
 - [EAS Build](https://docs.expo.dev/build/introduction/)
+- [EAS Update](https://docs.expo.dev/eas-update/introduction/)
+- [react-native-reanimated](https://docs.swmansion.com/react-native-reanimated/)
 - [NativeWind](https://www.nativewind.dev/)
