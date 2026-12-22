@@ -4,6 +4,7 @@ import PageLayout from "../../layouts/PageLayout.astro";
 import Sidebar from "../../components/layout/Sidebar.astro";
 import ArticleGroup from "../../components/content/ArticleGroup.astro";
 import Cheatsheet from "../../components/content/Cheatsheet.astro";
+import SectionProgress from "../../components/content/SectionProgress.astro";
 import { OfflineSectionButton } from "../../components/offline/OfflineSectionButton";
 import { withBase } from "../../lib/urls";
 import { sections as sectionRegistry } from "../../lib/sections";
@@ -13,7 +14,6 @@ import {
   parseSectionReadme,
 } from "../../lib/section-readme";
 import { parseSectionCheatsheet } from "../../lib/section-cheatsheet";
-import { plural } from "../../lib/plural";
 
 export async function getStaticPaths() {
   const sectionDescriptions: Record<string, string> = {
@@ -126,6 +126,28 @@ if (otherArticles.length > 0) {
     subgroups: [],
   });
 }
+
+// Тот же порядок, что видит пользователь в списке: от него зависит,
+// какую статью предложит кнопка «Продолжить».
+const orderedArticles = groups
+  .flatMap((group) => [
+    ...group.items,
+    ...group.subgroups.flatMap((subgroup) => subgroup.items),
+  ])
+  .map(({ article, href }) => ({ href, title: article.data.title }));
+
+const firstArticleHref =
+  orderedArticles[0]?.href ?? withBase(`/${section.id}`);
+
+const sectionIndex = sectionRegistry.findIndex((item) => item.id === section.id);
+const nextSection =
+  sectionIndex >= 0 ? sectionRegistry[sectionIndex + 1] : undefined;
+const completeHref = nextSection
+  ? withBase(`/${nextSection.id}`)
+  : withBase("/practice");
+const completeLabel = nextSection
+  ? `Дальше: ${nextSection.label}`
+  : "Дальше: Практика";
 ---
 
 <PageLayout
@@ -156,17 +178,17 @@ if (otherArticles.length > 0) {
       >
         {description}
       </p>
-      <div
-        class="mt-4 flex items-center gap-3 eyebrow text-text-tertiary"
-      >
-        <span class="border-2 border-border px-2 py-1 bg-surface"
-          >{articles.length}
-          {plural(articles.length, "статья", "статьи", "статей")}</span
-        >
-        <span class="border-2 border-border px-2 py-1 bg-surface"
-          >{totalQuestions}
-          {plural(totalQuestions, "вопрос", "вопроса", "вопросов")}</span
-        >
+      <div class="mt-5">
+        <SectionProgress
+          variant="compact"
+          totalArticles={articles.length}
+          totalQuestions={totalQuestions}
+          firstArticleHref={firstArticleHref}
+          articles={orderedArticles}
+          startLabel="Начать с первой статьи"
+          completeHref={completeHref}
+          completeLabel={completeLabel}
+        />
       </div>
     </header>
 

@@ -28,6 +28,26 @@ function getReadIdSet(): Set<string> {
   );
 }
 
+function countAttemptAnswers(raw: string | null): number {
+  if (!raw) return 0;
+
+  try {
+    const data = JSON.parse(raw) as {
+      lastAttempt?: { answers?: Record<string, unknown> };
+    };
+    const answers = data?.lastAttempt?.answers;
+
+    if (!answers || typeof answers !== "object") return 0;
+
+    return Object.values(answers).filter(
+      (status) =>
+        status === "good" || status === "unsure" || status === "failed",
+    ).length;
+  } catch {
+    return 0;
+  }
+}
+
 /**
  * Сколько вопросов уже отвечено. Квиз хранит последнюю попытку по статье,
  * поэтому суммируем ответы только из `lastAttempt`, а не из всех попыток.
@@ -39,21 +59,25 @@ export function getAnsweredCount(): number {
     for (let i = 0; i < localStorage.length; i += 1) {
       const key = localStorage.key(i);
       if (!key || !key.startsWith(QUIZ_PREFIX)) continue;
+      count += countAttemptAnswers(localStorage.getItem(key));
+    }
+  } catch {
+    // localStorage может быть недоступен в приватном режиме.
+  }
 
-      const raw = localStorage.getItem(key);
-      if (!raw) continue;
+  return count;
+}
 
-      const data = JSON.parse(raw) as {
-        lastAttempt?: { answers?: Record<string, unknown> };
-      };
-      const answers = data?.lastAttempt?.answers;
+/**
+ * Отвеченные вопросы только по переданным статьям. Нужен для прогресса
+ * раздела: чужие квизы в localStorage не должны попадать в его счётчик.
+ */
+export function getAnsweredCountForHrefs(hrefs: string[]): number {
+  let count = 0;
 
-      if (answers && typeof answers === "object") {
-        count += Object.values(answers).filter(
-          (status) =>
-            status === "good" || status === "unsure" || status === "failed",
-        ).length;
-      }
+  try {
+    for (const href of hrefs) {
+      count += countAttemptAnswers(localStorage.getItem(`${QUIZ_PREFIX}${href}`));
     }
   } catch {
     // localStorage может быть недоступен в приватном режиме.
@@ -90,10 +114,14 @@ export function getTheoryProgress(
     ? (articles.find((article) => !readIds.has(article.href)) ?? null)
     : null;
 
+  const answered = indexed
+    ? getAnsweredCountForHrefs(articles.map((article) => article.href))
+    : getAnsweredCount();
+
   return {
     read: safeRead,
     total,
-    answered: Math.min(getAnsweredCount(), Math.max(0, totalQuestions)),
+    answered: Math.min(answered, Math.max(0, totalQuestions)),
     percent,
     remaining: Math.max(0, total - safeRead),
     next,

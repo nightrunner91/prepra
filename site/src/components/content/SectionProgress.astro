@@ -2,12 +2,23 @@
 import { ArrowRight } from "@phosphor-icons/react";
 import { withBase } from "../../lib/urls";
 
+interface ProgressArticle {
+  href: string;
+  title: string;
+}
+
 interface Props {
   totalArticles: number;
   totalQuestions: number;
   firstArticleHref: string;
   indexUrl?: string;
   practiceHref?: string;
+  variant?: "card" | "compact";
+  /** Готовый список статей раздела в порядке показа. Если передан, индекс не загружается. */
+  articles?: ProgressArticle[];
+  startLabel?: string;
+  completeHref?: string;
+  completeLabel?: string;
 }
 
 const {
@@ -16,22 +27,39 @@ const {
   firstArticleHref,
   indexUrl = withBase("/theory-index.json"),
   practiceHref = withBase("/practice"),
+  variant = "card",
+  articles,
+  startLabel = variant === "compact"
+    ? "Начать с первой статьи"
+    : "Начать с JavaScript",
+  completeHref = practiceHref,
+  completeLabel = "Дальше: Практика",
 } = Astro.props;
+
+const titleId =
+  variant === "compact" ? "section-progress-title" : "theory-progress-title";
+const inlineArticles = articles
+  ? JSON.stringify(articles).replace(/</g, "\\u003c")
+  : null;
 ---
 
 <div
-  class="min-w-0 w-full"
+  class:list={[
+    variant === "compact"
+      ? "border-[3px] border-border bg-surface p-4 sm:p-5"
+      : "min-w-0 w-full",
+  ]}
   data-theory-progress
   data-total-articles={totalArticles}
   data-total-questions={totalQuestions}
+  data-variant={variant}
   data-index-url={indexUrl}
-  data-practice-url={practiceHref}
+  data-complete-url={completeHref}
+  data-complete-label={completeLabel}
 >
   <div class="flex items-start justify-between gap-4">
     <div class="min-w-0">
-      <h2 id="theory-progress-title" class="eyebrow text-text-tertiary">
-        Твой прогресс
-      </h2>
+      <h2 id={titleId} class="eyebrow text-text-tertiary">Твой прогресс</h2>
       <p
         data-progress-status
         class="mt-1 text-sm font-medium leading-snug text-text-secondary"
@@ -51,9 +79,12 @@ const {
 
   <div
     data-progress-bar
-    class="mt-4 h-2.5 w-full border-2 border-border bg-surface-alt"
+    class:list={[
+      "w-full border-2 border-border bg-surface-alt",
+      variant === "compact" ? "mt-3 h-2" : "mt-4 h-2.5",
+    ]}
     role="progressbar"
-    aria-labelledby="theory-progress-title"
+    aria-labelledby={titleId}
     aria-valuemin="0"
     aria-valuemax="100"
     aria-valuenow="0"
@@ -67,33 +98,80 @@ const {
     </div>
   </div>
 
-  <dl class="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
-    <div class="min-w-0">
-      <dt class="eyebrow text-text-tertiary">Прочитано</dt>
-      <dd class="mt-1 font-mono text-sm font-bold tabular-nums text-text">
-        <span data-progress-read>—</span>
-        <span class="text-text-tertiary">/ {totalArticles}</span>
-      </dd>
-    </div>
-    <div class="min-w-0">
-      <dt class="eyebrow text-text-tertiary">Отвечено</dt>
-      <dd class="mt-1 font-mono text-sm font-bold tabular-nums text-text">
-        <span data-progress-answered>—</span>
-        <span class="text-text-tertiary">/ {totalQuestions}</span>
-      </dd>
-    </div>
-  </dl>
+  {
+    variant === "compact" ? (
+      <div class="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <dl class="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <div class="flex items-baseline gap-2">
+            <dt class="eyebrow text-text-tertiary">Прочитано</dt>
+            <dd class="font-mono text-sm font-bold tabular-nums text-text">
+              <span data-progress-read>—</span>
+              <span class="text-text-tertiary">/ {totalArticles}</span>
+            </dd>
+          </div>
+          <div class="flex items-baseline gap-2">
+            <dt class="eyebrow text-text-tertiary">Отвечено</dt>
+            <dd class="font-mono text-sm font-bold tabular-nums text-text">
+              <span data-progress-answered>—</span>
+              <span class="text-text-tertiary">/ {totalQuestions}</span>
+            </dd>
+          </div>
+        </dl>
 
-  <a
-    data-progress-cta
-    href={firstArticleHref}
-    class="btn btn-primary btn-sm mt-5 w-full justify-between"
-  >
-    <span data-progress-cta-label class="min-w-0 truncate"
-      >Начать с JavaScript</span
-    >
-    <ArrowRight size={14} className="shrink-0" />
-  </a>
+        <a
+          data-progress-cta
+          href={firstArticleHref}
+          class="inline-flex max-w-full items-center gap-1.5 text-sm font-bold text-text underline decoration-2 underline-offset-4 transition-colors hover:text-accent-strong sm:max-w-xs"
+        >
+          <span data-progress-cta-label class="min-w-0 truncate">
+            {startLabel}
+          </span>
+          <ArrowRight size={14} className="shrink-0" />
+        </a>
+      </div>
+    ) : (
+      <>
+        <dl class="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
+          <div class="min-w-0">
+            <dt class="eyebrow text-text-tertiary">Прочитано</dt>
+            <dd class="mt-1 font-mono text-sm font-bold tabular-nums text-text">
+              <span data-progress-read>—</span>
+              <span class="text-text-tertiary">/ {totalArticles}</span>
+            </dd>
+          </div>
+          <div class="min-w-0">
+            <dt class="eyebrow text-text-tertiary">Отвечено</dt>
+            <dd class="mt-1 font-mono text-sm font-bold tabular-nums text-text">
+              <span data-progress-answered>—</span>
+              <span class="text-text-tertiary">/ {totalQuestions}</span>
+            </dd>
+          </div>
+        </dl>
+
+        <a
+          data-progress-cta
+          href={firstArticleHref}
+          class="btn btn-primary btn-sm mt-5 w-full justify-between"
+        >
+          <span data-progress-cta-label class="min-w-0 truncate">
+            {startLabel}
+          </span>
+          <ArrowRight size={14} className="shrink-0" />
+        </a>
+      </>
+    )
+  }
+
+  {
+    inlineArticles !== null && (
+      <script
+        is:inline
+        type="application/json"
+        data-progress-articles
+        set:html={inlineArticles}
+      ></script>
+    )
+  }
 </div>
 
 <script>
@@ -110,8 +188,9 @@ const {
   if (root) {
     const totalArticles = Number(root.dataset.totalArticles) || 0;
     const totalQuestions = Number(root.dataset.totalQuestions) || 0;
+    const isCompact = root.dataset.variant === "compact";
     const indexUrl = root.dataset.indexUrl ?? "";
-    const practiceUrl = root.dataset.practiceUrl ?? "";
+    const completeUrl = root.dataset.completeUrl ?? "";
 
     const percentEl =
       root.querySelector<HTMLElement>("[data-progress-percent]");
@@ -126,9 +205,31 @@ const {
     const ctaLabelEl = root.querySelector<HTMLElement>(
       "[data-progress-cta-label]",
     );
+    const inlineArticlesEl = root.querySelector<HTMLScriptElement>(
+      "[data-progress-articles]",
+    );
 
     const fallbackHref = ctaEl?.href ?? "";
+    const startLabel = ctaLabelEl?.textContent?.trim() || "Начать обучение";
+    const completeLabel = root.dataset.completeLabel || "Дальше: Практика";
     let articles: TheoryProgressArticle[] = [];
+
+    if (inlineArticlesEl?.textContent) {
+      try {
+        const parsed: unknown = JSON.parse(inlineArticlesEl.textContent);
+        if (Array.isArray(parsed)) {
+          articles = parsed.filter(
+            (item): item is TheoryProgressArticle =>
+              Boolean(item) &&
+              typeof item === "object" &&
+              typeof (item as TheoryProgressArticle).href === "string" &&
+              typeof (item as TheoryProgressArticle).title === "string",
+          );
+        }
+      } catch {
+        // Битый встроенный список: остаётся SSR-ссылка на первую статью.
+      }
+    }
 
     const render = () => {
       const snapshot = getTheoryProgress(
@@ -162,9 +263,13 @@ const {
         if (snapshot.total === 0) {
           statusEl.textContent = "Статьи скоро появятся";
         } else if (snapshot.read === 0) {
-          statusEl.textContent = "Начни с основ";
+          statusEl.textContent = isCompact
+            ? startLabel.replace(/^Начать/, "Начни")
+            : "Начни с основ";
         } else if (snapshot.remaining === 0) {
-          statusEl.textContent = "Теория пройдена";
+          statusEl.textContent = isCompact
+            ? "Раздел прочитан"
+            : "Теория пройдена";
         } else {
           statusEl.textContent = `Ещё ${snapshot.remaining} ${plural(
             snapshot.remaining,
@@ -181,15 +286,14 @@ const {
       const complete = snapshot.total > 0 && snapshot.read >= snapshot.total;
 
       if (complete) {
-        label = "Дальше: Практика";
-        href = practiceUrl || href;
+        label = completeLabel;
+        href = completeUrl || href;
       } else if (articles.length === 0) {
-        label =
-          snapshot.read > 0 ? "Продолжить обучение" : "Начать с JavaScript";
+        label = snapshot.read > 0 ? "Продолжить обучение" : startLabel;
       } else if (snapshot.next) {
         label =
           snapshot.read === 0
-            ? "Начать с JavaScript"
+            ? startLabel
             : `Продолжить: ${snapshot.next.title}`;
         href = snapshot.next.href;
       }
@@ -205,14 +309,16 @@ const {
 
     render();
 
-    fetchTheoryIndex(indexUrl)
-      .then((items) => {
-        articles = items;
-        render();
-      })
-      .catch(() => {
-        // Индекс не загрузился: остаётся SSR-ссылка на первую статью.
-      });
+    if (!inlineArticlesEl) {
+      fetchTheoryIndex(indexUrl)
+        .then((items) => {
+          articles = items;
+          render();
+        })
+        .catch(() => {
+          // Индекс не загрузился: остаётся SSR-ссылка на первую статью.
+        });
+    }
 
     subscribeTheoryProgress(render);
   }
