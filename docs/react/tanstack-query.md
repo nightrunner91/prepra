@@ -19,7 +19,7 @@ answers:
   - "staleTime задаёт, сколько данные считаются свежими; после истечения данные помечаются устаревшими, но новый запрос не запускается по таймеру и происходит при следующем событии вроде фокуса окна или монтирования. gcTime отсчитывается после отписки последнего компонента и удаляет запись из памяти, если за это время никто снова не подписался."
   - "onMutate отменяет активные запросы по ключу, сохраняет снимок кэша и сразу применяет изменение через setQueryData, возвращая снимок как context; onError восстанавливает его при сбое, а onSettled в любом случае инвалидирует запрос, чтобы подтянуть подтверждённое сервером состояние."
   - "invalidateQueries помечает совпавшие запросы устаревшими и сразу перезапрашивает активные, а неактивные обновит при следующем монтировании; `enabled: false` отключает запрос, пока условие не станет истинным, например до загрузки user для зависимого запроса."
-  - "Серверный компонент наполняет request-scoped QueryClient через prefetchQuery, dehydrate превращает успешные записи в сериализуемое состояние, а HydrationBoundary записывает их в клиентский QueryClient до первого рендера, поэтому useQuery с тем же ключом сразу получает данные. Next.js кэширует сам RSC payload с этим снимком отдельно от клиентского кэша, поэтому после мутации нужно инвалидировать оба слоя: revalidateTag/updateTag на сервере и invalidateQueries в браузере."
+  - "Server Component наполняет QueryClient через prefetchQuery, dehydrate сериализует успешные запросы, а HydrationBoundary кладёт их в клиентский кэш до первого рендера, поэтому useQuery с тем же ключом сразу получает данные. Кэш Next.js и клиентский кэш живут отдельно: после мутации нужны и ревалидация сервера, и invalidateQueries."
   - "TanStack Query владеет серверным состоянием: кэшем, дедупликацией, инвалидацией, ретраями и мутациями. Zustand хранит клиентское состояние вроде открытых панелей, черновиков форм и локальных настроек; в одном приложении они дополняют друг друга."
 ---
 
@@ -584,13 +584,9 @@ TanStack Query не управляет прокруткой и не предос
 
 ## SSR, HydrationBoundary и кэш Next.js
 
-При серверном рендере страница приходит с готовой разметкой, но клиентский `QueryClient` пуст. `HydrationBoundary` переносит данные, полученные на сервере, в клиентский кэш, поэтому `useQuery` находит готовую запись и не запускает повторный запрос.
+На сервере `QueryClient` наполняют данными, `dehydrate` сериализует их, а `HydrationBoundary` отдаёт клиентскому `QueryClient`. Клиентский `useQuery` с тем же ключом сразу получает данные и не запускает повторный запрос.
 
-В Next.js App Router серверный этап выполняет Server Component, а состояние передаётся через RSC payload. У этой цепочки два независимых кэша — серверный кэш Next.js и клиентский кэш TanStack Query; `HydrationBoundary` связывает их только в момент передачи данных.
-
-### Серверный prefetch и dehydrate
-
-Server Component создаёт `QueryClient`, наполняет его через `prefetchQuery` и сериализует результат функцией `dehydrate`. Клиентский `QueryClient` для этого не нужен: компонент выполняется только на сервере.
+Server Component создаёт `QueryClient` на запрос, ждёт `prefetchQuery` и передаёт `dehydrate(queryClient)` в `HydrationBoundary`.
 
 ```tsx
 import { dehydrate, HydrationBoundary, QueryClient } from "@tanstack/react-query";
@@ -612,13 +608,7 @@ export default async function PostsPage() {
 }
 ```
 
-`prefetchQuery` выполняет запрос и складывает результат в серверный клиент; несколько запросов запускай через `Promise.all`. `dehydrate` по умолчанию включает только успешные запросы, поэтому упавший запрос не попадёт в разметку и будет повторён на клиенте.
-
-Создавай новый `QueryClient` на каждый запрос или используй `cache(() => new QueryClient())` из React. Общий клиент на уровне модуля сохранит данные между пользователями и утечёт один ответ в другой запрос.
-
-### HydrationBoundary на клиенте
-
-В клиентском компоненте вызывается тот же `useQuery` с тем же `queryKey` и `queryFn`. `HydrationBoundary` — клиентский компонент: он берёт `state` из `dehydrate` и вносит записи в ближайший `QueryClient` из контекста.
+Клиентский компонент вызывает `useQuery` с тем же ключом. `HydrationBoundary` кладёт ответ в кэш до рендера, поэтому при первом рендере данные уже есть. Если запрос на сервере упал, в `dehydrate` он не попадает и повторяется на клиенте.
 
 ```tsx
 "use client";
@@ -627,103 +617,22 @@ import { useQuery } from "@tanstack/react-query";
 import { getPosts } from "./api";
 
 export default function Posts() {
-  const { data, isPending, error } = useQuery({
+  const { data } = useQuery({
     queryKey: ["posts"],
     queryFn: getPosts,
   });
 
-  if (isPending) return <Spinner />;
-  if (error) return <ErrorMessage error={error} />;
-  return <PostList posts={data} />;
+  return <PostList posts={data ?? []} />;
 }
 ```
 
-Новые ключи попадают в кэш во время рендера, поэтому первый клиентский рендер совпадает с HTML сервера и не даёт hydration mismatch. Для ключа, который уже есть в кэше, применяются только более новые данные по `dataUpdatedAt`, причём для существующих записей обновление происходит в эффекте после commit. Если данные в кэше новее dehydrated state, снимок с сервера его не перезапишет.
+`QueryClientProvider` из прошлых разделов должен быть в `'use client'`-файле и создавать клиент через ленивый `useState`: в браузере один клиент на вкладку, на сервере новый на запрос. Поставь `staleTime` больше нуля, иначе после гидратации сразу пойдёт дублирующий фоновый запрос.
 
-`HydrationBoundary` можно вкладывать на разных уровнях дерева и создавать отдельный `QueryClient` в каждом Server Component. Вложенные `Suspense` и параллельные маршруты Next.js позволяют стримить готовые части страницы, пока остальные prefetch ещё выполняются.
+Next.js кэширует данные (`"use cache"`, `cacheLife`, `cacheTag`, `fetch` cache) и RSC payload вместе с сериализованным состоянием отдельно от TanStack Query. `HydrationBoundary` эти кэши не синхронизирует: он один раз переносит снимок из RSC payload, а `staleTime` в браузере решает, когда запросить свежие данные.
 
-### Клиентский QueryClient в App Router
+Если RSC payload закэширован надолго, снимок внутри тоже будет старым, поэтому при `staleTime: 0` клиент сразу сделает фоновый запрос. При клиентской навигации `HydrationBoundary` не перезапишет более свежие данные из клиентского кэша: он сравнивает `dataUpdatedAt`.
 
-Провайдер должен быть клиентским компонентом и создавать `QueryClient` один раз на вкладку. На сервере тот же компонент рендерится заново под каждый запрос, поэтому `useState` с ленивым инициализатором создаёт отдельный клиент на запрос.
-
-```tsx
-"use client";
-
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useState } from "react";
-
-function makeQueryClient() {
-  return new QueryClient({
-    defaultOptions: { queries: { staleTime: 60 * 1000 } },
-  });
-}
-
-export default function Providers({ children }) {
-  const [queryClient] = useState(makeQueryClient);
-
-  return (
-    <QueryClientProvider client={queryClient}>
-      {children}
-    </QueryClientProvider>
-  );
-}
-```
-
-`staleTime` больше нуля нужен, чтобы сразу после гидратации TanStack Query не считал данные устаревшими и не запускал фоновый refetch только что отрендеренных данных. Без него на каждой загрузке будет двойной запрос: серверный prefetch и клиентский refetch поверх него.
-
-### Два кэша и ревалидация Next.js
-
-`HydrationBoundary` не читает кэш Next.js и не подписывается на его ревалидацию. Он один раз переносит снимок из RSC payload, после чего серверные и клиентские данные меняются независимо.
-
-| Слой | Чем управляется | Что видит клиент |
-|---|---|---|
-| Данные на сервере | `"use cache"`, `cacheLife`, `cacheTag`, `fetch` cache / `revalidate` | Только через результат серверного рендера |
-| RSC payload и Router Cache | Пререндер, ISR, `Link prefetch`, `revalidatePath` | HTML и `dehydratedState` на момент рендера |
-| Кэш TanStack Query | `staleTime`, `gcTime`, `invalidateQueries` | Данные в памяти браузера после гидратации |
-
-Next.js кэширует на нескольких уровнях: результат `"use cache"` с `cacheLife` и `cacheTag`, данные `fetch` с `revalidate` в прежней модели, а также RSC payload статической страницы или prefetch по `Link`. Если RSC payload закэширован на час, то `dehydratedState` внутри него тоже описывает данные часовой давности.
-
-Поэтому `staleTime` задаёт свежесть данных в браузере, а `cacheLife.revalidate` или `revalidate` — как часто сервер пересобирает ответ. При `staleTime: 0` клиент сразу после гидратации сделает фоновый запрос и сведёт на нет свежий SSR; при очень больших значениях в обоих кэшах данные перестанут обновляться после изменения на сервере.
-
-При клиентской навигации новый RSC payload может прийти из Router Cache Next.js. Если в TanStack Query уже лежат более свежие данные, `HydrationBoundary` игнорирует старый снимок; если payload новее, запись обновится.
-
-Не рендерь результат одного и того же запроса из `queryClient.query` в Server Component и из `useQuery` в клиентском компоненте. После клиентского refetch серверный фрагмент не перерисуется и разойдётся с клиентским.
-
-В TanStack Query v5.40+ можно не ждать окончания prefetch: разреши дегидратацию `pending`-запросов через `shouldDehydrateQuery` и вызывай `prefetchQuery` без `await`. Next.js передаст promise потоково в RSC payload, а клиент подхватит его через `useSuspenseQuery`; с обычным `useQuery` эта часть отрендерится в `pending` и не попадёт в серверный HTML.
-
-### Инвалидация после мутации
-
-После мутации нужно обновить оба слоя: серверный кэш Next.js и клиентский кэш TanStack Query. Server Action меняет данные и вызывает серверную ревалидацию, а `onSuccess` мутации инвалидирует совпавшие запросы в браузере.
-
-```tsx
-"use server";
-
-import { updateTag } from "next/cache";
-
-export async function createPost(data) {
-  await db.post.create({ data });
-  updateTag("posts");
-}
-```
-
-`updateTag` действует только в Server Actions и сразу сбрасывает кэш для сценария read-your-own-writes. Для фонового обновления подойдёт `revalidateTag("posts", "max")` в Server Action или Route Handler; в проектах без Cache Components используют `revalidateTag("posts")` и `revalidatePath("/posts")`.
-
-```tsx
-function useCreatePost() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (data) => createPost(data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["posts"] });
-    },
-  });
-}
-```
-
-Ревалидация Next.js не очищает `QueryClient` в браузере, а `invalidateQueries` не меняет серверный кэш, поэтому вызывай оба действия. Если часть страницы рендерит Server Component без TanStack Query, после мутации дополнительно вызови `router.refresh()`, чтобы получить новый RSC payload.
-
-Server Actions подходят для мутаций, но не для `queryFn`: клиентские вызовы выполняются последовательно и конфликтуют с параллельными и фоновыми запросами TanStack Query. Для чтения используй Route Handler или RPC-слой, а Server Action оставляй на запись.
+После мутации обнови оба кэша. В Server Action вызови `updateTag("posts")` для Next.js, а в `onSuccess` мутации — `invalidateQueries({ queryKey: ["posts"] })` для TanStack Query. Вместо `updateTag` можно использовать `revalidateTag` или `revalidatePath`; Server Actions подходят для записи, но не для `queryFn`, потому что клиентские вызовы выполняются последовательно.
 
 ## TanStack Query vs Zustand
 
