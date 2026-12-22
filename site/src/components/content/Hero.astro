@@ -49,7 +49,7 @@ const formats = [
 ---
 
 <section
-  class="overflow-hidden border-b-[3px] border-border lg:grid lg:grid-cols-[11fr_9fr]"
+  class="overflow-hidden border-b-[3px] border-border xl:grid xl:grid-cols-[12fr_8fr] 2xl:grid-cols-[13fr_7fr]"
 >
   <div
     class="flex flex-col justify-center px-4 py-16 sm:px-6 lg:px-12 lg:py-20 xl:py-24"
@@ -58,7 +58,7 @@ const formats = [
       Трек к продуктовой инженерии
     </p>
     <h1
-      class="hero-line font-mono text-3xl font-extrabold uppercase leading-[1.08] tracking-tight text-text sm:text-4xl md:text-5xl lg:text-5xl xl:text-6xl 2xl:text-7xl"
+      class="hero-line font-mono text-4xl font-extrabold uppercase leading-[1.08] tracking-tighter text-text sm:text-6xl sm:tracking-tight md:text-7xl xl:tracking-tighter 2xl:text-8xl"
     >
       От фронтенда<br />к продуктовому<br />инженеру
     </h1>
@@ -92,7 +92,7 @@ const formats = [
   </div>
 
   <div
-    class="flex border-t-[3px] border-border lg:border-l-[3px] lg:border-t-0"
+    class="flex border-t-[3px] border-border xl:border-l-[3px] xl:border-t-0"
   >
     <nav
       aria-label="Форматы подготовки"
@@ -116,7 +116,7 @@ const formats = [
                   <Icon size={64} />
                 </span>
               </span>
-              <span class="row-content flex min-w-0 flex-1 flex-col justify-center py-4 pl-3 pr-4 sm:py-6 sm:pl-4 sm:pr-6 lg:pl-5 lg:pr-12">
+              <span class="row-content flex min-w-0 flex-1 flex-col justify-center py-4 pl-3 pr-4 sm:py-6 sm:pl-4 sm:pr-6 xl:pl-5 xl:pr-8">
                 <span class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                   <span class="font-mono text-xl font-extrabold uppercase leading-none tracking-tight sm:text-2xl">
                     {format.name}
@@ -221,7 +221,7 @@ const formats = [
       padding-left: 1.5rem;
     }
   }
-  @media (min-width: 1024px) {
+  @media (min-width: 1280px) {
     .format-row {
       --icon: 3.5rem;
       --arrow: 2.5rem;
@@ -277,7 +277,7 @@ const formats = [
     height: var(--tile);
     padding: 0;
   }
-  @media (min-width: 1024px) {
+  @media (min-width: 1280px) {
     .row-icon {
       align-self: stretch;
       width: auto;
