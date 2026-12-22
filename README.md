@@ -1,7 +1,7 @@
 # <p align="center">Prepra</p>
 
 <p align="center">
-  <strong>Трек от фронтенда к продуктовому инженеру: теория, практика и интервью.</strong>
+  <strong>Открытая платформа для роста от фронтенд-разработчика до продуктового инженера: теория, практика и интервью.</strong>
 </p>
 
 <p align="center">
@@ -9,11 +9,12 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-1.5.0-blue?style=for-the-badge" alt="Version">
-  <img src="https://img.shields.io/badge/License-AGPL--3.0-green?style=for-the-badge" alt="License">
+  <img src="https://img.shields.io/badge/Version-1.5.0-blue?style=for-the-badge" alt="Версия">
+  <img src="https://img.shields.io/badge/License-AGPL--3.0-green?style=for-the-badge" alt="Лицензия">
   <img src="https://img.shields.io/badge/Astro-5.18-BC52EE?style=for-the-badge&logo=astro&logoColor=white" alt="Astro">
   <img src="https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React">
   <img src="https://img.shields.io/badge/Tailwind-3.4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="Tailwind CSS">
+  <img src="https://img.shields.io/badge/Node.js-%3E%3D24-6da55f?style=for-the-badge&logo=node.js" alt="Версия Node">
 </p>
 
 ## Содержание
@@ -23,83 +24,143 @@
 - [Технологический стек](#технологический-стек)
 - [Структура проекта](#структура-проекта)
 - [Начало работы](#начало-работы)
-- [Команды](#команды)
+  - [Требования](#требования)
+  - [Установка](#установка)
+  - [Быстрый старт](#быстрый-старт)
+- [Использование](#использование)
 - [Конфигурация](#конфигурация)
-- [Разработка](#разработка)
+  - [Переменные окружения](#переменные-окружения)
 - [Развёртывание](#развёртывание)
+- [Разработка](#разработка)
+  - [Доступные скрипты](#доступные-скрипты)
+- [Участие в разработке](#участие-в-разработке)
 - [Лицензия](#лицензия)
 
 ## Обзор проекта
 
-Prepra — открытая образовательная платформа для фронтенд-разработчиков: статьи по JavaScript, React, Next.js, Vue, Nuxt, Node.js, PostgreSQL, тестированию, безопасности, производительности, AI и продуктовой инженерии, банк задач и режим интервью.
+Prepra[^published] — открытая платформа для подготовки фронтенд-разработчиков к собеседованиям и роста до продуктового инженера. Основной упор здесь на теорию: большая структурированная база статей по фронтенду, серверной разработке, архитектуре и продуктовой инженерии. Материал разложен по разделам, к статьям приложены вопросы для самопроверки, прогресс чтения и печатные шпаргалки.
 
-Сайт не требует регистрации: контент, практика и интервью доступны гостю, прогресс хранится в браузере. Аккаунт нужен только для синхронизации прогресса между устройствами. Опубликованная версия — [prepra.up.railway.app](https://prepra.up.railway.app).
+На собеседованиях проверяют не количество выученных фреймворков, а умение объяснять решения, понимать архитектуру и видеть связи между технологиями. Практика и мок-интервью дополняют теорию: банк задач по JavaScript помогает применить знания, а интервью показывает слабые разделы, на которые стоит вернуться.
+
+Сайт не требует регистрации: теория, практика и интервью доступны сразу, прогресс хранится в браузере. Аккаунт нужен только для синхронизации прогресса между устройствами и сохранения теории для чтения офлайн.
+
+[^published]: Опубликованная версия: [prepra.up.railway.app](https://prepra.up.railway.app).
 
 ## Возможности
 
-- **Теория (`/theory`)** — размеченные по разделам статьи в Markdown, вопросы для самопроверки, прогресс чтения, поиск и шпаргалки.
-- **Практика (`/practice`)** — задачи по базовому JavaScript: выбор ответа с разбором, code-задачи с тестами в Web Worker, фильтры, режим тренировки и ссылки на задачи.
-- **Интервью (`/interview`)** — 10 готовых сетов и свой набор разделов, стека и длины; ответы оцениваются вручную, результат разбит по темам.
-- **Прогресс** — хранится в `localStorage`; с аккаунтом синхронизируется через API и PostgreSQL.
-- **Аккаунт** — email и пароль или Google OAuth, сессии Better Auth.
-- **Офлайн** — авторизованный пользователь может сохранить теорию для чтения без сети.
+- **Теория (`/theory`)** — статьи в Markdown в 18 разделах, вопросы для самопроверки, прогресс чтения, поиск по названиям статей, тегам и разделам и печатные шпаргалки.
+- **Практика (`/practice`)** — банк задач по JavaScript: выбор ответа с разбором, code-задачи с тестами в Web Worker, фильтры, режим тренировки на 10 задач и прямые ссылки на задачи.
+- **Интервью (`/interview`)** — 10 готовых сетов и свой набор разделов, стека и длины; ответы оцениваются вручную, результат разбит по разделам.
+- **Прогресс** — хранится в `localStorage`; в аккаунте синхронизируется с сервером через API и PostgreSQL.
+- **Аккаунт** — email и пароль или Google OAuth с сессиями Better Auth; смена пароля, привязка и отвязка Google, экспорт прогресса в JSON и удаление аккаунта.
+- **Офлайн** — авторизованный пользователь может сохранить разделы теории для чтения без сети.
 
 ## Технологический стек
 
-| Категория | Технология |
+| Технология | Назначение |
 |---|---|
-| Фреймворк | Astro 5 (`static` + standalone Node для API) |
-| Компоненты | React 19 |
-| Язык | TypeScript |
-| Стили | Tailwind CSS 3 |
-| Контент | Markdown / MDX, Astro Content Collections |
-| База данных | PostgreSQL + Drizzle ORM |
-| Авторизация | Better Auth |
-| Поиск | MiniSearch |
-| Иконки | Phosphor Icons |
-| CI/CD | GitHub Actions, Lighthouse CI |
-| Хостинг | Railway |
+| Astro 5 (`static` + standalone Node для API) | Фреймворк сайта и серверный рантайм |
+| React 19 | Интерактивные компоненты практики, интервью, поиска и прогресса |
+| TypeScript | Код приложения |
+| Tailwind CSS 3 | Стили и дизайн-токены |
+| Markdown / MDX, Astro Content Collections | Статьи и вопросы для самопроверки |
+| PostgreSQL + Drizzle ORM | Аккаунты, сессии и синхронизированный прогресс |
+| Better Auth | Аутентификация по email/паролю и через Google OAuth |
+| MiniSearch | Поиск по статьям |
+| Phosphor Icons | Иконки интерфейса |
+| GitHub Actions, Lighthouse CI | CI-проверки и аудит производительности |
+| Railway | Хостинг и развёртывание |
 
 ## Структура проекта
 
 ```text
 prepra/
-├── .agents/skills/       # Скиллы для работы со статьями
-├── .github/workflows/    # CI и Lighthouse
-├── docs/                 # Статьи по разделам: <section>/<article>.md
-├── site/                 # Astro-приложение
+├── .agents/skills/          # Скиллы для работы со статьями
+├── .github/workflows/       # CI и Lighthouse
+├── docs/                    # Статьи по разделам: <section>/<article>.md
+├── site/                    # Astro-приложение
+│   ├── .agents/skills/      # Скиллы для работы с интерфейсом
+│   ├── drizzle/             # SQL-миграции и метаданные Drizzle
+│   ├── scripts/             # Миграции, проверка стилей, офлайн-манифест
 │   ├── src/
-│   │   ├── components/   # Astro- и React-компоненты
-│   │   ├── content/      # Схемы content collections
-│   │   ├── layouts/      # Макеты
-│   │   ├── lib/          # Auth, БД, практика, интервью, поиск, офлайн
-│   │   ├── pages/        # Роуты и API
-│   │   └── styles/       # Стили и CSS-токены
-│   ├── drizzle/          # SQL-миграции
-│   ├── scripts/          # Миграции, проверка стилей, офлайн-манифест
-│   └── .agents/skills/   # Скиллы для интерфейса
-├── Dockerfile
-└── README.md
+│   │   ├── components/      # Astro- и React-компоненты
+│   │   ├── content/         # Схемы content collections
+│   │   ├── layouts/         # Макеты страниц
+│   │   ├── lib/             # Auth, БД, практика, интервью, прогресс, офлайн, поиск
+│   │   ├── pages/           # Роуты и API
+│   │   └── styles/          # Глобальные стили и CSS-токены
+│   └── package.json         # Зависимости и npm-скрипты
+├── Dockerfile               # Сборка на Node 24 и standalone-рантайм
+├── LICENSE                  # GNU AGPL v3.0
+└── README.md                # Документация на русском
 ```
 
 ## Начало работы
 
-Требования: Node.js 24, npm, PostgreSQL (нужен только для входа и аккаунта).
+### Требования
+
+- Node.js 24 и npm.
+- PostgreSQL (нужен только для входа и аккаунта).
+- Опционально: ключи Google OAuth.
+
+### Установка
 
 ```bash
 git clone https://github.com/nightrunner91/prepra.git
 cd prepra/site
 npm install
+```
+
+### Быстрый старт
+
+```bash
 cp .env.example .env
 npm run db:migrate
 npm run dev
 ```
 
-Заполни в `site/.env` `DATABASE_URL` и `BETTER_AUTH_SECRET` (`openssl rand -hex 32`). Для dev-сервера `BETTER_AUTH_URL=http://localhost:8305`. Переменные Google-входа необязательны.
+Перед применением миграций заполни `site/.env`: укажи `DATABASE_URL` и `BETTER_AUTH_SECRET` (`openssl rand -hex 32`). Для dev-сервера используй `BETTER_AUTH_URL=http://localhost:8305`. Переменные Google-входа необязательны.
 
 Dev-сервер запускается на [http://localhost:8305](http://localhost:8305). Контентные страницы собираются без переменных окружения.
 
-## Команды
+## Использование
+
+- Теория доступна на `/theory`, раздел — на `/<section>`, статья — на `/<section>/<slug>`. В статьях есть вопросы для самопроверки и прогресс чтения, на страницах разделов — печатные шпаргалки.
+- Практика на `/practice` — задачи по JavaScript с выбором ответа и code-задачами. Решения проверяются тестами в браузере, а разборы некоторых задач ссылаются на теорию.
+- Интервью на `/interview` запускает готовый или свой сет; после прохождения экран результатов показывает слабые разделы и ссылки на них.
+- Аккаунт доступен на `/login`, `/register` и `/account`. Без аккаунта прогресс остаётся в браузере; после входа он объединяется с серверной копией и синхронизируется между устройствами.
+- Поиск открывается по `Ctrl+K` (`Cmd+K` на macOS) и ищет по названиям статей, тегам и разделам.
+
+## Конфигурация
+
+Настройки приложения описаны в [`site/.env.example`](site/.env.example). Скопируй файл в `site/.env` и заполни обязательные значения.
+
+### Переменные окружения
+
+| Переменная | Обязательна | По умолчанию | Описание |
+|---|---|---|---|
+| `DATABASE_URL` | Да | — | Строка подключения к PostgreSQL для аккаунтов, сессий и прогресса. |
+| `BETTER_AUTH_SECRET` | Да | — | Секрет Better Auth длиной минимум 32 случайных байта (`openssl rand -hex 32`). |
+| `BETTER_AUTH_URL` | Да | `http://localhost:8305` локально | Публичный адрес сайта для Better Auth. |
+| `GOOGLE_CLIENT_ID` | Нет | — | Client ID Google OAuth; вместе с секретом включает вход через Google. |
+| `GOOGLE_CLIENT_SECRET` | Нет | — | Client secret Google OAuth. |
+
+Кнопка Google скрыта, если обе переменные Google пусты.
+
+> [!IMPORTANT]
+> Никогда не коммить `site/.env` и другие секреты. Держи runtime-данные вне системы контроля версий.
+
+## Развёртывание
+
+Сайт деплоится на Railway из `main`. Корневой `Dockerfile` собирает приложение на Node 24 и запускает standalone-сервер Astro (`dist/server/entry.mjs`) с `HOST=0.0.0.0` на порту `8080`. Миграции применяются командой `npm run db:migrate`, healthcheck — `/api/health`.
+
+CI в GitHub Actions запускает проверку стилей, тесты, миграции в PostgreSQL и сборку. Lighthouse CI проверяет главную, страницу раздела и статью на порогах 0.9.
+
+## Разработка
+
+Интерфейс живёт в `site/src/`, статьи — в `docs/<section>/<file>.md`. Скиллы для контента и интерфейса лежат в `.agents/skills/` и `site/.agents/skills/`.
+
+### Доступные скрипты
 
 Выполняются из `site/`.
 
@@ -115,32 +176,13 @@ Dev-сервер запускается на [http://localhost:8305](http://loca
 | `npm run db:generate` | Генерация SQL-миграции Drizzle |
 | `npm run db:migrate` | Применение миграций к `DATABASE_URL` |
 
-## Конфигурация
+## Участие в разработке
 
-Переменные окружения лежат в [`site/.env.example`](site/.env.example):
-
-- `DATABASE_URL` — PostgreSQL для аккаунтов, сессий и прогресса.
-- `BETTER_AUTH_SECRET` — секрет Better Auth (минимум 32 случайных байта).
-- `BETTER_AUTH_URL` — публичный адрес сайта для Better Auth.
-- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` — необязательный Google OAuth.
-
-Для деплоя также используется порт `8080` и `HOST=0.0.0.0` из Docker-образа.
-
-## Разработка
-
-Интерфейс живёт в `site/src/`, статьи — в `docs/<section>/<file>.md`. Скиллы для контента и интерфейса лежат в `.agents/skills/` и `site/.agents/skills/`.
-
-Перед pull request достаточно `npm run check:styles`, `npm test` и `npm run build` из `site/`.
-
-## Развёртывание
-
-Сайт деплоится на Railway из `main`. Корневой `Dockerfile` собирает приложение на Node 24 и запускает standalone-сервер Astro (`dist/server/entry.mjs`) на порту `8080`. Миграции применяются командой `npm run db:migrate`, healthcheck — `/api/health`.
-
-CI в GitHub Actions запускает проверку стилей, тесты, миграции в PostgreSQL и сборку. Lighthouse CI проверяет главную, список раздела и статью на порогах 0.9.
+Вклад в проект приветствуется. Перед pull request достаточно выполнить `npm run check:styles`, `npm test` и `npm run build` из `site/`.
 
 ## Лицензия
 
-Проект распространяется под [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0).
+Проект распространяется под лицензией [GNU Affero General Public License v3.0](LICENSE). Подробнее см. в файле `LICENSE`.
 
 ---
 
