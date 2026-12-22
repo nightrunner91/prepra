@@ -180,7 +180,27 @@ const activePage = getActivePage(Astro.url.pathname);
     const canHover = window.matchMedia(
       "(hover: hover) and (pointer: fine)",
     ).matches;
+    const HOVER_OPEN_DELAY = 220;
+    const HOVER_CLOSE_DELAY = 140;
+    let openTimer: number | undefined;
     let closeTimer: number | undefined;
+    let pendingItem: HTMLElement | null = null;
+    let hoveredItem: HTMLElement | null = null;
+
+    const clearOpenTimer = () => {
+      if (openTimer !== undefined) {
+        window.clearTimeout(openTimer);
+        openTimer = undefined;
+      }
+      pendingItem = null;
+    };
+
+    const clearCloseTimer = () => {
+      if (closeTimer !== undefined) {
+        window.clearTimeout(closeTimer);
+        closeTimer = undefined;
+      }
+    };
 
     const setOpen = (item: HTMLElement, open: boolean) => {
       item.dataset.open = String(open);
@@ -200,23 +220,46 @@ const activePage = getActivePage(Astro.url.pathname);
       setOpen(item, false);
     };
 
+    const scheduleClose = (item: HTMLElement) => {
+      clearCloseTimer();
+      closeTimer = window.setTimeout(() => {
+        closeTimer = undefined;
+        closeItem(item);
+      }, HOVER_CLOSE_DELAY);
+    };
+
     for (const item of items) {
       item.dataset.open = "false";
 
       item.addEventListener("mouseenter", () => {
         if (!canHover) return;
-        window.clearTimeout(closeTimer);
-        openItem(item);
+        clearCloseTimer();
+        hoveredItem = item;
+        if (item.dataset.open === "true") {
+          clearOpenTimer();
+          return;
+        }
+        if (pendingItem === item && openTimer !== undefined) return;
+        clearOpenTimer();
+        pendingItem = item;
+        openTimer = window.setTimeout(() => {
+          openTimer = undefined;
+          pendingItem = null;
+          if (hoveredItem === item) openItem(item);
+        }, HOVER_OPEN_DELAY);
       });
 
       item.addEventListener("mouseleave", () => {
         if (!canHover) return;
-        window.clearTimeout(closeTimer);
-        closeTimer = window.setTimeout(() => closeItem(item), 140);
+        if (hoveredItem === item) hoveredItem = null;
+        if (pendingItem === item) clearOpenTimer();
+        const open = items.find((other) => other.dataset.open === "true");
+        if (open) scheduleClose(open);
       });
 
       item.addEventListener("focusin", () => {
-        window.clearTimeout(closeTimer);
+        clearOpenTimer();
+        clearCloseTimer();
         openItem(item);
       });
 
@@ -229,6 +272,8 @@ const activePage = getActivePage(Astro.url.pathname);
       // браузер снимает старую шапку вместе с ещё видимым мегаменю.
       item.querySelectorAll("a").forEach((link) => {
         link.addEventListener("click", () => {
+          clearOpenTimer();
+          clearCloseTimer();
           item.dataset.instant = "true";
           closeItem(item);
           requestAnimationFrame(() => {
@@ -244,6 +289,8 @@ const activePage = getActivePage(Astro.url.pathname);
       if (event.key !== "Escape") return;
       const open = items.find((item) => item.dataset.open === "true");
       if (!open) return;
+      clearOpenTimer();
+      clearCloseTimer();
       closeItem(open);
       open.querySelector<HTMLElement>("[aria-expanded]")?.focus();
     });
