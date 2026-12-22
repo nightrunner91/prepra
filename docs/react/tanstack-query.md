@@ -2,26 +2,32 @@
 title: "TanStack Query: кэш, мутации, серверное состояние"
 section: react
 stacks: ["react"]
-description: "TanStack Query управляет серверным состоянием в React: кэш, мутации, staleTime, gcTime и оптимистичные обновления из коробки."
+description: "TanStack Query управляет серверным состоянием в React: кэширует запросы, инвалидирует их после мутаций и поддерживает оптимистичные обновления."
 order: 18
 tags: ["tanstack-query", "react-query", "server-state", "useQuery", "staleTime"]
 questions:
-  - "Как queryKey связывает запрос с кэшем и почему его стабильность критична для корректной работы TanStack Query"
-  - "Чем staleTime отличается от gcTime и как они определяют жизненный цикл данных в кэше"
-  - "Как useMutation с onMutate реализует оптимистичные обновления и как onError + onSettled обеспечивают откат"
-  - "Как invalidateQueries и enabled управляют актуальностью данных и условными запросами"
-  - "Чем TanStack Query отличается от Zustand и как они дополняют друг друга в приложении"
+  - "Как queryKey связывает запрос с кэшем и почему ключ сравнивается по содержимому, а не по ссылке"
+  - "Чем status отличается от fetchStatus и когда isLoading равен false при ещё идущем запросе"
+  - "Чем staleTime отличается от gcTime и что происходит с данными после истечения каждого интервала"
+  - "Как useMutation с onMutate делает оптимистичное обновление и почему onError и onSettled возвращают кэш в согласованное состояние"
+  - "Что делает invalidateQueries с активными и неактивными запросами и зачем useQuery параметр enabled"
+  - "Как HydrationBoundary связывает серверный prefetch с клиентским кэшем и что происходит с данными после ревалидации Next.js"
+  - "Чем TanStack Query отличается от Zustand и как они делят состояние приложения"
 answers:
-  - "queryKey — уникальный идентификатор, по которому TanStack Query кэширует, дедуплицирует и инвалидирует запрос; если при каждом рендере создавать новый массив или объект, ключ перестаёт быть стабильным и кэш с дедупликацией ломаются."
-  - "staleTime — период, в течение которого данные считаются свежими: после истечения они помечаются устаревшими, а фоновый запрос запускается только при следующем событии (фокус окна, монтирование, refetch); gcTime — сколько кэш живёт в памяти после отписки всех компонентов, после чего удаляется."
-  - "onMutate сразу перезаписывает кэш через setQueryData, сохраняя предыдущие данные в context — UI реагирует мгновенно; onError восстанавливает их из context, а onSettled в любом случае вызывает invalidateQueries для синхронизации с сервером."
-  - "invalidateQueries помечает запросы как устаревшие и запускает повторный запрос с точным или частичным совпадением queryKey; `enabled: false` приостанавливает выполнение, пока условие не станет истинным — например, пока не загружен зависимый запрос."
-  - "TanStack Query управляет серверным состоянием (кэш, инвалидация, ретраи, пагинация, оптимистичные обновления), а Zustand — клиентским UI-состоянием (модалки, корзина, настройки); вместе они дополняют друг друга, и правило выбора — данные приходят с сервера или живут только в браузере."
+  - "TanStack Query хэширует queryKey по содержимому, поэтому новый массив на каждом рендере с теми же значениями указывает на ту же запись кэша; ключ должен быть сериализуемым и включать все параметры, от которых зависит queryFn."
+  - "status описывает наличие данных: pending, error или success; fetchStatus показывает, идёт ли сейчас сетевой запрос: fetching, paused или idle. При фоновом обновлении уже загруженных данных status остаётся success, поэтому isLoading равен false, а запрос отслеживает isFetching."
+  - "staleTime задаёт, сколько данные считаются свежими; после истечения данные помечаются устаревшими, но новый запрос не запускается по таймеру и происходит при следующем событии вроде фокуса окна или монтирования. gcTime отсчитывается после отписки последнего компонента и удаляет запись из памяти, если за это время никто снова не подписался."
+  - "onMutate отменяет активные запросы по ключу, сохраняет снимок кэша и сразу применяет изменение через setQueryData, возвращая снимок как context; onError восстанавливает его при сбое, а onSettled в любом случае инвалидирует запрос, чтобы подтянуть подтверждённое сервером состояние."
+  - "invalidateQueries помечает совпавшие запросы устаревшими и сразу перезапрашивает активные, а неактивные обновит при следующем монтировании; `enabled: false` отключает запрос, пока условие не станет истинным, например до загрузки user для зависимого запроса."
+  - "Серверный компонент наполняет request-scoped QueryClient через prefetchQuery, dehydrate превращает успешные записи в сериализуемое состояние, а HydrationBoundary записывает их в клиентский QueryClient до первого рендера, поэтому useQuery с тем же ключом сразу получает данные. Next.js кэширует сам RSC payload с этим снимком отдельно от клиентского кэша, поэтому после мутации нужно инвалидировать оба слоя: revalidateTag/updateTag на сервере и invalidateQueries в браузере."
+  - "TanStack Query владеет серверным состоянием: кэшем, дедупликацией, инвалидацией, ретраями и мутациями. Zustand хранит клиентское состояние вроде открытых панелей, черновиков форм и локальных настроек; в одном приложении они дополняют друг друга."
 ---
 
 # TanStack Query: кэш, мутации, серверное состояние
 
-При работе с сервером каждый компонент обычно вручную управляет состояниями loading, error и success, дублируя бойлерплейт снова и снова. TanStack Query решает эту проблему: один хук useQuery заменяет useState + useEffect и добавляет кэширование, дедупликацию запросов, фоновое обновление и оптимистичные обновления. В статье разобраны ключевые концепции queryKey, staleTime, gcTime, паттерны мутаций и сравнение с Zustand.
+React-компонентам часто нужно показать данные с сервера, обработать загрузку и ошибку и обновить экран после изменения. Ручные `useState` и `useEffect` в каждом компоненте дублируют эту логику и не дают общего кэша. TanStack Query переносит работу с серверным состоянием в хуки и один общий кэш запросов.
+
+Основа API — `queryKey`, состояния запроса и параметры кэша `staleTime` и `gcTime`; поверх них строятся мутации с оптимистичными обновлениями и инвалидация. Пагинация, бесконечная прокрутка и предзагрузка показывают, как это работает в типичных задачах, а сравнение с Zustand и RTK Query помогает выбрать инструмент.
 
 ## Содержание
 
@@ -32,507 +38,138 @@ answers:
 5. [Сценарии применения](#сценарии-применения)
 6. [Мутации](#мутации)
 7. [Продвинутые возможности](#продвинутые-возможности)
-8. [TanStack Query vs Zustand](#tanstack-query-vs-zustand)
-9. [Миграция с RTK Query](#миграция-с-rtk-query)
-10. [Лучшие практики](#лучшие-практики)
-11. [Антипаттерны](#антипаттерны)
-12. [Ключевые тезисы для интервью](#ключевые-тезисы-для-интервью)
-13. [Заключение](#заключение)
+8. [SSR, HydrationBoundary и кэш Next.js](#ssr-hydrationboundary-и-кэш-nextjs)
+9. [TanStack Query vs Zustand](#tanstack-query-vs-zustand)
+10. [Миграция с RTK Query](#миграция-с-rtk-query)
+11. [Лучшие практики](#лучшие-практики)
+12. [Антипаттерны](#антипаттерны)
+13. [Ключевые тезисы для интервью](#ключевые-тезисы-для-интервью)
+14. [Заключение](#заключение)
+15. [Полезные ссылки](#полезные-ссылки)
 
 ---
 
 ## Что такое TanStack Query
 
-TanStack Query (ранее React Query) — это **мощная библиотека для управления серверным состоянием** в JavaScript-приложениях. Она предоставляет хуки для загрузки, кэширования, синхронизации и обновления данных с сервера, избавляя разработчика от ручной реализации всей этой инфраструктуры.
+TanStack Query (ранее React Query) — библиотека для работы с серверным состоянием в React, Vue, Solid и Svelte. В React она даёт хуки `useQuery` и `useMutation`, а общий кэш живёт в объекте `QueryClient` вне дерева компонентов.
 
-```jsx
-import { useQuery } from "@tanstack/react-query";
+Хук описывает, откуда взять данные и по какому ключу их кэшировать. Загрузку, ошибку, повторные обращения и фоновое обновление библиотека берёт на себя: несколько компонентов с одинаковым ключом получают один запрос и общий результат.
 
-function UserList() {
-  const { data, isLoading, error } = useQuery({
-    queryKey: ["users"],
-    queryFn: () => fetch("/api/users").then((res) => res.json()),
-  });
-
-  if (isLoading) return <Spinner />;
-  if (error) return <ErrorMessage error={error} />;
-
-  return (
-    <ul>
-      {data.map((user) => (
-        <li key={user.id}>{user.name}</li>
-      ))}
-    </ul>
-  );
-}
-```
-
-Ключевые особенности TanStack Query:
-- **Автоматическое кэширование** — данные кэшируются и переиспользуются между компонентами.
-- **Фоновое обновление** — данные обновляются в фоне, пока пользователь видит кэшированную версию.
-- **Дедупликация запросов** — несколько компонентов, запрашивающих одни данные, получают один запрос.
-- **Оптимистичные обновления** — UI обновляется до подтверждения сервером.¹
-- **Пагинация и бесконечная прокрутка** — встроенная поддержка.
-- **Инвалидация кэша** — автоматическое обновление данных после мутаций.
-- **Размер** — ~15 KB (minified + gzipped).
-
----
-
-¹ **Оптимистичные обновления** — это паттерн, при котором интерфейс обновляется немедленно, предполагая успех операции, ещё до получения ответа от сервера. Если сервер возвращает ошибку, изменения автоматически откатываются.
-
-**Пример:** Пользователь нажимает «Нравится» на посте. Вместо того чтобы ждать ответа сервера (200-500 мс), счётчик лайков увеличивается мгновенно. Если запрос к серверу завершается ошибкой, счётчик возвращается к предыдущему значению.
-
-```
-Без оптимистичных обновлений:
-[Клик] → [Запрос к серверу] → [Ждём 300мс] → [Обновляем UI]
-                                          ↑ Пользователь видит задержку
-
-С оптимистичными обновлениями:
-[Клик] → [Сразу обновляем UI] → [Запрос к серверу в фоне]
-                ↑ Мгновенная реакция
-                Если ошибка → откатываем изменения
-```
-
-Этот паттерн делает интерфейс более отзывчивым, но требует обработки отката при ошибках. TanStack Query предоставляет встроенную поддержку через `onMutate`, `onError` и `onSettled` в мутациях (см. раздел [Мутации](#мутации)).
-
----
+Библиотека кэширует и дедуплицирует запросы по ключу, обновляет данные в фоне при фокусе окна и восстановлении сети, поддерживает пагинацию, бесконечную прокрутку и мутации с оптимистичными обновлениями.
 
 ## Какую проблему решает TanStack Query
 
-### Проблема 1: Ручное управление состоянием загрузки
-
-Без TanStack Query каждый компонент, загружающий данные, вынужден вручную управлять состояниями `loading`, `error`, `success`:
+Без библиотеки компонент сам хранит флаги загрузки и ошибки. При смене `id` старому запросу нужно запретить перезаписать новый результат, поэтому появляется флаг `cancelled` и cleanup в `useEffect`.
 
 ```jsx
-// ❌ Традиционный подход: гонка состояний и бойлерплейт
-function UserProfile({ id }) {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+const [user, setUser] = useState(null);
+const [loading, setLoading] = useState(true);
+const [error, setError] = useState(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    fetch(`/api/users/${id}`)
-      .then((res) => res.json())
-      .then((data) => {
-        if (!cancelled) {
-          setUser(data);
-          setLoading(false);
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setError(err);
-          setLoading(false);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [id]);
-
-  if (loading) return <Spinner />;
-  if (error) return <ErrorMessage error={error} />;
-  return <Profile user={user} />;
-}
+useEffect(() => {
+  let cancelled = false;
+  setLoading(true);
+  fetch(`/api/users/${id}`)
+    .then((res) => res.json())
+    .then((data) => { if (!cancelled) setUser(data); })
+    .catch((err) => { if (!cancelled) setError(err); })
+    .finally(() => { if (!cancelled) setLoading(false); });
+  return () => { cancelled = true; };
+}, [id]);
 ```
 
-**Проблемы этого подхода:**
+Код всё ещё не решает задачу целиком: данные не кэшируются между страницами, два компонента с одним пользователем делают два запроса, а после возврата на страницу всё загружается заново. Ошибка предыдущего пользователя также не сбрасывается при смене `id`.
 
-1. **Бойлерплейт.** Каждый компонент дублирует логику `loading`/`error`/`success`.
-2. **Гонка состояний.** При быстрой смене `id` старый ответ может прийти позже нового.
-3. **Нет кэширования.** При возврате на страницу данные загружаются заново.
-4. **Нет повторных запросов.** Данные не обновляются автоматически.
-5. **Нет дедупликации.** Два компонента, запрашивающие одни данные, делают два запроса.
+TanStack Query хранит результат под ключом `["user", id]` в общем кэше и выдаёт компоненту готовое состояние запроса. Поэтому ручные флаги, гонки при смене `id` и дублирование запросов уходят из компонентов.
 
-**TanStack Query решает эти проблемы:**
-
-```jsx
-// ✅ TanStack Query: вся логика в двух параметрах
-function UserProfile({ id }) {
-  const { data: user, isLoading, error } = useQuery({
-    queryKey: ["user", id],
-    queryFn: () => fetch(`/api/users/${id}`).then((res) => res.json()),
-  });
-
-  if (isLoading) return <Spinner />;
-  if (error) return <ErrorMessage error={error} />;
-  return <Profile user={user} />;
-}
-```
-
-| Проблема | Решение TanStack Query |
+| Ручной подход | Что даёт TanStack Query |
 |---|---|
-| Бойлерплейт | Один хук `useQuery` вместо `useState` + `useEffect` |
-| Гонка состояний | Автоматическая отмена устаревших запросов |
-| Нет кэширования | Встроенное кэширование с настраиваемым TTL |
-| Нет повторных запросов | Автоматическое фоновое обновление |
-| Нет дедупликации | Дедупликация по `queryKey` |
-
-### Проблема 2: Кэширование данных
-
-Без TanStack Query кэширование требует ручной реализации:
-
-```jsx
-// ❌ Ручное кэширование: сложно и подвержено ошибкам
-const cache = new Map();
-
-function useUser(id) {
-  const [user, setUser] = useState(cache.get(id) || null);
-  const [loading, setLoading] = useState(!cache.has(id));
-
-  useEffect(() => {
-    if (cache.has(id)) {
-      setUser(cache.get(id));
-      setLoading(false);
-      // Но как обновить кэшированные данные?
-      // Как инвалидировать кэш?
-    }
-    fetch(`/api/users/${id}`)
-      .then((res) => res.json())
-      .then((data) => {
-        cache.set(id, data);
-        setUser(data);
-        setLoading(false);
-      });
-  }, [id]);
-
-  return { user, loading };
-}
-```
-
-TanStack Query предоставляет кэширование из коробки:
-
-```jsx
-// ✅ TanStack Query: кэширование автоматически
-function useUser(id) {
-  return useQuery({
-    queryKey: ["user", id],
-    queryFn: () => fetch(`/api/users/${id}`).then((res) => res.json()),
-    staleTime: 5 * 60 * 1000, // Данные актуальны 5 минут
-    gcTime: 10 * 60 * 1000, // Кэш хранится 10 минут
-  });
-}
-```
-
-### Проблема 3: Оптимистичные обновления
-
-Без TanStack Query оптимистичные обновления требуют сложной ручной реализации:
-
-```jsx
-// ❌ Ручные оптимистичные обновления
-function TodoItem({ todo }) {
-  const [optimisticDone, setOptimisticDone] = useState(todo.done);
-  const [saving, setSaving] = useState(false);
-
-  const handleToggle = async () => {
-    const prevDone = optimisticDone;
-    setOptimisticDone(!prevDone); // Оптимистичное обновление
-    setSaving(true);
-
-    try {
-      await api.patch(`/todos/${todo.id}`, { done: !prevDone });
-    } catch {
-      setOptimisticDone(prevDone); // Откат при ошибке
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <li>
-      <input
-        type="checkbox"
-        checked={optimisticDone}
-        onChange={handleToggle}
-        disabled={saving}
-      />
-      {todo.title}
-    </li>
-  );
-}
-```
-
-TanStack Query предоставляет встроенные оптимистичные обновления через `onMutate`:
-
-```jsx
-// ✅ TanStack Query: оптимистичные обновления из коробки
-function useToggleTodo() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (todo) =>
-      api.patch(`/todos/${todo.id}`, { done: !todo.done }),
-    onMutate: async (todo) => {
-      await queryClient.cancelQueries({ queryKey: ["todos"] });
-      const previousTodos = queryClient.getQueryData(["todos"]);
-      queryClient.setQueryData(["todos"], (old) =>
-        old.map((t) =>
-          t.id === todo.id ? { ...t, done: !t.done } : t
-        )
-      );
-      return { previousTodos };
-    },
-    onError: (err, todo, context) => {
-      queryClient.setQueryData(["todos"], context.previousTodos);
-    },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ["todos"] });
-    },
-  });
-}
-```
-
----
+| Состояния `loading`, `error`, `success` в каждом компоненте | Один хук и готовые флаги состояния |
+| Запоздавший ответ может перезаписать данные нового `id` | Результаты привязаны к своим ключам и не смешиваются |
+| Возврат на страницу запускает новую загрузку | Данные берутся из кэша, если запись ещё не удалена |
+| Два компонента делают два одинаковых запроса | Дедупликация запросов по `queryKey` |
+| Фоновое обновление и оптимистичные мутации пишутся вручную | Встроенные события refetch и колбэки мутаций |
 
 ## Ключевые понятия
 
-### Query (Запрос)
+### Query, status и fetchStatus
 
-Query — это асинхронный источник данных, привязанный к уникальному ключу (`queryKey`). Query может находиться в одном из состояний:
-
-- **`pending`** — данных ещё нет (первый запрос).
-- **`fetching`** — запрос выполняется (данные могут быть в кэше).
-- **`success`** — данные успешно загружены.
-- **`error`** — запрос завершился с ошибкой.
-- **`stale`** — данные устарели и нуждаются в обновлении.
+Запись кэша, или query, привязана к `queryKey` и имеет два независимых состояния. `status` описывает данные (`pending`, `error`, `success`), а `fetchStatus` — сетевую активность (`fetching`, `paused`, `idle`).
 
 ```jsx
-const { data, isLoading, isError, status } = useQuery({
+const { data, status, fetchStatus, isFetching } = useQuery({
   queryKey: ["users"],
   queryFn: fetchUsers,
 });
 // status: "pending" | "error" | "success"
+// fetchStatus: "fetching" | "paused" | "idle"
 ```
 
-### Query Key (Ключ запроса)
+Когда данные уже есть в кэше и идёт фоновое обновление, `status` остаётся `success`, а `fetchStatus` становится `fetching`. Флаг `isLoading` равен `isPending && isFetching`, поэтому он показывает только первый запрос без данных; для фоновых обновлений используй `isFetching`. Флаг `isStale` вычисляется из времени последней успешной загрузки и `staleTime`.
 
-`queryKey` — уникальный идентификатор запроса. TanStack Query использует его для кэширования, дедупликации и инвалидации.
+### Query Key
+
+`queryKey` — массив-идентификатор записи в кэше. TanStack Query хэширует его по содержимому: `["user", 1]` и новый массив с теми же значениями на следующем рендере дают один и тот же ключ, а порядок свойств внутри объекта не влияет на совпадение.
+
+Мемоизировать массив через `useMemo` не нужно. Важно, чтобы ключ был сериализуемым через `JSON.stringify` и содержал все переменные, которые читает `queryFn`: неполный ключ приведёт к коллизии разных запросов в одной записи кэша.
 
 ```jsx
-// Простой ключ
 useQuery({ queryKey: ["users"], queryFn: fetchUsers });
 
-// Ключ с параметрами
 useQuery({ queryKey: ["user", id], queryFn: () => fetchUser(id) });
 
-// Ключ с объектом
 useQuery({
   queryKey: ["users", { status: "active", page: 1 }],
   queryFn: () => fetchUsers({ status: "active", page: 1 }),
 });
 ```
 
-> ⚠️ **Важно:** `queryKey` должен быть **стабильным** — не создавайте новые массивы/объекты при каждом рендере. Используйте `useMemo` или выносите константы.
+Ключи образуют иерархию: инвалидация по `["users"]` сработает и для `["users"]`, и для `["users", { status: "active", page: 1 }]`. Поэтому общий префикс удобно задавать для целого домена, а конкретные параметры держать следующими элементами массива.
 
-### Query Function (Функция запроса)
+### Query Function
 
-`queryFn` — асинхронная функция, возвращающая данные. Должна либо вернуть данные, либо выбросить ошибку:
+`queryFn` — асинхронная функция, которая возвращает данные или выбрасывает ошибку. `fetch` не считает ответы 4xx и 5xx ошибкой, поэтому проверяй `res.ok` и бросай исключение вручную.
 
 ```jsx
-// ✅ Возврат данных
 useQuery({
   queryKey: ["users"],
-  queryFn: async () => {
-    const res = await fetch("/api/users");
-    if (!res.ok) throw new Error("Failed to fetch");
+  queryFn: async ({ signal }) => {
+    const res = await fetch("/api/users", { signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return res.json();
   },
 });
 ```
 
-### Stale Time и GC Time
+В аргумент `queryFn` приходит `AbortSignal`; передай его в `fetch`, чтобы `cancelQueries` мог прервать сетевой запрос. Если `queryFn` вернёт `undefined` или проглотит ошибку, TanStack Query не увидит проблему и оставит запрос в неправильном состоянии.
 
-Два ключевых параметра управления кэшем:
+### staleTime и gcTime
 
-```jsx
-useQuery({
-  queryKey: ["users"],
-  queryFn: fetchUsers,
-  staleTime: 5 * 60 * 1000,    // 5 минут: данные считаются «свежими»
-  gcTime: 10 * 60 * 1000,      // 10 минут: кэш хранится после размонтирования
-});
-```
-
-- **`staleTime`** — время, в течение которого данные считаются актуальными. После истечения TanStack Query запускает фоновое обновление.
-- **`gcTime`** (ранее `cacheTime`) — время хранения кэша после того, как все компоненты отписались. По умолчанию 5 минут.
-
-```
-staleTime:
-[────────── свежий ──────────|──── устарел → фоновое обновление ────]
-gcTime:
-[────────────── кэш хранится в памяти ────────────────────────────────|удалён]
-```
-
-#### Как работает staleTime
-
-**staleTime** определяет, сколько данные считаются актуальными. После истечения TanStack Query помечает данные как устаревшие (stale) и запускает **фоновое обновление** при следующем событии.
-
-```
-Компонент монтируется → Запрос к API → Данные получены
-         ↓
-    [staleTime: 5 минут]
-    Данные считаются "свежими"
-    НО новых запросов НЕ делается
-         ↓
-    Через 5 минут → Данные становятся "устаревшими" (stale)
-         ↓
-    Следующее событие (фокус окна, повторный рендер,
-    подписка нового компонента) → Фоновый запрос к API
-         ↓
-    Новые данные получены → Таймер staleTime запускается ВНОВЬ
-```
-
-**Важно:** staleTime НЕ делает запрос автоматически по таймеру. Он только **помечает** данные как устаревшие. Запрос происходит при следующем событии:
-- Фокус окна (`refetchOnWindowFocus: true` — по умолчанию)
-- Переподключение сети (`refetchOnReconnect: true`)
-- Монтирование нового компонента с тем же `queryKey`
-- Вызов `refetch()` вручную
-
-```jsx
-// Пример: данные устарели, но запроса нет
-// Пользователь видит старые данные
-// Пока не переключит вкладку → фокус окна → фоновый запрос
-```
-
-#### Как работает gcTime
-
-**gcTime** (ранее `cacheTime`) определяет, сколько кэш хранится в памяти **после того, как все компоненты отписались**.
-
-**Что значит "все компоненты отписались":**
-
-Компонент **подписан** на запрос, пока он смонтирован и использует `useQuery` с данным `queryKey`. Когда компонент размонтирован (ушёл со страницы, удалили из DOM), он **отписывается**.
-
-```jsx
-function App() {
-  const [showUsers, setShowUsers] = useState(true);
-
-  return (
-    <div>
-      <button onClick={() => setShowUsers(!showUsers)}>
-        Toggle
-      </button>
-
-      {showUsers && <UserList />}
-      {/* UserList смонтирован → подписан на ["users"] */}
-      {/* showUsers = false → UserList размонтирован → отписался */}
-    </div>
-  );
-}
-```
-
-**Как работает gcTime:**
-
-```
-Компонент монтируется → Запрос → Данные в кэше
-         ↓
-    Компонент используется
-    Кэш активен, данные доступны
-         ↓
-    Компонент размонтирован → Все подписчики отписались
-         ↓
-    [gcTime: 10 минут]
-    Кэш всё ещё в памяти, но помечен на удаление
-         ↓
-    Если за 10 минут компонент снова смонтируется
-    → Кэш используется (НЕ делается новый запрос)
-         ↓
-    Если за 10 минут компонент НЕ смонтировался
-    → Кэш удаляется из памяти
-         ↓
-    При следующем монтировании → Новый запрос к API
-```
-
-#### Взаимодействие staleTime и gcTime
+`staleTime` определяет, сколько данные считаются свежими, а `gcTime` (раньше `cacheTime`) — сколько запись хранится в памяти после отписки последнего компонента. По умолчанию `staleTime` равен 0, поэтому данные сразу считаются устаревшими, а `gcTime` — 5 минут.
 
 ```jsx
 useQuery({
   queryKey: ["users"],
   queryFn: fetchUsers,
-  staleTime: 5 * 60 * 1000,  // 5 минут свежести
-  gcTime: 10 * 60 * 1000,    // 10 минут жизни кэша
+  staleTime: 5 * 60 * 1000, // 5 минут свежести
+  gcTime: 10 * 60 * 1000,   // 10 минут после отписки
 });
 ```
 
-**Сценарий 1: Компонент постоянно смонтирован**
+Истечение `staleTime` не запускает запрос по таймеру. Оно лишь помечает данные устаревшими, а фоновый refetch происходит при следующем событии: монтирование подписчика, возврат фокуса окна, восстановление сети или ручной `refetch`.
 
-```
-T=0:   Монтирование → Запрос → Данные получены
-T=0-5: Данные свежие, запросов нет
-T=5:   Данные устарели (stale)
-T=5+:  При фокусе окна → фоновый запрос → таймер staleTime сбрасывается
-       Кэш активен всё время
-```
+| Параметр | Когда начинается отсчёт | Что меняется по истечении |
+|---|---|---|
+| `staleTime` | После успешного получения данных | Данные помечаются stale, следующий refetch запустится при событии или монтировании |
+| `gcTime` | После отписки последнего наблюдателя | Запись удаляется из памяти и мусор собирается |
 
-**Сценарий 2: Компонент размонтирован через 3 минуты**
+Если компонент размонтирован через 3 минуты, запускается `gcTime`. При возврате на 8-й минуте запись ещё в памяти, поэтому данные показываются сразу; если `staleTime` в 5 минут уже истёк, следом уходит фоновый запрос. После 13-й минуты запись удаляется, и новое монтирование начинается с `pending`.
 
-```
-T=0:   Монтирование → Запрос → Данные получены
-T=0-3: Компонент активен, данные свежие
-T=3:   Компонент размонтирован → Все отписались
-       Запускается gcTime (10 минут)
-T=3-13: Кэш в памяти, но не используется
-T=5:   (Если бы компонент был активен) Данные устарели бы
-       Но компонент размонтирован, поэтому ничего не происходит
-T=13:  gcTime истёк → Кэш удалён из памяти
-T=15:  Компонент снова смонтирован → Новый запрос к API
-```
+Типичные значения зависят от частоты изменений: уведомлениям хватает 30 секунд свежести и 5 минут жизни, списку пользователей — 5 и 10 минут, настройкам — часа и суток.
 
-**Сценарий 3: Компонент размонтирован и смонтирован до gcTime**
+### QueryClient
 
-```
-T=0:   Монтирование → Запрос → Данные получены
-T=3:   Компонент размонтирован → gcTime запущен (10 минут)
-T=8:   Компонент снова смонтирован
-       gcTime ещё не истёк → Кэш используется
-       НО данные устарели (staleTime=5 минут истёк в T=5)
-       → Фоновый запрос к API → Новые данные
-       → staleTime сбрасывается
-       → gcTime сбрасывается (пока компонент смонтирован)
-```
-
-#### Практические рекомендации
-
-```jsx
-// Короткоживущие данные (актуальны 30 секунд)
-useQuery({
-  queryKey: ["notifications"],
-  queryFn: fetchNotifications,
-  staleTime: 30 * 1000,        // 30 секунд свежести
-  gcTime: 5 * 60 * 1000,       // 5 минут жизни кэша
-});
-
-// Средние данные (актуальны 5 минут)
-useQuery({
-  queryKey: ["users"],
-  queryFn: fetchUsers,
-  staleTime: 5 * 60 * 1000,    // 5 минут свежести
-  gcTime: 10 * 60 * 1000,      // 10 минут жизни кэша
-});
-
-// Долгоживущие данные (актуальны час)
-useQuery({
-  queryKey: ["settings"],
-  queryFn: fetchSettings,
-  staleTime: 60 * 60 * 1000,   // 1 час свежести
-  gcTime: 24 * 60 * 60 * 1000, // 24 часа жизни кэша
-});
-```
-
-#### Итог
-
-| Параметр | Что делает | Когда запускается | Что происходит по истечению |
-|----------|-----------|-------------------|----------------------------|
-| **staleTime** | Определяет свежесть данных | После получения данных | Данные помечаются устаревшими, фоновый запрос при следующем событии |
-| **gcTime** | Определяет жизнь кэша в памяти | После отписки всех компонентов | Кэш удаляется из памяти |
-
-**staleTime** — про актуальность данных.
-**gcTime** — про память и производительность.
-
-### Query Client
-
-`QueryClient` — центральный объект, управляющий кэшем запросов. Создаётся один раз и передаётся через `QueryClientProvider`:
+`QueryClient` хранит кэш и настройки по умолчанию для всех запросов. Создай его один раз на приложение и передай в `QueryClientProvider`.
 
 ```jsx
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -557,452 +194,252 @@ function App() {
 }
 ```
 
+Внутри компонента доступ к этому же объекту возвращает `useQueryClient()`. Если создать `QueryClient` в теле компонента, он будет пересоздаваться при рендере и терять кэш.
+
 ### Где хранится кэш
 
-Кэш TanStack Query по умолчанию хранится **в оперативной памяти (RAM)** браузера. Это означает:
+По умолчанию кэш лежит в оперативной памяти вкладки. Навигация внутри SPA данные сохраняет, а перезагрузка страницы и закрытие вкладки уничтожают кэш.
 
 | Событие | Что происходит с кэшем |
 |---|---|
-| Навигация между страницами (SPA) | ✅ Кэш сохраняется |
-| Обновление страницы (F5) | ❌ Кэш теряется |
-| Закрытие вкладки | ❌ Кэш теряется |
-| Переход по ссылке и возврат назад | ✅ Кэш сохраняется (если вкладка не закрывалась) |
+| Переход между страницами SPA | Сохраняется |
+| Обновление страницы | Теряется |
+| Закрытие вкладки | Теряется |
+| Возврат назад по истории | Сохраняется, если вкладка не закрывалась |
 
-**Почему в памяти, а не в localStorage?**
+Память вместо `localStorage` выбрана из-за скорости и размера: чтение синхронное и без десериализации JSON, а лимит `localStorage` в несколько мегабайт быстро становится тесен. Серверные данные к тому же устаревают, поэтому после загрузки страницы их полезно получить заново. Для сохранения кэша между перезагрузками есть `persistQueryClient`.
 
-1. **Производительность.** Чтение из памяти происходит мгновенно, тогда как localStorage требует синхронного чтения с диска и десериализации JSON.
-2. **Размер данных.** localStorage ограничен ~5-10 MB, тогда как RAM может хранить значительно больше.
-3. **Свежесть данных.** Серверное состояние может измениться в любой момент, поэтому при каждой загрузке страницы лучше получать актуальные данные.
+### Инвалидация
 
-**Как сохранить кэш между перезагрузками?**
-
-Для персистентного кэша используйте `persistQueryClient` с `localStorage` или `sessionStorage`:
-
-```jsx
-import { QueryClient } from "@tanstack/react-query";
-import { persistQueryClient } from "@tanstack/react-query-persist-client";
-import { createSyncStoragePersister } from "@tanstack/query-sync-storage-persister";
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      gcTime: 1000 * 60 * 60 * 24, // 24 часа
-    },
-  },
-});
-
-const localStoragePersister = createSyncStoragePersister({
-  storage: window.localStorage,
-});
-
-// Или sessionStorage (очищается при закрытии вкладки)
-const sessionStoragePersister = createSyncStoragePersister({
-  storage: window.sessionStorage,
-});
-
-persistQueryClient({
-  queryClient,
-  persister: localStoragePersister,
-  maxAge: 1000 * 60 * 60 * 12, // 12 часов — максимальный возраст кэша
-});
-
-function App() {
-  return (
-    <QueryClientProvider client={queryClient}>
-      <MyApp />
-    </QueryClientProvider>
-  );
-}
-```
-
-> ⚠️ **Важно:** При использовании персистентного кэша данные могут быть устаревшими. Убедитесь, что `staleTime` настроен appropriately, чтобы TanStack Query обновлял данные в фоне после восстановления из localStorage.
-
-### Инвалидация кэша
-
-Инвалидация помечает запросы как устаревшие, заставляя TanStack Query выполнить повторный запрос:
+`invalidateQueries` помечает совпавшие записи устаревшими. Активные запросы, которые сейчас используются в смонтированных компонентах, сразу перезапрашиваются в фоне, а неактивные обновятся при следующем монтировании.
 
 ```jsx
 const queryClient = useQueryClient();
 
-// Инвалидировать все запросы с ключом "users"
+// все ключи с префиксом "users"
 queryClient.invalidateQueries({ queryKey: ["users"] });
 
-// Инвалидировать все запросы, начинающиеся с "users"
-queryClient.invalidateQueries({ queryKey: ["users"], exact: false });
-
-// Инвалидировать только точное совпадение
+// только точное совпадение
 queryClient.invalidateQueries({
   queryKey: ["users", { status: "active" }],
   exact: true,
 });
+
+// произвольное условие по записям
+queryClient.invalidateQueries({
+  predicate: (query) => query.queryKey[0] === "todos",
+});
 ```
 
----
+Без `exact: true` совпадение идёт по префиксу массива. Если нужно только пометить данные устаревшими без немедленного запроса, передай `refetchType: "none"`.
 
 ## Базовое использование
 
-### Установка и настройка
-
-```bash
-npm install @tanstack/react-query
-```
-
-```jsx
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-
-const queryClient = new QueryClient();
-
-function App() {
-  return (
-    <QueryClientProvider client={queryClient}>
-      <MyApp />
-    </QueryClientProvider>
-  );
-}
-```
+Пакет ставится одной командой: `npm install @tanstack/react-query`. Клиент из предыдущего раздела оборачивает приложение в `QueryClientProvider`, после чего хуки можно вызывать в любом компоненте.
 
 ### Простой запрос
+
+`useQuery` принимает ключ и функцию запроса, а возвращает данные и флаги состояния. Пока первый запрос в процессе, `isPending` равен `true`; после ошибки заполняется `error`.
 
 ```jsx
 import { useQuery } from "@tanstack/react-query";
 
 function UserList() {
-  const {
-    data: users,
-    isLoading,
-    isError,
-    error,
-    refetch,
-  } = useQuery({
+  const { data, isPending, error, refetch } = useQuery({
     queryKey: ["users"],
     queryFn: () => fetch("/api/users").then((res) => res.json()),
   });
 
-  if (isLoading) return <Spinner />;
-  if (isError) return <ErrorMessage error={error} />;
+  if (isPending) return <Spinner />;
+  if (error) return <ErrorMessage error={error} />;
 
   return (
-    <div>
+    <>
       <button onClick={() => refetch()}>Refresh</button>
-      <ul>
-        {users.map((user) => (
-          <li key={user.id}>{user.name}</li>
-        ))}
-      </ul>
-    </div>
+      <UserTable users={data} />
+    </>
   );
 }
 ```
 
-### Запрос с параметрами
+`refetch` запускает запрос вручную поверх текущих данных. Повторное монтирование компонента с тем же ключом сначала отдаст кэшированное значение, а свежесть и необходимость фонового запроса определит `staleTime`.
+
+### Запрос с параметрами и enabled
+
+`enabled` отключает выполнение запроса, пока условие ложно. Типичный случай — id ещё не пришёл из родительского компонента или маршрута.
 
 ```jsx
 function UserProfile({ userId }) {
-  const { data: user, isLoading } = useQuery({
+  const { data: user, isPending } = useQuery({
     queryKey: ["user", userId],
-    queryFn: () => fetch(`/api/users/${userId}`).then((res) => res.json()),
-    enabled: !!userId, // Запрос выполняется только если userId задан
+    queryFn: () => fetchUser(userId),
+    enabled: !!userId,
   });
 
-  if (isLoading) return <Spinner />;
+  if (!userId || isPending) return <Spinner />;
   return <Profile user={user} />;
 }
 ```
 
+Пока `enabled` равен `false`, `status` остаётся `pending`, но `fetchStatus` равен `idle` и сетевой запрос не уходит. Когда условие становится истинным, запрос запускается автоматически.
+
 ### Зависимые запросы
 
-Когда один запрос зависит от результата другого:
+Если второй запрос использует данные первого, включи его через `enabled` и добавь зависимое значение в ключ.
 
 ```jsx
 function UserPosts({ userId }) {
-  // 1. Сначала загружаем пользователя
   const { data: user } = useQuery({
     queryKey: ["user", userId],
     queryFn: () => fetchUser(userId),
   });
 
-  // 2. Затем загружаем посты пользователя
   const { data: posts } = useQuery({
     queryKey: ["posts", user?.id],
     queryFn: () => fetchPosts(user.id),
-    enabled: !!user, // Запрос выполняется только после загрузки user
+    enabled: !!user,
   });
 
-  return (
-    <div>
-      <h1>{user?.name}</h1>
-      {posts?.map((post) => <Post key={post.id} post={post} />)}
-    </div>
-  );
+  return <PostList user={user} posts={posts ?? []} />;
 }
 ```
 
----
+Пока `user` не загружен, второй запрос не выполняется и `fetchPosts` не получает `undefined`. Как только пользователь появился, ключ `["posts", user.id]` и `enabled: true` запускают запрос постов.
 
 ## Сценарии применения
 
-### 1. Загрузка списков с фильтрацией
+### Фильтрация и пагинация
+
+При смене страницы или фильтра ключ меняется, и без дополнительных настроек таблица на секунду пропадает и показывает спиннер. Функция `keepPreviousData` из TanStack Query передаётся в `placeholderData` и оставляет на экране данные предыдущего ключа, пока грузятся новые.
 
 ```jsx
-function ProductList() {
-  const [filters, setFilters] = useState({
-    category: "all",
-    sort: "name",
-    search: "",
-  });
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
-  const { data: products, isLoading } = useQuery({
-    queryKey: ["products", filters],
-    queryFn: () => fetchProducts(filters),
-    keepPreviousData: true, // Показывать предыдущие данные при изменении фильтров
-  });
-
-  return (
-    <div>
-      <Filters filters={filters} onChange={setFilters} />
-      {isLoading ? <Spinner /> : <ProductGrid products={products} />}
-    </div>
-  );
-}
-```
-
-### 2. Пагинация
-
-```jsx
-function PaginatedList() {
+function ItemList() {
   const [page, setPage] = useState(1);
-
-  const { data, isLoading } = useQuery({
+  const { data, isPlaceholderData, isFetching } = useQuery({
     queryKey: ["items", page],
     queryFn: () => fetchItems(page),
-    keepPreviousData: true,
+    placeholderData: keepPreviousData,
   });
 
   return (
-    <div>
-      {data.items.map((item) => <Item key={item.id} item={item} />)}
-      <button
-        onClick={() => setPage((p) => p - 1)}
-        disabled={page === 1}
-      >
-        Previous
-      </button>
-      <button
-        onClick={() => setPage((p) => p + 1)}
-        disabled={!data.hasNextPage}
-      >
-        Next
-      </button>
-    </div>
+    <Pager
+      page={page}
+      hasNext={data?.hasNextPage}
+      loading={isFetching}
+      disabledNext={isPlaceholderData}
+      onPage={setPage}
+    />
   );
 }
 ```
 
-### 3. Бесконечная прокрутка
+Пока грузится новая страница, `isPlaceholderData` равен `true`, а `data` содержит ответ старого ключа. В кэш нового ключа placeholder не записывается, поэтому после ответа данные заменяются настоящими. В TanStack Query v5 опции `keepPreviousData: true` больше нет: используется именно `placeholderData: keepPreviousData`.
+
+### Бесконечная прокрутка
+
+`useInfiniteQuery` хранит страницы в массиве `data.pages`. Курсор следующей страницы возвращает `getNextPageParam`; если он вернёт `undefined` или `null`, `hasNextPage` станет `false`.
 
 ```jsx
 import { useInfiniteQuery } from "@tanstack/react-query";
 
 function InfiniteList() {
-  const {
-    data,
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
-    isLoading,
-  } = useInfiniteQuery({
-    queryKey: ["items"],
-    queryFn: ({ pageParam = 1 }) => fetchItems(pageParam),
-    getNextPageParam: (lastPage) => lastPage.nextCursor,
-    initialPageParam: 1,
-  });
+  const { data, fetchNextPage, hasNextPage, isFetchingNextPage } =
+    useInfiniteQuery({
+      queryKey: ["items"],
+      queryFn: ({ pageParam }) => fetchItems(pageParam),
+      initialPageParam: 1,
+      getNextPageParam: (lastPage) => lastPage.nextCursor,
+    });
+
+  const items = data?.pages.flatMap((page) => page.items) ?? [];
+  // рендер списка и кнопка "Загрузить ещё"
+}
+```
+
+`initialPageParam` задаёт параметр первой страницы, а `fetchNextPage` запрашивает следующую и дописывает её в `data.pages`. Пока идёт подгрузка, `isFetchingNextPage` позволяет показать индикатор у кнопки или в конце списка.
+
+### Предзагрузка
+
+`prefetchQuery` заранее кладёт данные в кэш, чтобы следующий экран открылся без ожидания. Его обычно вызывают при наведении на ссылку или при появлении элемента во вьюпорте.
+
+```jsx
+function ProductLink({ product }) {
+  const queryClient = useQueryClient();
 
   return (
-    <div>
-      {data.pages.map((page) =>
-        page.items.map((item) => <Item key={item.id} item={item} />)
-      )}
-      <button
-        onClick={() => fetchNextPage()}
-        disabled={!hasNextPage || isFetchingNextPage}
-      >
-        {isFetchingNextPage ? "Loading..." : "Load More"}
-      </button>
-    </div>
+    <Link
+      to={`/products/${product.id}`}
+      onMouseEnter={() =>
+        queryClient.prefetchQuery({
+          queryKey: ["product", product.id],
+          queryFn: () => fetchProduct(product.id),
+        })
+      }
+    >
+      {product.name}
+    </Link>
   );
 }
 ```
 
-### 4. Загрузка с повторными попытками
+`prefetchQuery` использует те же правила свежести, что и `useQuery`. Если `staleTime` равен 0, открытый экран сразу запустит фоновый запрос повторно, поэтому для реальной экономии задай `staleTime` в `defaultOptions` или в запросе.
+
+### Параллельные запросы и повторы
+
+Несколько независимых вызовов `useQuery` в одном компоненте выполняются параллельно. Для динамического списка запросов есть `useQueries`, принимающий массив конфигураций.
+
+По умолчанию неудачный запрос повторяется до трёх раз с экспоненциальной задержкой; параметры настраиваются через `retry` и `retryDelay`.
 
 ```jsx
-const { data } = useQuery({
-  queryKey: ["unstable-data"],
-  queryFn: fetchUnstableData,
-  retry: 3,              // 3 попытки
-  retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 30000), // Экпоненциальная задержка
-  retryOnMount: true,    // Повторить при монтировании после ошибки
+useQuery({
+  queryKey: ["stats", userId],
+  queryFn: fetchStats,
+  retry: 3,
+  retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 30000),
 });
 ```
 
-### 5. Параллельные запросы
-
-```jsx
-function Dashboard({ userId }) {
-  // Все запросы выполняются параллельно
-  const { data: user } = useQuery({
-    queryKey: ["user", userId],
-    queryFn: () => fetchUser(userId),
-  });
-
-  const { data: posts } = useQuery({
-    queryKey: ["posts", userId],
-    queryFn: () => fetchPosts(userId),
-  });
-
-  const { data: stats } = useQuery({
-    queryKey: ["stats", userId],
-    queryFn: () => fetchStats(userId),
-  });
-
-  return (
-    <div>
-      <UserHeader user={user} />
-      <StatsPanel stats={stats} />
-      <PostList posts={posts} />
-    </div>
-  );
-}
-```
-
-### 6. Предзагрузка данных (Prefetching)
-
-```jsx
-function ProductList() {
-  const queryClient = useQueryClient();
-
-  const handleHover = (productId) => {
-    queryClient.prefetchQuery({
-      queryKey: ["product", productId],
-      queryFn: () => fetchProduct(productId),
-    });
-  };
-
-  return (
-    <ul>
-      {products.map((product) => (
-        <li
-          key={product.id}
-          onMouseEnter={() => handleHover(product.id)}
-        >
-          <Link to={`/products/${product.id}`}>
-            {product.name}
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
-}
-```
-
-### 7. Оптимистичные обновления
-
-```jsx
-function TodoList() {
-  const queryClient = useQueryClient();
-
-  const { data: todos } = useQuery({
-    queryKey: ["todos"],
-    queryFn: fetchTodos,
-  });
-
-  const toggleMutation = useMutation({
-    mutationFn: (todo) =>
-      api.patch(`/todos/${todo.id}`, { done: !todo.done }),
-
-    onMutate: async (todo) => {
-      await queryClient.cancelQueries({ queryKey: ["todos"] });
-      const previousTodos = queryClient.getQueryData(["todos"]);
-
-      queryClient.setQueryData(["todos"], (old) =>
-        old.map((t) =>
-          t.id === todo.id ? { ...t, done: !t.done } : t
-        )
-      );
-
-      return { previousTodos };
-    },
-
-    onError: (err, todo, context) => {
-      queryClient.setQueryData(["todos"], context.previousTodos);
-    },
-
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ["todos"] });
-    },
-  });
-
-  return (
-    <ul>
-      {todos.map((todo) => (
-        <li key={todo.id}>
-          <input
-            type="checkbox"
-            checked={todo.done}
-            onChange={() => toggleMutation.mutate(todo)}
-          />
-          {todo.title}
-        </li>
-      ))}
-    </ul>
-  );
-}
-```
-
----
+Для мутаций `retry` по умолчанию равен 0: повторять POST или DELETE без явного решения опасно из-за дублирования операций на сервере.
 
 ## Мутации
 
-Мутации используются для создания, обновления и удаления данных.
+`useMutation` отправляет изменения на сервер: создаёт, обновляет или удаляет данные. В отличие от запросов, результат мутации не кэшируется по ключу, а состояние относится к конкретному вызову: `isPending`, `isError`, `isSuccess`.
+
+Метод `mutate` запускает мутацию и берёт ошибки в состояние хука. `mutateAsync` возвращает промис и пробрасывает ошибку, поэтому его вызов нужно оборачивать в `try/catch`.
 
 ### Базовая мутация
 
-```jsx
-import { useMutation } from "@tanstack/react-query";
+`mutationFn` получает аргумент из `mutate`. Пока запрос идёт, кнопку можно заблокировать по `isPending`, а ошибку показать из `error`.
 
+```jsx
 function CreatePost() {
-  const mutation = useMutation({
-    mutationFn: (newPost) =>
-      fetch("/api/posts", {
-        method: "POST",
-        body: JSON.stringify(newPost),
-      }).then((res) => res.json()),
+  const { mutate, isPending, isError, error } = useMutation({
+    mutationFn: (newPost) => api.post("/posts", newPost),
   });
 
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        const formData = new FormData(e.target);
-        mutation.mutate({
-          title: formData.get("title"),
-          body: formData.get("body"),
-        });
+        const form = new FormData(e.currentTarget);
+        mutate({ title: form.get("title") });
       }}
     >
       <input name="title" />
-      <textarea name="body" />
-      <button type="submit" disabled={mutation.isPending}>
-        {mutation.isPending ? "Creating..." : "Create"}
-      </button>
-      {mutation.isError && <p>Error: {mutation.error.message}</p>}
-      {mutation.isSuccess && <p>Post created!</p>}
+      <button disabled={isPending}>Create</button>
+      {isError && <p>{error.message}</p>}
     </form>
   );
 }
 ```
 
-### Мутация с инвалидацией кэша
+После успешной мутации кэш сам не меняется: список постов в памяти останется прежним, пока его не обновить. Это делают через `onSuccess` и `invalidateQueries`.
+
+### Инвалидация после мутации
+
+Колбэк `onSuccess` срабатывает после ответа сервера и получает результат мутации. Инвалидация списка помечает его устаревшим и перезапрашивает активные запросы.
 
 ```jsx
 function useCreatePost() {
@@ -1011,115 +448,57 @@ function useCreatePost() {
   return useMutation({
     mutationFn: (newPost) => api.post("/posts", newPost),
     onSuccess: () => {
-      // Инвалидировать список постов после создания
       queryClient.invalidateQueries({ queryKey: ["posts"] });
     },
   });
 }
 ```
 
-### Мутация с обновлением кэша
+Префикс `["posts"]` покрывает все страницы и фильтры списка. Если мутация затронула и детальную страницу, добавь отдельную инвалидацию `["post", id]` или общий префикс домена.
+
+### Оптимистичные обновления
+
+Оптимистичное обновление показывает результат сразу, не дожидаясь ответа сервера. Шаги распределяются по колбэкам: `onMutate` отменяет активные запросы и сохраняет снимок кэша, `onError` откатывает его, `onSettled` синхронизирует данные после любого исхода.
 
 ```jsx
-function useUpdateTodo() {
+function useToggleTodo() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (updatedTodo) =>
-      api.patch(`/todos/${updatedTodo.id}`, updatedTodo),
-
-    onMutate: async (updatedTodo) => {
-      await queryClient.cancelQueries({
-        queryKey: ["todos", updatedTodo.id],
-      });
-
-      const previousTodo = queryClient.getQueryData([
-        "todos",
-        updatedTodo.id,
-      ]);
-
-      queryClient.setQueryData(
-        ["todos", updatedTodo.id],
-        updatedTodo
+    mutationFn: (todo) =>
+      api.patch(`/todos/${todo.id}`, { done: !todo.done }),
+    onMutate: async (todo) => {
+      await queryClient.cancelQueries({ queryKey: ["todos"] });
+      const previous = queryClient.getQueryData(["todos"]);
+      queryClient.setQueryData(["todos"], (old) =>
+        old.map((t) => (t.id === todo.id ? { ...t, done: !t.done } : t))
       );
-
-      return { previousTodo };
+      return { previous };
     },
-
-    onError: (err, updatedTodo, context) => {
-      queryClient.setQueryData(
-        ["todos", updatedTodo.id],
-        context.previousTodo
-      );
-    },
-
-    onSettled: (updatedTodo) => {
-      queryClient.invalidateQueries({
-        queryKey: ["todos", updatedTodo.id],
-      });
-    },
+    onError: (_err, _todo, context) =>
+      queryClient.setQueryData(["todos"], context?.previous),
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: ["todos"] }),
   });
 }
 ```
 
----
+`cancelQueries` нужен, чтобы уже летящий refetch не перезаписал оптимистичное изменение старыми данными. Возвращённый из `onMutate` объект попадает в третий аргумент `onError` как `context`; при ошибке из него восстанавливается предыдущий список. `onSettled` выполняется и при успехе, и при ошибке, поэтому в конце кэш всё равно сверяется с сервером.
 
 ## Продвинутые возможности
 
-### Query Invalidation
+### Персистентность и офлайн
 
-Инвалидация кэша — механизм обновления данных после мутаций:
-
-```jsx
-const queryClient = useQueryClient();
-
-// Инвалидировать все запросы "todos"
-queryClient.invalidateQueries({ queryKey: ["todos"] });
-
-// Инвалидировать только точное совпадение
-queryClient.invalidateQueries({
-  queryKey: ["todos", { status: "active" }],
-  exact: true,
-});
-
-// Инвалидировать все запросы, начинающиеся с "todos"
-queryClient.invalidateQueries({
-  predicate: (query) => query.queryKey[0] === "todos",
-});
-```
-
-### Scroll Restoration
-
-TanStack Query помогает восстановить позицию прокрутки при навигации:
+Чтобы кэш пережил перезагрузку страницы, его сохраняют в `localStorage` или `sessionStorage` через `persistQueryClient`. `maxAge` задаёт срок хранения в хранилище, а `gcTime` должен быть не меньше, чтобы запись не удалилась из памяти до окончания срока.
 
 ```jsx
-import { useScrollRestoration } from "@tanstack/react-query";
-
-function ProductList() {
-  const { data: products } = useQuery({
-    queryKey: ["products"],
-    queryFn: fetchProducts,
-  });
-
-  useScrollRestoration(["products"]);
-
-  return (
-    <div>
-      {products.map((product) => <ProductCard key={product.id} />)}
-    </div>
-  );
-}
-```
-
-### Offline Support
-
-TanStack Query поддерживает работу офлайн через `persistQueryClient`:
-
-```jsx
+import { QueryClient } from "@tanstack/react-query";
 import { persistQueryClient } from "@tanstack/react-query-persist-client";
 import { createSyncStoragePersister } from "@tanstack/query-sync-storage-persister";
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { gcTime: 1000 * 60 * 60 * 24 } },
+});
 
 const persister = createSyncStoragePersister({
   storage: window.localStorage,
@@ -1128,13 +507,15 @@ const persister = createSyncStoragePersister({
 persistQueryClient({
   queryClient,
   persister,
-  maxAge: 1000 * 60 * 60 * 24, // 24 часа
+  maxAge: 1000 * 60 * 60 * 12, // 12 часов
 });
 ```
 
+Восстановленные данные подчиняются `staleTime`: при нулевом значении компонент сразу запросит свежие данные в фоне, а с большим `staleTime` доверится сохранённой копии до истечения срока. Персистентность сохраняет только кэш, а не очередь операций: при отсутствии сети запросы и мутации ставятся на паузу согласно `networkMode` и возобновляются после восстановления соединения.
+
 ### DevTools
 
-TanStack Query DevTools — мощный инструмент для отладки:
+В режиме разработки полезно подключить панель DevTools. Она показывает записи кэша, их статусы, время последнего обновления и позволяет вручную инвалидировать или удалить запрос.
 
 ```jsx
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
@@ -1149,58 +530,34 @@ function App() {
 }
 ```
 
-DevTools позволяют:
-- Просматривать все активные и неактивные запросы
-- Инвалидировать запросы вручную
-- Инспектировать кэшированные данные
-- Отслеживать статусы запросов
+Панель помогает проверить, действительно ли два компонента используют один ключ и не остались ли в кэше старые записи после смены параметров.
 
 ### TypeScript
 
-TanStack Query отлично работает с TypeScript:
+Типы данных и ошибки выводятся из `queryFn`, поэтому явные дженерики нужны редко. Указать их полезно, когда тип ошибки отличается от стандартного `Error`.
 
 ```tsx
-interface User {
-  id: number;
-  name: string;
-  email: string;
-}
-
-interface UsersResponse {
-  users: User[];
-  total: number;
-}
-
-function UserList() {
-  const { data, error } = useQuery<UsersResponse, Error>({
-    queryKey: ["users"],
-    queryFn: async (): Promise<UsersResponse> => {
-      const res = await fetch("/api/users");
-      if (!res.ok) throw new Error("Failed to fetch");
-      return res.json();
-    },
+function useUser(id: number) {
+  return useQuery({
+    queryKey: ["user", id],
+    queryFn: () => fetchUser(id), // Promise<User>
   });
-
-  // data: UsersResponse | undefined
-  // error: Error | null
 }
+
+// data: User | undefined, error: Error | null
+useQuery<User, ApiError>({
+  queryKey: ["user", id],
+  queryFn: () => fetchUser(id),
+});
 ```
 
-### Custom Hooks
+Общий тип ошибки удобно задать в `defaultOptions` через `queries` или в `QueryClient` дженериком. Для переиспользуемых конфигураций есть `queryOptions`, который связывает тип ключа с типом возвращаемых данных.
 
-Инкапсуляция логики загрузки данных в пользовательские хуки:
+### Пользовательские хуки
+
+Запросы и мутации домена стоит прятать за хуками. Компонент вызывает `useUser(id)` и не знает, из каких элементов собран ключ и какие запросы нужно инвалидировать после изменения.
 
 ```jsx
-// hooks/useUsers.js
-export function useUsers(filters = {}) {
-  return useQuery({
-    queryKey: ["users", filters],
-    queryFn: () => fetchUsers(filters),
-    staleTime: 5 * 60 * 1000,
-  });
-}
-
-// hooks/useUser.js
 export function useUser(id) {
   return useQuery({
     queryKey: ["user", id],
@@ -1209,171 +566,219 @@ export function useUser(id) {
   });
 }
 
-// hooks/useCreateUser.js
 export function useCreateUser() {
   const queryClient = useQueryClient();
-
   return useMutation({
     mutationFn: (newUser) => api.post("/users", newUser),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["users"] });
-    },
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ["users"] }),
   });
-}
-
-// Использование в компонентах
-function UserList() {
-  const { data: users, isLoading } = useUsers({ status: "active" });
-  // ...
 }
 ```
 
----
+Такой хук можно переиспользовать в разных экранах, а изменение ключа или стратегии инвалидации делается в одном месте.
 
-## TanStack Query vs Zustand
+### Восстановление прокрутки
 
-TanStack Query и [Zustand](./zustand.md) решают разные задачи. Понимание различий критично для правильного выбора.
+TanStack Query не управляет прокруткой и не предоставляет собственного хука для её восстановления. Кэш помогает косвенно: при возврате на страницу данные для прежнего ключа отдаются синхронно, если запись ещё не удалена по `gcTime`, поэтому высота списка не меняется. Саму позицию прокрутки восстанавливает роутер, например `ScrollRestoration` из React Router или TanStack Router.
 
-### Когда использовать TanStack Query
+## SSR, HydrationBoundary и кэш Next.js
 
-TanStack Query подходит для **серверного состояния** (server state):
+При серверном рендере страница приходит с готовой разметкой, но клиентский `QueryClient` пуст. `HydrationBoundary` переносит данные, полученные на сервере, в клиентский кэш, поэтому `useQuery` находит готовую запись и не запускает повторный запрос.
 
-| Сценарий | Пример |
-|---|---|
-| Загрузка данных с API | GET-запросы, списки, детали |
-| Кэширование | Избежание повторных запросов |
-| Мутации | POST, PUT, DELETE с оптимистичными обновлениями |
-| Пагинация и бесконечная прокрутка | Списки с курсором или offset |
-| Фоновое обновление | Автоматическое обновление данных |
-| Инвалидация кэша | Обновление данных после мутаций |
-| Повторные попытки | Автоматический retry при ошибках |
+В Next.js App Router серверный этап выполняет Server Component, а состояние передаётся через RSC payload. У этой цепочки два независимых кэша — серверный кэш Next.js и клиентский кэш TanStack Query; `HydrationBoundary` связывает их только в момент передачи данных.
 
-```jsx
-// ✅ TanStack Query для серверных данных
-function UserList() {
-  const { data: users, isLoading, error } = useQuery({
-    queryKey: ["users"],
-    queryFn: () => api.get("/users").then((res) => res.data),
+### Серверный prefetch и dehydrate
+
+Server Component создаёт `QueryClient`, наполняет его через `prefetchQuery` и сериализует результат функцией `dehydrate`. Клиентский `QueryClient` для этого не нужен: компонент выполняется только на сервере.
+
+```tsx
+import { dehydrate, HydrationBoundary, QueryClient } from "@tanstack/react-query";
+import Posts from "./posts";
+import { getPosts } from "./api";
+
+export default async function PostsPage() {
+  const queryClient = new QueryClient();
+  await queryClient.prefetchQuery({
+    queryKey: ["posts"],
+    queryFn: getPosts,
   });
 
-  if (isLoading) return <Spinner />;
-  if (error) return <ErrorMessage error={error} />;
-
   return (
-    <ul>
-      {users.map((user) => (
-        <li key={user.id}>{user.name}</li>
-      ))}
-    </ul>
+    <HydrationBoundary state={dehydrate(queryClient)}>
+      <Posts />
+    </HydrationBoundary>
   );
 }
 ```
 
-### Когда использовать Zustand
+`prefetchQuery` выполняет запрос и складывает результат в серверный клиент; несколько запросов запускай через `Promise.all`. `dehydrate` по умолчанию включает только успешные запросы, поэтому упавший запрос не попадёт в разметку и будет повторён на клиенте.
 
-Zustand подходит для **клиентского состояния** (UI state):
+Создавай новый `QueryClient` на каждый запрос или используй `cache(() => new QueryClient())` из React. Общий клиент на уровне модуля сохранит данные между пользователями и утечёт один ответ в другой запрос.
 
-| Сценарий | Пример |
-|---|---|
-| Глобальное UI-состояние | Модальные окна, боковые панели, уведомления |
-| Состояние форм | Значения полей, валидация, отправка |
-| Состояние корзины | Товары, количество, общая сумма |
-| Аутентификация | Текущий пользователь, токен |
-| Настройки приложения | Тема, язык, размер шрифта |
-| Состояние, не связанное с сервером | Счётчики, таймеры, локальные данные |
+### HydrationBoundary на клиенте
 
-```jsx
-// ✅ Zustand для UI-состояния
-const useUIStore = create((set) => ({
-  sidebarOpen: false,
-  toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
-}));
+В клиентском компоненте вызывается тот же `useQuery` с тем же `queryKey` и `queryFn`. `HydrationBoundary` — клиентский компонент: он берёт `state` из `dehydrate` и вносит записи в ближайший `QueryClient` из контекста.
+
+```tsx
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { getPosts } from "./api";
+
+export default function Posts() {
+  const { data, isPending, error } = useQuery({
+    queryKey: ["posts"],
+    queryFn: getPosts,
+  });
+
+  if (isPending) return <Spinner />;
+  if (error) return <ErrorMessage error={error} />;
+  return <PostList posts={data} />;
+}
 ```
 
-### Сравнительная таблица
+Новые ключи попадают в кэш во время рендера, поэтому первый клиентский рендер совпадает с HTML сервера и не даёт hydration mismatch. Для ключа, который уже есть в кэше, применяются только более новые данные по `dataUpdatedAt`, причём для существующих записей обновление происходит в эффекте после commit. Если данные в кэше новее dehydrated state, снимок с сервера его не перезапишет.
 
-| Характеристика | TanStack Query | Zustand |
+`HydrationBoundary` можно вкладывать на разных уровнях дерева и создавать отдельный `QueryClient` в каждом Server Component. Вложенные `Suspense` и параллельные маршруты Next.js позволяют стримить готовые части страницы, пока остальные prefetch ещё выполняются.
+
+### Клиентский QueryClient в App Router
+
+Провайдер должен быть клиентским компонентом и создавать `QueryClient` один раз на вкладку. На сервере тот же компонент рендерится заново под каждый запрос, поэтому `useState` с ленивым инициализатором создаёт отдельный клиент на запрос.
+
+```tsx
+"use client";
+
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useState } from "react";
+
+function makeQueryClient() {
+  return new QueryClient({
+    defaultOptions: { queries: { staleTime: 60 * 1000 } },
+  });
+}
+
+export default function Providers({ children }) {
+  const [queryClient] = useState(makeQueryClient);
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      {children}
+    </QueryClientProvider>
+  );
+}
+```
+
+`staleTime` больше нуля нужен, чтобы сразу после гидратации TanStack Query не считал данные устаревшими и не запускал фоновый refetch только что отрендеренных данных. Без него на каждой загрузке будет двойной запрос: серверный prefetch и клиентский refetch поверх него.
+
+### Два кэша и ревалидация Next.js
+
+`HydrationBoundary` не читает кэш Next.js и не подписывается на его ревалидацию. Он один раз переносит снимок из RSC payload, после чего серверные и клиентские данные меняются независимо.
+
+| Слой | Чем управляется | Что видит клиент |
 |---|---|---|
-| **Основное назначение** | Серверное состояние | Клиентское состояние |
-| **Кэширование** | ✅ Встроенное | ❌ Нет встроенного |
-| **Повторные запросы** | ✅ Автоматические | ❌ Ручная реализация |
-| **Инвалидация кэша** | ✅ Автоматическая | ❌ Ручная реализация |
-| **Оптимистичные обновления** | ✅ Встроенные | ❌ Ручная реализация |
-| **Пагинация** | ✅ Встроенная | ❌ Ручная реализация |
-| **Фоновое обновление** | ✅ Автоматическое | ❌ Ручная реализация |
-| **Размер** | ~15 KB | ~1 KB |
-| **Сложность** | Средняя | Минимальная |
-| **Интеграция с React** | Хуки + QueryClient | Хуки |
+| Данные на сервере | `"use cache"`, `cacheLife`, `cacheTag`, `fetch` cache / `revalidate` | Только через результат серверного рендера |
+| RSC payload и Router Cache | Пререндер, ISR, `Link prefetch`, `revalidatePath` | HTML и `dehydratedState` на момент рендера |
+| Кэш TanStack Query | `staleTime`, `gcTime`, `invalidateQueries` | Данные в памяти браузера после гидратации |
 
-### Рекомендуемый паттерн
+Next.js кэширует на нескольких уровнях: результат `"use cache"` с `cacheLife` и `cacheTag`, данные `fetch` с `revalidate` в прежней модели, а также RSC payload статической страницы или prefetch по `Link`. Если RSC payload закэширован на час, то `dehydratedState` внутри него тоже описывает данные часовой давности.
 
-Современный подход 2026 года: **использовать оба инструмента вместе**:
+Поэтому `staleTime` задаёт свежесть данных в браузере, а `cacheLife.revalidate` или `revalidate` — как часто сервер пересобирает ответ. При `staleTime: 0` клиент сразу после гидратации сделает фоновый запрос и сведёт на нет свежий SSR; при очень больших значениях в обоих кэшах данные перестанут обновляться после изменения на сервере.
+
+При клиентской навигации новый RSC payload может прийти из Router Cache Next.js. Если в TanStack Query уже лежат более свежие данные, `HydrationBoundary` игнорирует старый снимок; если payload новее, запись обновится.
+
+Не рендерь результат одного и того же запроса из `queryClient.query` в Server Component и из `useQuery` в клиентском компоненте. После клиентского refetch серверный фрагмент не перерисуется и разойдётся с клиентским.
+
+В TanStack Query v5.40+ можно не ждать окончания prefetch: разреши дегидратацию `pending`-запросов через `shouldDehydrateQuery` и вызывай `prefetchQuery` без `await`. Next.js передаст promise потоково в RSC payload, а клиент подхватит его через `useSuspenseQuery`; с обычным `useQuery` эта часть отрендерится в `pending` и не попадёт в серверный HTML.
+
+### Инвалидация после мутации
+
+После мутации нужно обновить оба слоя: серверный кэш Next.js и клиентский кэш TanStack Query. Server Action меняет данные и вызывает серверную ревалидацию, а `onSuccess` мутации инвалидирует совпавшие запросы в браузере.
+
+```tsx
+"use server";
+
+import { updateTag } from "next/cache";
+
+export async function createPost(data) {
+  await db.post.create({ data });
+  updateTag("posts");
+}
+```
+
+`updateTag` действует только в Server Actions и сразу сбрасывает кэш для сценария read-your-own-writes. Для фонового обновления подойдёт `revalidateTag("posts", "max")` в Server Action или Route Handler; в проектах без Cache Components используют `revalidateTag("posts")` и `revalidatePath("/posts")`.
+
+```tsx
+function useCreatePost() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (data) => createPost(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["posts"] });
+    },
+  });
+}
+```
+
+Ревалидация Next.js не очищает `QueryClient` в браузере, а `invalidateQueries` не меняет серверный кэш, поэтому вызывай оба действия. Если часть страницы рендерит Server Component без TanStack Query, после мутации дополнительно вызови `router.refresh()`, чтобы получить новый RSC payload.
+
+Server Actions подходят для мутаций, но не для `queryFn`: клиентские вызовы выполняются последовательно и конфликтуют с параллельными и фоновыми запросами TanStack Query. Для чтения используй Route Handler или RPC-слой, а Server Action оставляй на запись.
+
+## TanStack Query vs Zustand
+
+У TanStack Query и Zustand разные источники истины. Серверные данные принадлежат серверу и могут измениться после запроса, а UI-состояние существует только в браузере.
+
+| | TanStack Query | Zustand |
+|---|---|---|
+| Источник истины | Сервер, запросы и мутации | Браузер, клиентский код |
+| Что хранит | Кэш ответов по `queryKey` | Произвольные поля и действия |
+| Жизненный цикл | Инвалидация, refetch, `gcTime` | Пока открыта страница, плюс `persist` |
+| Типичные примеры | Список пользователей, профиль, пагинация | Открытая панель, черновик фильтра, тема |
+
+Если данные приходят с сервера, держи их в кэше TanStack Query и не копируй в Zustand: копия потребует ручной синхронизации после каждой мутации. Если значение создаётся в браузере и не имеет серверного источника, ему место в Zustand или локальном `useState`.
 
 ```jsx
-// Zustand для клиентского состояния
 const useUIStore = create((set) => ({
   sidebarOpen: false,
-  toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
+  toggleSidebar: () =>
+    set((state) => ({ sidebarOpen: !state.sidebarOpen })),
 }));
 
-// TanStack Query для серверных данных
 function UserList() {
-  const { data: users, isLoading } = useQuery({
+  const sidebarOpen = useUIStore((state) => state.sidebarOpen);
+  const { data: users } = useQuery({
     queryKey: ["users"],
     queryFn: fetchUsers,
   });
 
-  const sidebarOpen = useUIStore((state) => state.sidebarOpen);
-
-  return (
-    <div>
-      <button onClick={() => useUIStore.getState().toggleSidebar()}>
-        Toggle Sidebar
-      </button>
-      {sidebarOpen && <Sidebar />}
-      {isLoading ? <Spinner /> : <UserGrid users={users} />}
-    </div>
-  );
+  return sidebarOpen ? <Sidebar /> : <UserGrid users={users} />;
 }
 ```
 
-### Когда можно обойтись одним
+Компонент читает список с сервера из кэша запросов, а флаг панели — из клиентского стора. Аутентификация может сочетать оба инструмента: токен или признак сессии хранится в браузере, а профиль пользователя приходит запросом.
 
-**Только TanStack Query:**
-- Приложения, где всё состояние связано с сервером
-- Нет глобального UI-состояния (кроме локального состояния компонентов)
-- Простые CRUD-приложения
-
-**Только Zustand:**
-- Простые приложения без серверного взаимодействия
-- Статические сайты с минимальной динамикой
-- Библиотеки компонентов без загрузки данных
-
-**Оба инструмента:**
-- Большинство современных приложений
-- Сложные UI с модальными окнами, боковыми панелями, уведомлениями
-- Приложения с аутентификацией и пользовательскими настройками
-
-> 💡 **Правило:** Если данные приходят с сервера — используйте TanStack Query. Если данные создаются и живут только в браузере — используйте Zustand.
-
----
+Небольшому приложению с одним API и без глобального UI-состояния хватает TanStack Query и локального `useState`. Статическому сайту без запросов Zustand тоже не нужен. В большинстве приложений с API и сложным интерфейсом используют оба инструмента.
 
 ## Миграция с RTK Query
 
-RTK Query — это слой для загрузки данных, встроенный в Redux Toolkit. TanStack Query может заменить RTK Query, предоставляя более гибкий и мощный API.
+RTK Query — слой кэширования запросов внутри Redux Toolkit. TanStack Query решает ту же задачу без Redux store и middleware: endpoint превращается в `queryKey` и `queryFn`, а mutation endpoint — в `useMutation`.
 
-### RTK Query
+| RTK Query | TanStack Query |
+|---|---|
+| `createApi` и `endpoints` | `useQuery` с `queryKey` и `queryFn` |
+| Инвалидация через теги | `invalidateQueries` по префиксу ключа |
+| `onQueryStarted` и `updateQueryData` | `onMutate` и `setQueryData` |
+| Автоматический refetch при фокусе | `refetchOnWindowFocus` и `staleTime` |
+
+В RTK Query описание API выглядит как набор endpoint'ов в одном объекте и подключается к store.
 
 ```jsx
-// api.js
 const api = createApi({
   baseQuery: fetchBaseQuery({ baseUrl: "/api" }),
   endpoints: (builder) => ({
     getUsers: builder.query({
       query: () => "/users",
-    }),
-    getUser: builder.query({
-      query: (id) => `/users/${id}`,
     }),
     createUser: builder.mutation({
       query: (body) => ({ url: "/users", method: "POST", body }),
@@ -1381,31 +786,12 @@ const api = createApi({
   }),
 });
 
-export const { useGetUsersQuery, useGetUserQuery, useCreateUserMutation } = api;
-
-// store.js
-export const store = configureStore({
-  reducer: { [api.reducerPath]: api.reducer },
-  middleware: (getDefaultMiddleware) =>
-    getDefaultMiddleware().concat(api.middleware),
-});
-
-// App.jsx
-<Provider store={store}>
-  <App />
-</Provider>
-
-// Component.jsx
-function UserList() {
-  const { data: users, isLoading } = useGetUsersQuery();
-  // ...
-}
+export const { useGetUsersQuery, useCreateUserMutation } = api;
 ```
 
-### TanStack Query (эквивалент)
+В TanStack Query те же операции описываются обычными хуками, а инвалидация вызывается в `onSuccess` мутации.
 
 ```jsx
-// hooks/useUsers.js
 export function useUsers() {
   return useQuery({
     queryKey: ["users"],
@@ -1413,325 +799,58 @@ export function useUsers() {
   });
 }
 
-// hooks/useUser.js
-export function useUser(id) {
-  return useQuery({
-    queryKey: ["user", id],
-    queryFn: () => fetch(`/api/users/${id}`).then((res) => res.json()),
-    enabled: !!id,
-  });
-}
-
-// hooks/useCreateUser.js
 export function useCreateUser() {
   const queryClient = useQueryClient();
-
   return useMutation({
-    mutationFn: (newUser) =>
-      fetch("/api/users", {
-        method: "POST",
-        body: JSON.stringify(newUser),
-      }).then((res) => res.json()),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["users"] });
-    },
+    mutationFn: (newUser) => api.post("/users", newUser),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ["users"] }),
   });
-}
-
-// App.jsx
-<QueryClientProvider client={queryClient}>
-  <App />
-</QueryClientProvider>
-
-// Component.jsx
-function UserList() {
-  const { data: users, isLoading } = useUsers();
-  // ...
 }
 ```
 
-Преимущества миграции на TanStack Query:
-- Нет зависимости от Redux
-- Более гибкий API
-- Лучшая поддержка TypeScript
-- Меньше бойлерплейта
-- Можно использовать вместе с Zustand для клиентского состояния
-
----
+Redux store для загрузки данных больше не нужен. Если на Redux Toolkit оставался другой клиентский код, его можно оставить или перевести на Zustand, а сетевой слой держать в TanStack Query.
 
 ## Лучшие практики
 
-### 1. Используйте стабильные queryKey
-
-Не создавайте новые массивы/объекты при каждом рендере:
-
-```jsx
-// ❌ Плохо: новый массив при каждом рендере
-function Component({ id }) {
-  const { data } = useQuery({
-    queryKey: ["user", id],
-    queryFn: () => fetchUser(id),
-  });
-}
-
-// ✅ Хорошо: вынесите константы или используйте useMemo
-const USER_KEY = "user";
-function Component({ id }) {
-  const { data } = useQuery({
-    queryKey: [USER_KEY, id],
-    queryFn: () => fetchUser(id),
-  });
-}
-```
-
-### 2. Используйте пользовательские хуки
-
-Инкапсулируйте логику загрузки данных в переиспользуемые хуки:
-
-```jsx
-// hooks/useUsers.js
-export function useUsers(filters = {}) {
-  return useQuery({
-    queryKey: ["users", filters],
-    queryFn: () => fetchUsers(filters),
-    staleTime: 5 * 60 * 1000,
-  });
-}
-
-// Использование
-function UserList() {
-  const { data: users, isLoading } = useUsers({ status: "active" });
-}
-```
-
-### 3. Настройте глобальные параметры
-
-Избегайте дублирования параметров в каждом запросе:
-
-```jsx
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 5 * 60 * 1000,       // 5 минут
-      gcTime: 10 * 60 * 1000,          // 10 минут
-      retry: 1,                        // 1 повторная попытка
-      refetchOnWindowFocus: false,     // Не обновлять при фокусе окна
-      refetchOnReconnect: true,        // Обновлять при восстановлении сети
-    },
-  },
-});
-```
-
-### 4. Используйте `enabled` для условных запросов
-
-```jsx
-// ✅ Запрос выполняется только если userId задан
-const { data: user } = useQuery({
-  queryKey: ["user", userId],
-  queryFn: () => fetchUser(userId),
-  enabled: !!userId,
-});
-```
-
-### 5. Инвалидируйте кэш после мутаций
-
-```jsx
-const mutation = useMutation({
-  mutationFn: createUser,
-  onSuccess: () => {
-    queryClient.invalidateQueries({ queryKey: ["users"] });
-  },
-});
-```
-
-### 6. Используйте `keepPreviousData` для пагинации
-
-```jsx
-const { data } = useQuery({
-  queryKey: ["items", page],
-  queryFn: () => fetchItems(page),
-  keepPreviousData: true, // Показывать предыдущие данные при изменении page
-});
-```
-
-### 7. Используйте DevTools в разработке
-
-```jsx
-<QueryClientProvider client={queryClient}>
-  <App />
-  <ReactQueryDevtools initialIsOpen={false} />
-</QueryClientProvider>
-```
-
----
+1. Ключ должен содержать все параметры из `queryFn` и состоять из сериализуемых значений. Новый массив на каждом рендере допустим, потому что ключ сравнивается по содержимому.
+2. Держи иерархию ключей по доменам: `["users", filters]` и `["user", id]`. Тогда инвалидация `["users"]` обновит списки, не задевая детальные записи.
+3. Создавай `QueryClient` один раз вне компонента и задавай общие `staleTime`, `gcTime`, `retry` и `refetchOnWindowFocus` в `defaultOptions`.
+4. Прячь ключи и инвалидацию в доменные хуки `useUsers`, `useCreateUser`, чтобы компоненты не собирали `queryKey` вручную.
+5. Не дублируй серверные данные в `useState` или Zustand. Читай их из `useQuery`, а локальное состояние держи для ввода пользователя и интерфейса.
+6. Используй `placeholderData: keepPreviousData` для пагинации и смены фильтров, а `enabled` — для запросов, у которых ещё нет зависимости.
 
 ## Антипаттерны
 
-### 1. Использование TanStack Query для клиентского состояния
-
-```jsx
-// ❌ Плохо: хранение UI-состояния в TanStack Query
-const { data: sidebarOpen } = useQuery({
-  queryKey: ["sidebar"],
-  queryFn: () => Promise.resolve(false),
-});
-
-// ✅ Хорошо: используйте Zustand для UI-состояния
-const useUIStore = create((set) => ({
-  sidebarOpen: false,
-  toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
-}));
-```
-
-### 2. Создание queryKey в render
-
-```jsx
-// ❌ Плохо: новый объект при каждом рендере
-function Component({ filters }) {
-  const { data } = useQuery({
-    queryKey: ["items", { ...filters }], // Новый объект
-    queryFn: () => fetchItems(filters),
-  });
-}
-
-// ✅ Хорошо: стабильная ссылка
-function Component({ filters }) {
-  const queryKey = useMemo(() => ["items", filters], [filters]);
-  const { data } = useQuery({
-    queryKey,
-    queryFn: () => fetchItems(filters),
-  });
-}
-```
-
-### 3. Отсутствие инвалидации кэша
-
-```jsx
-// ❌ Плохо: данные не обновляются после мутации
-const mutation = useMutation({
-  mutationFn: createUser,
-  // Нет onSuccess → кэш не инвалидируется
-});
-
-// ✅ Хорошо: инвалидация после мутации
-const mutation = useMutation({
-  mutationFn: createUser,
-  onSuccess: () => {
-    queryClient.invalidateQueries({ queryKey: ["users"] });
-  },
-});
-```
-
-### 4. Использование useEffect для загрузки данных
-
-```jsx
-// ❌ Плохо: ручная загрузка данных
-function Component() {
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    fetchData().then((data) => {
-      setData(data);
-      setLoading(false);
-    });
-  }, []);
-
-  return <div>{data?.name}</div>;
-}
-
-// ✅ Хорошо: используйте useQuery
-function Component() {
-  const { data, isLoading } = useQuery({
-    queryKey: ["data"],
-    queryFn: fetchData,
-  });
-
-  return <div>{data?.name}</div>;
-}
-```
-
-### 5. Игнорирование error state
-
-```jsx
-// ❌ Плохо: ошибка не обрабатывается
-function Component() {
-  const { data } = useQuery({
-    queryKey: ["data"],
-    queryFn: fetchData,
-  });
-
-  return <div>{data?.name}</div>; // data может быть undefined
-}
-
-// ✅ Хорошо: обработка ошибки
-function Component() {
-  const { data, isLoading, isError, error } = useQuery({
-    queryKey: ["data"],
-    queryFn: fetchData,
-  });
-
-  if (isLoading) return <Spinner />;
-  if (isError) return <ErrorMessage error={error} />;
-  return <div>{data.name}</div>;
-}
-```
-
-### 6. Использование TanStack Query без QueryClientProvider
-
-```jsx
-// ❌ Плохо: QueryClientProvider отсутствует
-function App() {
-  return <MyComponent />; // useQuery не будет работать
-}
-
-// ✅ Хорошо: QueryClientProvider оборачивает приложение
-const queryClient = new QueryClient();
-
-function App() {
-  return (
-    <QueryClientProvider client={queryClient}>
-      <MyComponent />
-    </QueryClientProvider>
-  );
-}
-```
-
----
+1. Загружать данные в `useEffect` с ручными `loading` и `error`. Это возвращает гонки состояний и лишает компоненты общего кэша.
+2. Хранить копию серверного списка в Zustand и синхронизировать её после мутаций вручную. Копии расходятся, если сервер изменился в другом месте.
+3. Рендерить `data.name` без проверки `isPending` и `isError`. До успешного ответа `data` может быть `undefined`.
+4. Строить `queryKey` без части параметров или класть в него несериализуемые объекты. Разные запросы попадут в одну запись, а одинаковые перестанут совпадать.
+5. Забывать обновить кэш после мутации. Если не обновить затронутые записи через `setQueryData`, вызывай `invalidateQueries` в `onSuccess`.
+6. Создавать `QueryClient` внутри компонента или вызывать `useQuery` без `QueryClientProvider`. Кэш будет теряться при каждом рендере или хук выбросит ошибку.
+7. Хранить UI-состояние вроде открытой модалки в `useQuery`. Для этого достаточно `useState` или Zustand.
 
 ## Ключевые тезисы для интервью
 
-- TanStack Query управляет серверным состоянием: загрузка, кэширование, дедупликация и синхронизация с сервером. `queryKey` — уникальный идентификатор запроса для кэширования, дедупликации и инвалидации.
-- `staleTime` определяет, сколько данные считаются свежими; `gcTime` — сколько кэш живёт в памяти после отписки всех компонентов. Кэш хранится в RAM; `persistQueryClient` сохраняет его в localStorage между перезагрузками.
-- `useMutation` для POST/PUT/DELETE: `onMutate` реализует оптимистичные обновления, `onError` + `onSettled` — откат при ошибке. `invalidateQueries` помечает запросы устаревшими и запускает повторный fetch при фокусе, реконнекте или монтировании.
-- `useInfiniteQuery` обеспечивает бесконечную прокрутку с курсором через `getNextPageParam`; `enabled: !!id` — условные запросы, выполняющиеся только при наличии зависимости.
-- `queryFn` должна вернуть данные или выбросить ошибку — иначе TanStack Query не обработает состояние ошибки корректно.
-- TanStack Query и Zustand не заменяют друг друга: первый — для серверного состояния (кэш, мутации, пагинация), второй — для UI-состояния (модалки, корзина, аутентификация).
+- `queryKey` — массив, который хэшируется по содержимому и задаёт запись кэша, дедупликацию и префиксную инвалидацию. Он должен быть сериализуемым и включать все параметры `queryFn`.
+- `status` отвечает за данные (`pending`, `error`, `success`), а `fetchStatus` — за сетевой запрос (`fetching`, `paused`, `idle`). При фоновом обновлении `status` остаётся `success`, а `isLoading` равен `false`.
+- `staleTime` задаёт свежесть данных и не запускает запрос по таймеру; `gcTime` отсчитывается после отписки последнего компонента и удаляет запись из памяти. `persistQueryClient` сохраняет кэш между перезагрузками.
+- В `useMutation` `onMutate` сохраняет снимок кэша и применяет оптимистичное изменение, `onError` откатывает его, а `onSettled` инвалидирует запрос после любого исхода.
+- `invalidateQueries` сразу перезапрашивает активные запросы и помечает неактивные устаревшими; `enabled: false` не даёт запросу стартовать до появления зависимости.
+- В Next.js App Router Server Component наполняет `QueryClient`, созданный на запрос, `dehydrate` сериализует успешные запросы, а `HydrationBoundary` вносит их в клиентский кэш. Кэш RSC payload и TanStack Query живут отдельно, поэтому после мутации нужны и `revalidateTag`/`updateTag`, и `invalidateQueries`.
+- TanStack Query хранит серверное состояние, Zustand — клиентское UI-состояние; дублировать одни и те же данные в обоих инструментах не нужно.
 
 ## Заключение
 
-TanStack Query — это **мощная и гибкая библиотека** для управления серверным состоянием в JavaScript-приложениях. Она решает проблемы ручного управления загрузкой данных, кэшированием, мутациями и оптимистичными обновлениями, предоставляя декларативный API на основе хуков.
+TanStack Query держит серверные данные в одном кэше и синхронизирует их через ключи, мутации и инвалидацию. Клиентское UI-состояние оставляй в Zustand или локальном `useState`, чтобы не смешивать два источника истины.
 
-**Ключевые преимущества:**
-- Автоматическое кэширование и дедупликация запросов
-- Фоновое обновление данных
-- Встроенная поддержка пагинации и бесконечной прокрутки
-- Оптимистичные обновления из коробки
-- Инвалидация кэша после мутаций
-- Отличная поддержка TypeScript
-- DevTools для отладки
+## Полезные ссылки
 
-**Когда использовать:**
-- Загрузка данных с API
-- Кэширование и инвалидация
-- Мутации с оптимистичными обновлениями
-- Пагинация и бесконечная прокрутка
-- Фоновое обновление данных
-
-**Когда использовать Zustand:**
-- Глобальное UI-состояние (модальные окна, боковые панели)
-- Состояние форм
-- Корзина, аутентификация, настройки
-- Любое состояние, не связанное с сервером
-
-**Рекомендуемый паттерн:** Используйте TanStack Query для серверного состояния и [Zustand](./zustand.md) для клиентского состояния. Вместе они заменяют Redux в большинстве современных приложений.
+- [TanStack Query: Overview](https://tanstack.com/query/latest/docs/framework/react/overview)
+- [Query Keys](https://tanstack.com/query/latest/docs/framework/react/guides/query-keys)
+- [Mutations](https://tanstack.com/query/latest/docs/framework/react/guides/mutations)
+- [Optimistic Updates](https://tanstack.com/query/latest/docs/framework/react/guides/optimistic-updates)
+- [Query Invalidation](https://tanstack.com/query/latest/docs/framework/react/guides/query-invalidation)
+- [Advanced Server Rendering](https://tanstack.com/query/latest/docs/framework/react/guides/advanced-ssr)
+- [Next.js: Caching](https://nextjs.org/docs/app/getting-started/caching)
+- [Next.js: Revalidating](https://nextjs.org/docs/app/getting-started/revalidating)

@@ -2,26 +2,30 @@
 title: "Zustand: стор без бойлерплейта, селекторы, middleware"
 section: react
 stacks: ["react"]
-description: "Zustand: глобальное состояние без провайдеров и бойлерплейта. Селекторы, persist-middleware, DevTools и интеграция с TanStack Query."
+description: "Zustand хранит клиентское состояние без провайдеров: create, селекторы, persist, Immer и граница с TanStack Query."
 order: 19
 tags: ["zustand", "state-management", "selectors", "persist", "middleware"]
 questions:
-  - "Как паттерн create(set, get) в Zustand устраняет необходимость в провайдерах и чем это отличается от Context или Redux"
-  - "Почему в Zustand обязательны селекторы для подписки на часть состояния и как они предотвращают лишние ре-рендеры"
-  - "Как set() обеспечивает иммутабельные обновления и как persist middleware с partialize сохраняет только нужные поля"
-  - "Когда стоит разделять одно хранилище на несколько доменных и какие проблемы это решает"
-  - "Как Immer middleware меняет правила обновления состояния и чем Zustand отличается от Redux Toolkit"
+  - "Как create возвращает хук без провайдера и чем такой стор отличается от Context и Redux"
+  - "Почему useStore(state => state.field) перерисовывает компонент только при изменении поля и когда нужен useShallow"
+  - "Что делает set с объектом состояния и почему прямая мутация через getState() не обновляет компоненты"
+  - "Как persist с partialize сохраняет только часть состояния и что происходит при гидратации"
+  - "Как Immer middleware меняет обновление вложенного состояния и чем это отличается от Redux Toolkit"
+  - "Когда разделять стор на слайсы и несколько хранилищ и почему серверные данные не хранят в Zustand"
 answers:
-  - "create(set, get) возвращает хук, подключаемый без `<Provider>`: состояние живёт в хранилище вне дерева React и доступно отовсюду через useStore.getState(); в отличие от Context (перерендер всех потребителей) и Redux (единый стор с провайдером), каждый стор независим и не требует обёрток."
-  - "Без селектора `useStore()` компонент подписывается на всё хранилище и перерендеривается при любом изменении; `useStore(state => state.field)` подписывает его только на нужную часть, и ре-рендер происходит лишь при изменении этого значения."
-  - "set() принимает новый объект или функцию от текущего state и требует иммутабельности — прямая мутация через getState().push не вызывает перерендер; persist middleware сохраняет состояние в localStorage, а partialize указывает, какие именно поля записывать, например только token."
-  - "Разделение на доменные хранилища (useAuthStore, useCartStore, useUIStore) решает проблему монолитного стора: компонент подписывается только на свой домен, меньше лишних ре-рендеров, проще тестировать и масштабировать."
-  - "immer middleware позволяет мутировать вложенные объекты через черновики (state.user.profile.settings.notifications = enabled), автоматически создавая иммутабельное обновление; в отличие от Redux Toolkit, Zustand не требует Provider и configureStore, а middleware оборачивает конкретный стор, а не глобальную систему."
+  - "create((set, get) => ({...})) создаёт стор вне дерева React и возвращает хук, который читает его через useSyncExternalStore без <Provider>. В отличие от Context, где новое значение перерисовывает всех потребителей, и Redux с единым стором и провайдером, каждый Zustand-стор независим, а его состояние доступно через useStore.getState()."
+  - "По умолчанию Zustand сравнивает результат селектора через Object.is, поэтому подписка на примитив или стабильную ссылку перерисовывает компонент только при изменении выбранного значения. Если селектор создаёт новый объект или массив на каждом вызове, нужен useShallow из zustand/react/shallow, иначе Object.is увидит новую ссылку и ре-рендер случится на каждом обновлении."
+  - "set поверхностно сливает переданные поля с текущим состоянием или принимает функцию state => patch и уведомляет подписчиков только при изменении ссылки на состоянии; прямая мутация массива в getState() оставляет ссылку прежней, поэтому подписчики не узнают об изменении. Для вложенных объектов возвращают новый объект на каждом уровне или подключают Immer."
+  - "persist сериализует выбранное состояние в localStorage или другое хранилище и при старте синхронизирует его обратно; partialize ограничивает запись нужными полями, например только token. Гидратация асинхронна для асинхронных хранилищ, поэтому её завершение отслеживают через onRehydrateStorage."
+  - "Immer middleware даёт set(state => { state.user.settings.notifications = enabled }) с черновиком, из которого получается иммутабельный снимок. Redux Toolkit встраивает Immer в createSlice и добавляет глобальный стор, actions, Provider и configureStore; Zustand оборачивает middleware только конкретный стор и не требует ни Provider, ни action-типов."
+  - "Несколько независимых сторов вроде useAuthStore и useUIStore изолируют домены: изменение корзины не задевает подписчиков темы, а тестировать и удалять такой стор проще. Слайсы нужны, когда части большого стора связаны общими действиями и должны жить в одном объекте; серверные данные остаются в TanStack Query, потому что им нужны кэш, инвалидация и дедупликация."
 ---
 
 # Zustand: стор без бойлерплейта, селекторы, middleware
 
-Управление глобальным состоянием в React традиционно требовало Redux с его провайдерами, редукторами и экшенами. Zustand предлагает альтернативу: один хук create, никаких провайдеров и полный доступ к состоянию из любой точки приложения. Библиотека весит около 1 КБ и хорошо сочетается с TanStack Query для серверных данных. В статье разобраны ключевые концепции, паттерны применения и миграция с Redux.
+Zustand — библиотека клиентского состояния для React: стор создаётся функцией `create`, возвращает хук и не требует `<Provider>`. В приложении он обычно хранит открытые панели, черновики форм, корзину и настройки, пока серверные данные остаются в TanStack Query.
+
+Механизм строится на `create`, `set` и `get` вне дерева React, селекторах с сравнением через `Object.is` и `useShallow` для составных значений. Middleware `persist`, `devtools` и `immer`, миграция с Redux и разделение хранилищ по доменам показывают, как это применяется в приложении.
 
 ## Содержание
 
@@ -38,12 +42,13 @@ answers:
 11. [Шпаргалка: Zustand ↔ Pinia](#шпаргалка-zustand--pinia)
 12. [Ключевые тезисы для интервью](#ключевые-тезисы-для-интервью)
 13. [Заключение](#заключение)
+14. [Полезные ссылки](#полезные-ссылки)
 
 ---
 
 ## Что такое Zustand
 
-Zustand — это **минималистичная библиотека управления состоянием** для React (и не только). Название происходит от немецкого «Zustand» — «состояние». Она предоставляет простой API для создания глобального состояния без бойлерплейта, провайдеров и обёрток.
+Zustand — небольшой стейт-менеджер с API из одного хука. Стор живёт в замыкании `create` и не привязан к дереву компонентов, поэтому его можно читать из обработчиков событий, утилит и других сторов.
 
 ```jsx
 import { create } from "zustand";
@@ -61,256 +66,86 @@ function Counter() {
 }
 ```
 
-Ключевые особенности Zustand:
-- **Нет провайдеров** — не нужно оборачивать приложение в `<Provider>`.
-- **Минимальный бойлерплейт** — один хук `create` для создания хранилища.
-- **Селекторы** — компоненты подписываются только на нужные части состояния.
-- **Работает вне React** — доступ к состоянию из любого места (обработчики событий, утилиты, middleware).
-- **Размер** — ~1 KB (minified + gzipped).
-
-> 💡 **Pinia:** Философски Pinia — это «Zustand для Vue». Обе библиотеки появились как ответ на избыточный бойлерплейт «официальных» решений (Redux/Vuex). Ключевое архитектурное различие: Zustand — это один хук `create`, а Pinia использует `defineStore` с явным разделением на `state`/`getters`/`actions`. В Zustand состояние и действия «плоские» — и то и другое просто свойства объекта.
-
----
+`create` возвращает хук `useCounterStore`, которому передают селектор. Компонент перерисовывается, когда меняется выбранное селектором значение, а не весь объект состояния. Название библиотеки происходит от немецкого Zustand — «состояние»; размер сборки около 1 КБ в gzip.
 
 ## Какую проблему решает Zustand
 
-### Проблема 1: Prop Drilling
+### Prop drilling
 
-Без глобального состояния данные приходится передавать через множество промежуточных компонентов:
+Если состояние живёт в `App`, тему или пользователя приходится передавать через каждый промежуточный компонент. Стор решает это тем, что любой компонент импортирует хук и берёт нужное поле, а пропсы остаются для локальных данных.
 
-```jsx
-// ❌ Prop drilling: тема передаётся через 5 уровней
-function App() {
-  const [theme, setTheme] = useState("light");
-  return <Layout theme={theme} setTheme={setTheme} />;
-}
+### Бойлерплейт Redux
 
-function Layout({ theme, setTheme }) {
-  return <Header theme={theme} setTheme={setTheme} />;
-}
+Классический Redux требует констант, action creators, reducer со `switch` и обёртки `<Provider>`. Redux Toolkit сокращает шаблон через `createSlice`, но оставляет глобальный стор, провайдер и модель экшенов. В Zustand действие — обычная функция в объекте состояния, которая вызывает `set`, поэтому для счётчика хватает нескольких строк.
 
-function Header({ theme, setTheme }) {
-  return <Nav theme={theme} setTheme={setTheme} />;
-}
+### Context и частые обновления
 
-// ... и так далее
-```
-
-Zustand решает это, предоставляя глобальное хранилище, доступное из любого компонента:
+`Context` сравнивает значение по ссылке и уведомляет всех потребителей, поэтому объект `{ count, setCount }`, созданный в `App`, перерисовывает и `Counter`, и `AnotherComponent`. Zustand подписывает каждый компонент на свой селектор и сравнивает результат через `Object.is`.
 
 ```jsx
-// ✅ Zustand: доступ к состоянию без пробрасывания пропсов
-const useThemeStore = create((set) => ({
-  theme: "light",
-  toggleTheme: () => set((state) => ({
-    theme: state.theme === "light" ? "dark" : "light"
-  })),
-}));
-
-function Header() {
-  const theme = useThemeStore((state) => state.theme);
-  const toggleTheme = useThemeStore((state) => state.toggleTheme);
-  return <button onClick={toggleTheme}>Current: {theme}</button>;
-}
-```
-
-### Проблема 2: Избыточный бойлерплейт Redux
-
-Redux требует определения действий, редукторов, создателей действий, типов (в TypeScript) и обёртки в `<Provider>`:
-
-```jsx
-// ❌ Redux: много бойлерплейта для простого счётчика
-// actions.js
-export const INCREMENT = "INCREMENT";
-export const increment = () => ({ type: INCREMENT });
-
-// reducers.js
-export const counterReducer = (state = 0, action) => {
-  switch (action.type) {
-    case INCREMENT: return state + 1;
-    default: return state;
-  }
-};
-
-// store.js
-export const store = createStore(counterReducer);
-
-// App.jsx
-<Provider store={store}>
-  <App />
-</Provider>
-
-// Counter.jsx
-const count = useSelector((state) => state);
-const dispatch = useDispatch();
-dispatch(increment());
-```
-
-Zustand упрощает это до нескольких строк:
-
-```jsx
-// ✅ Zustand: тот же счётчик без бойлерплейта
-const useCounterStore = create((set) => ({
-  count: 0,
-  increment: () => set((state) => ({ count: state.count + 1 })),
-}));
-
-function Counter() {
-  const count = useCounterStore((state) => state.count);
-  const increment = useCounterStore((state) => state.increment);
-  return <button onClick={increment}>Count: {count}</button>;
-}
-```
-
-> 💡 **Pinia:** Та же философия — избавление от бойлерплейта. Сравните:
-> ```js
-> // Vuex (старый способ) — actions, mutations, commit, dispatch...
-> // Pinia — один defineStore:
-> export const useCounterStore = defineStore('counter', {
->   state: () => ({ count: 0 }),
->   actions: { increment() { this.count++ } },
-> });
-> ```
-> Pinia сделала для Vue то же, что Zustand для React: убрала прослойку mutations/action-types и позволила мутировать состояние напрямую.
-
-### Проблема 3: Контекст для высокочастотных обновлений
-
-React Context не оптимизирован для частых обновлений — при изменении значения все потребители контекста перерендериваются:
-
-```jsx
-// ❌ Context: все потребители перерендериваются при каждом изменении
-const CounterContext = createContext();
-
-function App() {
-  const [count, setCount] = useState(0);
-  return (
-    <CounterContext value={{ count, setCount }}>
-      <Counter />
-      <AnotherComponent />
-    </CounterContext>
-  );
-}
-
-function Counter() {
-  const { count } = use(CounterContext); // Перерендер при каждом изменении count
-  return <div>{count}</div>;
-}
-```
-
-Zustand использует селекторы, позволяя компонентам подписываться только на нужные части состояния:
-
-```jsx
-// ✅ Zustand: перерендер только при изменении нужного значения
 const useCounterStore = create((set) => ({
   count: 0,
   name: "Counter",
   increment: () => set((state) => ({ count: state.count + 1 })),
-  setName: (name) => set({ name }),
 }));
 
 function Counter() {
   const count = useCounterStore((state) => state.count);
-  // ✅ Перерендер только при изменении count, не name
   return <div>{count}</div>;
 }
 ```
 
-> 💡 **Pinia:** Во Vue этой проблемы нет благодаря системе реактивности Vue — изменение reactive-объекта автоматически отслеживается на уровне отдельных свойств. В Pinia компонент, читающий `store.count`, не перерендерится при изменении `store.name`. Поэтому Pinia не нуждается в селекторах — достаточно деструктуризации через `storeToRefs()`.
-
----
+`Counter` перерисуется при изменении `count`, но не при изменении `name`. Подписка `useCounterStore()` без селектора вернёт весь объект и подпишет компонент на любое обновление.
 
 ## Ключевые понятия
 
-### Хранилище (Store)
+### Стор, `set` и `get`
 
-Хранилище — это объект, содержащий состояние и действия для его обновления. Создаётся с помощью `create`:
+`create` принимает функцию `(set, get) => state`. `set` поверхностно сливает переданные поля с текущим состоянием, а если передать функцию — получает актуальный state и использует возвращённый объект как патч. `get` читает состояние в момент вызова действия и не создаёт подписку.
 
 ```jsx
-import { create } from "zustand";
-
 const useStore = create((set, get) => ({
-  // Состояние
   user: null,
   theme: "light",
-  
-  // Действия
   setUser: (user) => set({ user }),
-  setTheme: (theme) => set({ theme }),
-  
-  // Доступ к текущему состоянию через get()
   resetUser: () => {
-    const currentUser = get().user;
-    console.log("Resetting user:", currentUser);
+    const previous = get().user;
+    console.log("Reset user:", previous?.name);
     set({ user: null });
   },
 }));
 ```
 
-> 💡 **Pinia:** `defineStore` явно разделяет `state`, `getters` и `actions`:
-> ```js
-> export const useStore = defineStore('main', {
->   state: () => ({ user: null, theme: 'light' }),
->   actions: {
->     setUser(user) { this.user = user; },
->     resetUser() {
->       console.log('Resetting user:', this.user);
->       this.user = null;
->     },
->   },
-> });
-> ```
-> В Zustand `get()` — аналог доступа к `this` внутри Pinia-actions. Оба подхода позволяют читать текущее состояние в действиях без подписки компонента.
+`setUser` заменяет только поле `user`, остальные свойства сохраняются. `resetUser` читает текущее значение через `get`, логирует его и сбрасывает поле; компоненты при этом не подписываются на `get`.
 
-### Селекторы
+### Селекторы и сравнение
 
-Селекторы позволяют компонентам подписываться только на нужные части состояния, предотвращая ненужные рендеры:
+Селектор — функция `state => value`, результат которой сравнивается с предыдущим через `Object.is`. Примитивы и стабильные ссылки работают без лишних рендеров; если селектор каждый раз собирает новый объект, `Object.is` видит новую ссылку на каждом обновлении. Для выбора нескольких полей есть `useShallow` из `zustand/react/shallow`, который сравнивает результат поверхностно.
 
 ```jsx
-function UserProfile() {
-  // ✅ Подписка только на user
-  const user = useStore((state) => state.user);
-  return <div>{user?.name}</div>;
-}
+import { useShallow } from "zustand/react/shallow";
 
-function ThemeToggle() {
-  // ✅ Подписка только на theme
-  const theme = useStore((state) => state.theme);
-  const setTheme = useStore((state) => state.setTheme);
-  return <button onClick={() => setTheme("dark")}>{theme}</button>;
+function AccountSummary() {
+  const { user, theme } = useStore(
+    useShallow((state) => ({ user: state.user, theme: state.theme }))
+  );
+  return <div>{user?.name ?? "Гость"} · {theme}</div>;
 }
 ```
 
-Без селекторов компонент перерендеривается при любом изменении хранилища:
+`useShallow` перерисует компонент только когда изменится хотя бы одно из выбранных полей. Два отдельных хука `useStore((state) => state.user)` и `useStore((state) => state.theme)` дают тот же эффект без обёртки.
+
+### Иммутабельность и Immer
+
+Zustand сравнивает состояние и результат селектора по ссылке, поэтому обновление должно создавать новые объекты и массивы. `set` не отслеживает мутации: если изменить `state.items.push(item)` и не вернуть новый массив, подписчики не увидят изменения. Immer middleware превращает запись в черновик в иммутабельное обновление.
 
 ```jsx
-function BadComponent() {
-  // ❌ Перерендер при любом изменении хранилища
-  const store = useStore();
-  return <div>{store.user?.name}</div>;
-}
-```
-
-> 💡 **Pinia:** Селекторы — чисто React-концепция, порождённая отсутствием встроенной реактивности. В Pinia вы просто обращаетесь к `store.count` напрямую, и Vue сам отслеживает зависимости. Аналог селекторов в Pinia — геттеры (`getters`), но они нужны для вычисляемых значений, а не для подписки.
-
-### Immer для неизменяемости
-
-Zustand по умолчанию поддерживает Immer для удобного обновления вложенных объектов:
-
-```jsx
-import { create } from "zustand";
 import { immer } from "zustand/middleware/immer";
 
-const useStore = create(
+const useProfileStore = create(
   immer((set) => ({
-    user: {
-      profile: {
-        name: "Alice",
-        settings: { notifications: true },
-      },
-    },
-    
-    // ✅ Мутации разрешены благодаря Immer
-    updateNotification: (enabled) =>
+    user: { profile: { settings: { notifications: true } } },
+    setNotifications: (enabled) =>
       set((state) => {
         state.user.profile.settings.notifications = enabled;
       }),
@@ -318,871 +153,292 @@ const useStore = create(
 );
 ```
 
-> 💡 **Pinia:** Во Vue мутации «из коробки» являются стандартным паттерном. Immer для Zustand — это «костыль», добавляющий поведение, которое в Pinia работает нативно благодаря Vue-реактивности. В Pinia вы можете написать `this.user.profile.settings.notifications = enabled` прямо в экшене без всяких прослоек.
+Внутри `set` можно присваивать значения вложенным полям: Immer записывает изменения в черновик и возвращает новый снимок с сохранёнными ссылками на неизменённые ветки. Без Immer то же обновление выглядит как цепочка спредов на каждом уровне.
 
 ### Middleware
 
-Zustand поддерживает middleware для расширения функциональности:
+Middleware оборачивает функцию-инициализатор стора и меняет `set`, `get` или добавляет служебные методы. `persist` сохраняет состояние в хранилище браузера, `devtools` подключает Redux DevTools, `immer` включает мутации черновика, `subscribeWithSelector` расширяет `subscribe` селектором. `combine` соединяет готовый объект начального состояния с функцией, возвращающей действия.
 
-```jsx
-import { create } from "zustand";
-import { persist, devtools, logger } from "zustand/middleware";
-
-const useStore = create(
-  devtools(
-    persist(
-      (set) => ({
-        count: 0,
-        increment: () => set((state) => ({ count: state.count + 1 })),
-      }),
-      { name: "counter-storage" } // Сохранение в localStorage
-    )
-  )
-);
-```
-
-Популярные middleware:
-- `persist` — сохранение состояния в localStorage/sessionStorage
-- `devtools` — интеграция с Redux DevTools
-- `logger` — логирование изменений состояния
-- `immer` — поддержка мутаций через Immer
-- `combine` — объединение нескольких хранилищ
-
-> 💡 **Pinia:** В Pinia аналог middleware — **плагины** (`pinia.use(...)`). Они также позволяют добавить персистентность (через `pinia-plugin-persistedstate`), логирование, или DevTools-интеграцию. Отличие: плагины Pinia применяются глобально ко всем сторам, а middleware Zustand оборачивает конкретный стор.
-
----
+Каждый middleware применяется к конкретному стору, а не ко всему приложению. Порядок обёрток важен, потому что внешний middleware видит вызовы внутреннего.
 
 ## Базовое использование
 
-### Создание хранилища
+### Стор и компоненты
+
+Стор аутентификации хранит пользователя и токен, а `login` вызывает API и одним `set` обновляет связанные поля. Компонент подписывается на нужные селекторы.
 
 ```jsx
 import { create } from "zustand";
 
 const useAuthStore = create((set) => ({
-  // Состояние
   user: null,
+  token: null,
   isAuthenticated: false,
-  
-  // Действия
   login: async (credentials) => {
-    const user = await api.login(credentials);
-    set({ user, isAuthenticated: true });
+    const { user, token } = await api.login(credentials);
+    set({ user, token, isAuthenticated: true });
   },
-  
-  logout: () => {
-    set({ user: null, isAuthenticated: false });
-  },
+  logout: () => set({ user: null, token: null, isAuthenticated: false }),
 }));
-```
 
-### Использование в компонентах
-
-```jsx
 function LoginPage() {
   const login = useAuthStore((state) => state.login);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
-  
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    const formData = new FormData(e.target);
-    await login({
-      email: formData.get("email"),
-      password: formData.get("password"),
-    });
-  };
-  
   if (isAuthenticated) return <Redirect to="/dashboard" />;
-  
-  return (
-    <form onSubmit={handleSubmit}>
-      <input name="email" type="email" />
-      <input name="password" type="password" />
-      <button type="submit">Login</button>
-    </form>
-  );
-}
-
-function UserProfile() {
-  const user = useAuthStore((state) => state.user);
-  const logout = useAuthStore((state) => state.logout);
-  
-  return (
-    <div>
-      <h1>{user?.name}</h1>
-      <button onClick={logout}>Logout</button>
-    </div>
-  );
+  return <button onClick={() => login(credentials)}>Войти</button>;
 }
 ```
+
+`login` остаётся обычной async-функцией: Zustand не требует обёрток вроде thunk. Пока промис не завершился, состояние не меняется, а после ответа один `set` обновляет `user`, `token` и `isAuthenticated`.
 
 ### Доступ вне React
 
-Zustand позволяет работать с состоянием вне компонентов React:
+У стора есть методы `getState`, `setState` и `subscribe` для кода вне компонентов. Они работают с тем же состоянием, что и хук, поэтому токен можно прочитать в interceptor, а подписку использовать в утилите.
 
 ```jsx
-// Утилиты, обработчики событий, middleware
 import { useAuthStore } from "./stores/auth";
 
-function setupInterceptors() {
-  axios.interceptors.request.use((config) => {
-    const user = useAuthStore.getState().user;
-    if (user) {
-      config.headers.Authorization = `Bearer ${user.token}`;
-    }
-    return config;
-  });
-}
+axios.interceptors.request.use((config) => {
+  const token = useAuthStore.getState().token;
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
 
-// Обработчик события вне компонента
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden) {
-    useAuthStore.getState().logout();
-  }
+const unsubscribe = useAuthStore.subscribe((state) => {
+  console.log("auth changed", state.isAuthenticated);
 });
 ```
 
-> 💡 **Pinia:** В Pinia доступ вне компонентов ещё проще — вы просто импортируете `useAuthStore()` и вызываете её. Никакого `getState()` не нужно, потому что Pinia-стор сам по себе является реактивным объектом. `useAuthStore.getState()` в Zustand ≈ `useAuthStore().$state` в Pinia.
-
----
+`getState` возвращает снимок без подписки, `setState` обновляет состояние напрямую, а `subscribe` вызывает колбэк при каждом изменении и возвращает функцию отписки. Для чтения в React Server Components глобальный стор не используют: модульное состояние на сервере разделяется между запросами.
 
 ## Сценарии применения
 
-### 1. Глобальное UI-состояние
+### UI-состояние
 
-Zustand идеально подходит для состояния, которое должно быть доступно во всём приложении:
+Модалки, боковая панель и уведомления нужны разным частям интерфейса. Стор хранит их вместе, но компоненты подписываются на отдельные поля и не перерисовываются от чужих изменений.
 
 ```jsx
-import { create } from "zustand";
-
 const useUIStore = create((set) => ({
-  // Модальные окна
-  modals: {
-    login: false,
-    settings: false,
-    confirm: false,
-  },
-  
-  openModal: (modal) => set((state) => ({
-    modals: { ...state.modals, [modal]: true },
-  })),
-  
-  closeModal: (modal) => set((state) => ({
-    modals: { ...state.modals, [modal]: false },
-  })),
-  
-  // Боковая панель
+  modals: { login: false, settings: false },
   sidebarOpen: false,
+  openModal: (name) => set((state) => ({
+    modals: { ...state.modals, [name]: true },
+  })),
   toggleSidebar: () => set((state) => ({
     sidebarOpen: !state.sidebarOpen,
   })),
-  
-  // Уведомления
-  notifications: [],
-  addNotification: (notification) => set((state) => ({
-    notifications: [...state.notifications, notification],
-  })),
-  removeNotification: (id) => set((state) => ({
-    notifications: state.notifications.filter((n) => n.id !== id),
-  })),
 }));
 
-// Использование
 function Header() {
-  const openModal = useUIStore((state) => state.openModal);
   const sidebarOpen = useUIStore((state) => state.sidebarOpen);
   const toggleSidebar = useUIStore((state) => state.toggleSidebar);
-  
-  return (
-    <header>
-      <button onClick={toggleSidebar}>
-        {sidebarOpen ? "Close" : "Open"} Sidebar
-      </button>
-      <button onClick={() => openModal("login")}>Login</button>
-    </header>
-  );
+  return <button onClick={toggleSidebar}>{sidebarOpen ? "Закрыть" : "Открыть"}</button>;
 }
 ```
 
-### 2. Состояние формы
+`openModal` создаёт новый объект `modals`, чтобы подписчики на `modals` увидели изменение. `Header` зависит только от `sidebarOpen`, поэтому открытие модалки его не перерисовывает.
 
-Для сложных форм с множеством полей и валидацией:
+### Корзина
 
-```jsx
-import { create } from "zustand";
-
-const useFormStore = create((set) => ({
-  values: {
-    name: "",
-    email: "",
-    password: "",
-  },
-  
-  errors: {},
-  
-  touched: {},
-  
-  setValue: (field, value) => set((state) => ({
-    values: { ...state.values, [field]: value },
-    touched: { ...state.touched, [field]: true },
-  })),
-  
-  setErrors: (errors) => set({ errors }),
-  
-  validate: () => {
-    const errors = {};
-    const { values } = useStore.getState();
-    
-    if (!values.name) errors.name = "Name is required";
-    if (!values.email) errors.email = "Email is required";
-    if (!values.password) errors.password = "Password is required";
-    
-    set({ errors });
-    return Object.keys(errors).length === 0;
-  },
-  
-  reset: () => set({
-    values: { name: "", email: "", password: "" },
-    errors: {},
-    touched: {},
-  }),
-}));
-
-function RegistrationForm() {
-  const values = useFormStore((state) => state.values);
-  const errors = useFormStore((state) => state.errors);
-  const touched = useFormStore((state) => state.touched);
-  const setValue = useFormStore((state) => state.setValue);
-  const validate = useFormStore((state) => state.validate);
-  
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (validate()) {
-      // Отправка формы
-    }
-  };
-  
-  return (
-    <form onSubmit={handleSubmit}>
-      <input
-        name="name"
-        value={values.name}
-        onChange={(e) => setValue("name", e.target.value)}
-      />
-      {touched.name && errors.name && <span>{errors.name}</span>}
-      
-      <input
-        name="email"
-        type="email"
-        value={values.email}
-        onChange={(e) => setValue("email", e.target.value)}
-      />
-      {touched.email && errors.email && <span>{errors.email}</span>}
-      
-      <button type="submit">Register</button>
-    </form>
-  );
-}
-```
-
-### 3. Состояние корзины (E-commerce)
+Корзина хранит товары и обновляет их иммутабельно: поиск существующей позиции, `map` с новым количеством и `filter` при удалении.
 
 ```jsx
-import { create } from "zustand";
-import { persist } from "zustand/middleware";
-
-const useCartStore = create(
-  persist(
-    (set, get) => ({
-      items: [],
-      
-      addItem: (product) => set((state) => {
-        const existing = state.items.find((i) => i.id === product.id);
-        if (existing) {
-          return {
-            items: state.items.map((i) =>
-              i.id === product.id ? { ...i, quantity: i.quantity + 1 } : i
-            ),
-          };
-        }
-        return { items: [...state.items, { ...product, quantity: 1 }] };
-      }),
-      
-      removeItem: (productId) => set((state) => ({
-        items: state.items.filter((i) => i.id !== productId),
-      })),
-      
-      updateQuantity: (productId, quantity) => set((state) => ({
-        items: state.items.map((i) =>
-          i.id === productId ? { ...i, quantity } : i
+const useCartStore = create((set) => ({
+  items: [],
+  addItem: (product) => set((state) => {
+    const existing = state.items.find((item) => item.id === product.id);
+    if (existing) {
+      return {
+        items: state.items.map((item) =>
+          item.id === product.id
+            ? { ...item, quantity: item.quantity + 1 }
+            : item
         ),
-      })),
-      
-      clearCart: () => set({ items: [] }),
-      
-      // Вычисляемые значения
-      get totalItems() {
-        return get().items.reduce((sum, i) => sum + i.quantity, 0);
-      },
-      
-      get totalPrice() {
-        return get().items.reduce((sum, i) => sum + i.price * i.quantity, 0);
-      },
-    }),
-    { name: "cart-storage" } // Сохранение в localStorage
-  )
-);
-
-function CartIcon() {
-  const totalItems = useCartStore((state) => state.items.length);
-  return <span>Cart ({totalItems})</span>;
-}
-
-function CartPage() {
-  const items = useCartStore((state) => state.items);
-  const removeItem = useCartStore((state) => state.removeItem);
-  const updateQuantity = useCartStore((state) => state.updateQuantity);
-  
-  return (
-    <div>
-      {items.map((item) => (
-        <div key={item.id}>
-          <h3>{item.name}</h3>
-          <p>Price: ${item.price}</p>
-          <input
-            type="number"
-            value={item.quantity}
-            onChange={(e) => updateQuantity(item.id, Number(e.target.value))}
-          />
-          <button onClick={() => removeItem(item.id)}>Remove</button>
-        </div>
-      ))}
-    </div>
-  );
-}
+      };
+    }
+    return { items: [...state.items, { ...product, quantity: 1 }] };
+  }),
+  clearCart: () => set({ items: [] }),
+}));
 ```
 
-### 4. Состояние аутентификации
+Каждое действие возвращает новый массив `items`, поэтому селектор `state.items` замечает изменение. Общую сумму считают в компоненте или через `useMemo` по `items`, не сохраняя производное значение в сторе.
+
+### Настройки и persist
+
+Тема и язык переживают перезагрузку, если стор обёрнут в `persist`. Middleware читает ключ `name` из `localStorage` и при инициализации подставляет сохранённые поля.
 
 ```jsx
-import { create } from "zustand";
-import { persist } from "zustand/middleware";
-
-const useAuthStore = create(
-  persist(
-    (set) => ({
-      user: null,
-      token: null,
-      isAuthenticated: false,
-      
-      login: async (credentials) => {
-        try {
-          const response = await api.post("/auth/login", credentials);
-          const { user, token } = response.data;
-          set({ user, token, isAuthenticated: true });
-          return { success: true };
-        } catch (error) {
-          return { success: false, error: error.message };
-        }
-      },
-      
-      logout: () => {
-        set({ user: null, token: null, isAuthenticated: false });
-        // Очистка токена из заголовков axios
-        delete axios.defaults.headers.common["Authorization"];
-      },
-      
-      setUser: (user) => set({ user }),
-    }),
-    {
-      name: "auth-storage",
-      partialize: (state) => ({ token: state.token }), // Сохраняем только токен
-    }
-  )
-);
-
-function ProtectedRoute({ children }) {
-  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
-  const navigate = useNavigate();
-  
-  useEffect(() => {
-    if (!isAuthenticated) {
-      navigate("/login");
-    }
-  }, [isAuthenticated, navigate]);
-  
-  return isAuthenticated ? children : null;
-}
-
-function LoginPage() {
-  const login = useAuthStore((state) => state.login);
-  const navigate = useNavigate();
-  
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    const formData = new FormData(e.target);
-    const result = await login({
-      email: formData.get("email"),
-      password: formData.get("password"),
-    });
-    
-    if (result.success) {
-      navigate("/dashboard");
-    } else {
-      alert(result.error);
-    }
-  };
-  
-  return (
-    <form onSubmit={handleSubmit}>
-      <input name="email" type="email" required />
-      <input name="password" type="password" required />
-      <button type="submit">Login</button>
-    </form>
-  );
-}
-```
-
-### 5. Состояние темы и настроек
-
-```jsx
-import { create } from "zustand";
-import { persist } from "zustand/middleware";
-
 const useSettingsStore = create(
   persist(
     (set) => ({
       theme: "light",
-      language: "en",
-      fontSize: 16,
-      
+      language: "ru",
       setTheme: (theme) => set({ theme }),
       setLanguage: (language) => set({ language }),
-      setFontSize: (fontSize) => set({ fontSize }),
-      
-      resetSettings: () => set({
-        theme: "light",
-        language: "en",
-        fontSize: 16,
-      }),
     }),
     { name: "settings-storage" }
   )
 );
-
-function ThemeProvider({ children }) {
-  const theme = useSettingsStore((state) => state.theme);
-  
-  useEffect(() => {
-    document.documentElement.setAttribute("data-theme", theme);
-  }, [theme]);
-  
-  return children;
-}
-
-function ThemeToggle() {
-  const theme = useSettingsStore((state) => state.theme);
-  const setTheme = useSettingsStore((state) => state.setTheme);
-  
-  return (
-    <button onClick={() => setTheme(theme === "light" ? "dark" : "light")}>
-      Current theme: {theme}
-    </button>
-  );
-}
 ```
 
----
+При первом рендере стор получает сохранённые значения, а каждое действие `set` обновляет запись в `localStorage`. В SSR гидратация происходит на клиенте, поэтому до её завершения начальное состояние может отличаться от сохранённого.
 
 ## Продвинутые возможности
 
-### Несколько хранилищ
+### Слайсы
 
-Zustand позволяет создавать несколько независимых хранилищ:
-
-```jsx
-// stores/auth.js
-export const useAuthStore = create((set) => ({
-  user: null,
-  login: (user) => set({ user }),
-  logout: () => set({ user: null }),
-}));
-
-// stores/cart.js
-export const useCartStore = create((set) => ({
-  items: [],
-  addItem: (item) => set((state) => ({ items: [...state.items, item] })),
-}));
-
-// stores/ui.js
-export const useUIStore = create((set) => ({
-  sidebarOpen: false,
-  toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
-}));
-```
-
-> 💡 **Pinia:** Концепция нескольких независимых сторов в Pinia идентична — каждый `defineStore` создаёт отдельный стор. Более того, в Pinia это стандартный паттерн «из коробки», тогда как в Zustand это сознательное архитектурное решение разработчика.
-
-### Слайсы (Slices)
-
-Для больших хранилищ можно разделить логику на слайсы:
+Большой стор удобно собирать из фабрик-слайсов, каждая из которых получает `set` и `get` и возвращает свою часть состояния. Общий `create` объединяет результаты через спред.
 
 ```jsx
-import { create } from "zustand";
-
-// Слайс для пользователя
 const createUserSlice = (set) => ({
   user: null,
   setUser: (user) => set({ user }),
-  clearUser: () => set({ user: null }),
 });
 
-// Слайс для корзины
 const createCartSlice = (set) => ({
   cart: [],
   addToCart: (item) => set((state) => ({ cart: [...state.cart, item] })),
-  clearCart: () => set({ cart: [] }),
 });
 
-// Объединение слайсов
 const useStore = create((...args) => ({
   ...createUserSlice(...args),
   ...createCartSlice(...args),
 }));
-
-// Использование
-function Component() {
-  const user = useStore((state) => state.user);
-  const cart = useStore((state) => state.cart);
-  const addToCart = useStore((state) => state.addToCart);
-}
 ```
 
-> 💡 **Pinia:** В Pinia аналог слайсов — **composables** (setup-сторы). Вы можете вынести логику в отдельные функции и скомпоновать их в одном сторе:
-> ```js
-> export const useStore = defineStore('main', () => {
->   const user = useUserLogic();   // composable
->   const cart = useCartLogic();   // composable
->   return { ...user, ...cart };
-> });
-> ```
+Слайсы делят один объект состояния и могут вызывать действия друг друга через `get`. Если домены не зависят друг от друга, проще создать отдельные сторы через независимые вызовы `create`.
 
 ### Асинхронные действия
 
-Zustand поддерживает асинхронные действия:
+Асинхронное действие само управляет флагами загрузки и ошибки и вызывает `set` до и после запроса. Для одного простого запроса этого достаточно.
 
 ```jsx
 const useDataStore = create((set) => ({
   data: null,
   loading: false,
   error: null,
-  
   fetchData: async (id) => {
     set({ loading: true, error: null });
     try {
-      const response = await api.get(`/data/${id}`);
-      set({ data: response.data, loading: false });
+      const data = await api.get(`/data/${id}`);
+      set({ data, loading: false });
     } catch (error) {
       set({ error: error.message, loading: false });
     }
   },
-  
-  reset: () => set({ data: null, loading: false, error: null }),
 }));
-
-function DataComponent({ id }) {
-  const data = useDataStore((state) => state.data);
-  const loading = useDataStore((state) => state.loading);
-  const error = useDataStore((state) => state.error);
-  const fetchData = useDataStore((state) => state.fetchData);
-  
-  useEffect(() => {
-    fetchData(id);
-  }, [id, fetchData]);
-  
-  if (loading) return <Spinner />;
-  if (error) return <ErrorMessage error={error} />;
-  return <DataView data={data} />;
-}
 ```
 
-> ⚠️ **Важно:** Для сложных сценариев загрузки данных (кэширование, повторные запросы, оптимистичные обновления) лучше использовать [TanStack Query](./tanstack-query.md). Zustand подходит для простого асинхронного состояния.
+Два `set` переводят компонент из загрузки в результат или ошибку. Повторные запросы, кэш и отмена в таком коде появляются вручную, поэтому для серверных данных используют TanStack Query.
 
-### Persist middleware
+### Persist с partialize
 
-Сохранение состояния в localStorage:
+`partialize` оставляет в хранилище только выбранные поля, а `onRehydrateStorage` позволяет дождаться окончания гидратации. Это полезно для токена и пользовательских предпочтений.
 
 ```jsx
-import { create } from "zustand";
-import { persist } from "zustand/middleware";
-
-const useStore = create(
+const useAuthStore = create(
   persist(
     (set) => ({
-      count: 0,
-      increment: () => set((state) => ({ count: state.count + 1 })),
+      user: null,
+      token: null,
+      setSession: (user, token) => set({ user, token }),
+      logout: () => set({ user: null, token: null }),
     }),
     {
-      name: "counter-storage", // Ключ в localStorage
-      partialize: (state) => ({ count: state.count }), // Что сохранять
-      onRehydrateStorage: () => {
-        console.log("Hydration started");
-        return (state, error) => {
-          if (error) console.error("Hydration failed:", error);
-          else console.log("Hydration complete:", state);
-        };
+      name: "auth-storage",
+      partialize: (state) => ({ token: state.token }),
+      onRehydrateStorage: () => (state, error) => {
+        if (error) console.error("Hydration failed", error);
       },
     }
   )
 );
 ```
 
-### Devtools middleware
+В `localStorage` попадёт только `token`, а `user` останется в памяти и будет загружен заново после перезагрузки. Колбэк, возвращённый `onRehydrateStorage`, вызывается после чтения хранилища и получает восстановленное состояние или ошибку.
 
-Интеграция с Redux DevTools:
+### Devtools
+
+`devtools` отправляет каждое изменение в расширение Redux DevTools. В опциях задают имя стора и включают middleware только в разработке.
 
 ```jsx
-import { create } from "zustand";
-import { devtools } from "zustand/middleware";
-
 const useStore = create(
   devtools(
     (set) => ({
       count: 0,
       increment: () => set((state) => ({ count: state.count + 1 })),
     }),
-    {
-      name: "MyStore", // Имя хранилища в DevTools
-      enabled: process.env.NODE_ENV === "development",
-    }
+    { name: "CounterStore", enabled: process.env.NODE_ENV === "development" }
   )
 );
 ```
 
+В DevTools видны действия `setState` с дифом состояния; третий аргумент `set` позволяет задать имя действия, например `"counter/increment"`. Для корректной типизации `devtools` в TypeScript подключают типы `@redux-devtools/extension`.
+
 ### TypeScript
 
-Zustand отлично работает с TypeScript:
+Тип стора описывают интерфейсом и передают дженериком в `create<State>()`. Куррированная форма нужна, чтобы корректно выводились типы при обёртке middleware.
 
 ```tsx
-import { create } from "zustand";
-
-interface User {
-  id: number;
-  name: string;
-  email: string;
-}
-
 interface AuthState {
   user: User | null;
   isAuthenticated: boolean;
-  login: (credentials: { email: string; password: string }) => Promise<void>;
+  login: (credentials: Credentials) => Promise<void>;
   logout: () => void;
 }
 
-const useAuthStore = create<AuthState>((set) => ({
+const useAuthStore = create<AuthState>()((set) => ({
   user: null,
   isAuthenticated: false,
-  
   login: async (credentials) => {
     const user = await api.login(credentials);
     set({ user, isAuthenticated: true });
   },
-  
-  logout: () => {
-    set({ user: null, isAuthenticated: false });
-  },
+  logout: () => set({ user: null, isAuthenticated: false }),
 }));
-
-// Использование с типами
-function UserProfile() {
-  const user = useAuthStore((state) => state.user);
-  // user: User | null
-  return <div>{user?.name}</div>;
-}
 ```
 
-> 💡 **Pinia:** TypeScript-поддержка в Pinia на том же уровне — оба лидируют среди стейт-менеджеров. Разница в том, что Pinia выводит типы автоматически из `state()`, тогда как в Zustand вы обычно явно передаёте дженерик: `create<AuthState>(...)`.
-
----
+Селектор `state => state.user` получает тип `User | null` автоматически. Тип `set` проверяет, что патч содержит только поля `AuthState`, поэтому опечатка в имени поля станет ошибкой компиляции.
 
 ## Zustand vs TanStack Query
 
-Zustand и [TanStack Query](./tanstack-query.md) решают разные задачи. Понимание различий критично для правильного выбора.
-
-### Когда использовать Zustand
-
-Zustand подходит для **клиентского состояния** (UI state):
-
-| Сценарий | Пример |
-|---|---|
-| Глобальное UI-состояние | Модальные окна, боковые панели, уведомления |
-| Состояние форм | Значения полей, валидация, отправка |
-| Состояние корзины | Товары, количество, общая сумма |
-| Аутентификация | Текущий пользователь, токен |
-| Настройки приложения | Тема, язык, размер шрифта |
-| Состояние, не связанное с сервером | Счётчики, таймеры, локальные данные |
-
-```jsx
-// ✅ Zustand для UI-состояния
-const useUIStore = create((set) => ({
-  sidebarOpen: false,
-  toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
-}));
-```
-
-### Когда использовать TanStack Query
-
-TanStack Query подходит для **серверного состояния** (server state):
-
-| Сценарий | Пример |
-|---|---|
-| Загрузка данных с API | GET-запросы, списки, детали |
-| Кэширование | Избежание повторных запросов |
-| Мутации | POST, PUT, DELETE с оптимистичными обновлениями |
-| Пагинация и бесконечная прокрутка | Списки с курсором или offset |
-| Фоновое обновление | Автоматическое обновление данных |
-| Инвалидация кэша | Обновление данных после мутаций |
-
-```jsx
-// ✅ TanStack Query для серверных данных
-function UserList() {
-  const { data, isLoading, error } = useQuery({
-    queryKey: ["users"],
-    queryFn: () => api.get("/users").then((res) => res.data),
-  });
-  
-  if (isLoading) return <Spinner />;
-  if (error) return <ErrorMessage error={error} />;
-  
-  return (
-    <ul>
-      {data.map((user) => (
-        <li key={user.id}>{user.name}</li>
-      ))}
-    </ul>
-  );
-}
-```
-
-### Сравнительная таблица
+Zustand хранит состояние, которое создаёт и меняет сам браузер: открытые панели, черновики, настройки, корзину. TanStack Query управляет серверным состоянием: кэширует ответы по `queryKey`, дедуплицирует запросы, инвалидирует их после мутаций и повторяет неудачные.
 
 | Характеристика | Zustand | TanStack Query |
 |---|---|---|
-| **Основное назначение** | Клиентское состояние | Серверное состояние |
-| **Кэширование** | ❌ Нет встроенного | ✅ Встроенное кэширование |
-| **Повторные запросы** | ❌ Ручная реализация | ✅ Автоматические |
-| **Инвалидация кэша** | ❌ Ручная реализация | ✅ Автоматическая |
-| **Оптимистичные обновления** | ❌ Ручная реализация | ✅ Встроенные |
-| **Пагинация** | ❌ Ручная реализация | ✅ Встроенная |
-| **Фоновое обновление** | ❌ Ручная реализация | ✅ Автоматическое |
-| **Размер** | ~1 KB | ~15 KB |
-| **Сложность** | Минимальная | Средняя |
-| **Интеграция с React** | Хуки | Хуки + QueryClient |
+| Что хранит | клиентское UI-состояние | серверные данные |
+| Источник истины | код приложения | сервер |
+| Кэш и инвалидация | вручную | встроены |
+| Мутации | вручную | `useMutation`, `onMutate`/`onError` |
+| Размер | ~1 KB | ~15 KB |
 
-### Рекомендуемый паттерн
-
-Современный подход 2026 года: **использовать оба инструмента вместе**:
+В одном приложении их разделяют: `useQuery` отдаёт список пользователей, Zustand хранит выбранный фильтр или открытую панель.
 
 ```jsx
-// Zustand для клиентского состояния
-const useUIStore = create((set) => ({
-  sidebarOpen: false,
-  toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
-}));
-
-// TanStack Query для серверных данных
 function UserList() {
-  const { data: users, isLoading } = useQuery({
+  const { data: users, isPending } = useQuery({
     queryKey: ["users"],
     queryFn: fetchUsers,
   });
-  
   const sidebarOpen = useUIStore((state) => state.sidebarOpen);
-  
+
   return (
     <div>
-      <button onClick={() => useUIStore.getState().toggleSidebar()}>
-        Toggle Sidebar
-      </button>
       {sidebarOpen && <Sidebar />}
-      {isLoading ? <Spinner /> : <UserGrid users={users} />}
+      {isPending ? <Spinner /> : <UserGrid users={users} />}
     </div>
   );
 }
 ```
 
-### Когда можно обойтись одним
-
-**Только Zustand:**
-- Простые приложения без серверного взаимодействия
-- Статические сайты с минимальной динамикой
-- Библиотеки компонентов без загрузки данных
-
-**Только TanStack Query:**
-- Приложения, где всё состояние связано с сервером
-- Нет глобального UI-состояния (кроме локального состояния компонентов)
-
-**Оба инструмента:**
-- Большинство современных приложений
-- Сложные UI с модальными окнами, боковыми панелями, уведомлениями
-- Приложения с аутентификацией и пользовательскими настройками
-
-> 💡 **Правило:** Если данные приходят с сервера — используйте TanStack Query. Если данные создаются и живут только в браузере — используйте Zustand.
-
----
+Серверный список приходит из кэша TanStack Query, а Zustand отвечает только за видимость панели. Если скопировать `users` в Zustand и синхронизировать вручную, копия разойдётся с кэшем после мутации или фонового обновления.
 
 ## Миграция с Redux
 
-Zustand может заменить Redux в большинстве проектов. Вот как мигрировать:
-
-### Redux
+Redux Toolkit уже использует Immer и `createSlice`, поэтому перенос сводится к замене слайса на стор и удалению провайдера. Экшен `increment` становится методом состояния, а `dispatch(increment())` — прямым вызовом `increment()`.
 
 ```jsx
-// actions.js
-export const INCREMENT = "INCREMENT";
-export const increment = () => ({ type: INCREMENT });
-
-// reducers.js
-export const counterReducer = (state = 0, action) => {
-  switch (action.type) {
-    case INCREMENT: return state + 1;
-    default: return state;
-  }
-};
-
-// store.js
-export const store = createStore(counterReducer);
-
-// App.jsx
-<Provider store={store}>
-  <App />
-</Provider>
-
-// Counter.jsx
-const count = useSelector((state) => state);
-const dispatch = useDispatch();
-dispatch(increment());
-```
-
-### Zustand (эквивалент)
-
-```jsx
-// stores/counter.js
-export const useCounterStore = create((set) => ({
-  count: 0,
-  increment: () => set((state) => ({ count: state.count + 1 })),
-}));
-
-// Counter.jsx
-const count = useCounterStore((state) => state.count);
-const increment = useCounterStore((state) => state.increment);
-increment();
-```
-
-### Redux Toolkit
-
-```jsx
-// counterSlice.js
 const counterSlice = createSlice({
   name: "counter",
   initialState: { value: 0 },
@@ -1192,298 +448,111 @@ const counterSlice = createSlice({
 });
 
 export const { increment } = counterSlice.actions;
-export default counterSlice.reducer;
-
-// store.js
-export const store = configureStore({
-  reducer: { counter: counterReducer },
-});
-
-// App.jsx
-<Provider store={store}>
-  <App />
-</Provider>
-
-// Counter.jsx
-const count = useSelector((state) => state.counter.value);
-const dispatch = useDispatch();
-dispatch(increment());
+export const store = configureStore({ reducer: { counter: counterSlice.reducer } });
 ```
 
-### Zustand (эквивалент Redux Toolkit)
+В компоненте Redux Toolkit читает значение через `useSelector` и меняет через `useDispatch`.
 
 ```jsx
-// stores/counter.js
-export const useCounterStore = create((set) => ({
+const useCounterStore = create((set) => ({
   count: 0,
   increment: () => set((state) => ({ count: state.count + 1 })),
 }));
 
-// Counter.jsx
-const count = useCounterStore((state) => state.count);
-const increment = useCounterStore((state) => state.increment);
-increment();
+function Counter() {
+  const count = useCounterStore((state) => state.count);
+  const increment = useCounterStore((state) => state.increment);
+  return <button onClick={increment}>{count}</button>;
+}
 ```
 
-Преимущества миграции на Zustand:
-- Меньше бойлерплейта
-- Нет необходимости в `<Provider>`
-- Проще тестировать
-- Меньше зависимостей
-
----
+После переноса `<Provider>` и `configureStore` больше не нужны, а тест вызывает `useCounterStore.getState().increment()` без React. Селекторы `useSelector` заменяются селекторами Zustand, причём каждый хук подписывается только на своё поле. Классический Redux с константами, `switch` и `createStore` переносится так же, но экономия кода заметнее.
 
 ## Лучшие практики
 
-### 1. Используйте селекторы
-
-Всегда используйте селекторы для подписки на конкретные части состояния:
-
-```jsx
-// ❌ Плохо: перерендер при любом изменении хранилища
-function Component() {
-  const store = useStore();
-  return <div>{store.user?.name}</div>;
-}
-
-// ✅ Хорошо: перерендер только при изменении user
-function Component() {
-  const user = useStore((state) => state.user);
-  return <div>{user?.name}</div>;
-}
-```
-
-### 2. Разделяйте хранилища по доменам
-
-Не создавайте одно огромное хранилище — разделяйте по ответственности:
-
-```jsx
-// ❌ Плохо: одно хранилище для всего
-const useStore = create((set) => ({
-  user: null,
-  cart: [],
-  theme: "light",
-  sidebarOpen: false,
-  // ... десятки полей
-}));
-
-// ✅ Хорошо: отдельные хранилища
-const useAuthStore = create((set) => ({ user: null }));
-const useCartStore = create((set) => ({ cart: [] }));
-const useSettingsStore = create((set) => ({ theme: "light" }));
-const useUIStore = create((set) => ({ sidebarOpen: false }));
-```
-
-> 💡 **Pinia:** Правило разделения по доменам в Pinia работает точно так же: `useAuthStore`, `useCartStore`, `useSettingsStore`. Это идиоматично для обеих библиотек.
-
-### 3. Используйте persist для пользовательских настроек
-
-Сохраняйте настройки пользователя в localStorage:
-
-```jsx
-const useSettingsStore = create(
-  persist(
-    (set) => ({
-      theme: "light",
-      language: "en",
-      setTheme: (theme) => set({ theme }),
-      setLanguage: (language) => set({ language }),
-    }),
-    { name: "settings-storage" }
-  )
-);
-```
-
-### 4. Используйте devtools в разработке
-
-Интегрируйте с Redux DevTools для отладки:
-
-```jsx
-const useStore = create(
-  devtools((set) => ({
-    count: 0,
-    increment: () => set((state) => ({ count: state.count + 1 })),
-  }))
-);
-```
-
-### 5. Тестируйте хранилища изолированно
-
-Zustand легко тестировать без React:
+1. Подписывайся на минимальные поля через селектор. `useStore()` без аргумента возвращает весь объект и перерисовывает компонент на каждое изменение; для нескольких полей используй `useShallow`.
+2. Разделяй сторы по доменам. `useAuthStore`, `useCartStore` и `useUIStore` меняются независимо, и подписчик темы не реагирует на корзину.
+3. Создавай стор на уровне модуля. Вызов `create` внутри компонента создаёт новый стор на каждый рендер и теряет состояние.
+4. Держи в `persist` только нужные поля. `partialize` не даёт сохранить в `localStorage` производные данные и большие списки.
+5. Не дублируй серверные данные. Список с API живёт в TanStack Query, а в Zustand остаётся выбранный элемент или фильтр.
+6. Тестируй стор без React.
 
 ```jsx
 import { useCounterStore } from "./stores/counter";
 
 test("increment updates count", () => {
-  const { increment, getState } = useCounterStore;
-  
-  expect(getState().count).toBe(0);
-  increment();
-  expect(getState().count).toBe(1);
+  useCounterStore.setState({ count: 0 });
+  useCounterStore.getState().increment();
+  expect(useCounterStore.getState().count).toBe(1);
 });
 ```
 
----
+Прямой вызов `getState()` и действие не требуют рендера, поэтому проверка занимает несколько строк. Сброс `setState` перед тестом изолирует его от предыдущих проверок.
 
 ## Антипаттерны
 
-### 1. Подписка на всё хранилище
+1. Подписка на весь стор. `useStore()` без селектора перерисовывает компонент при любом изменении, даже если он читает одно поле.
+2. Создание стора внутри компонента. Хук создаётся заново на каждом рендере, состояние теряется, а подписки накапливаются.
+3. Мутация состояния напрямую. Изменение массива на месте не меняет ссылку, и `set` не узнаёт о нём.
 
 ```jsx
-// ❌ Плохо: перерендер при любом изменении
-function Component() {
-  const store = useStore();
-  return <div>{store.user?.name}</div>;
-}
+// Плохо: push меняет массив на месте
+addItem: (item) => {
+  useCartStore.getState().items.push(item);
+},
 
-// ✅ Хорошо: подписка только на нужное
-function Component() {
-  const user = useStore((state) => state.user);
-  return <div>{user?.name}</div>;
-}
+// Хорошо: новый массив и set
+addItem: (item) => set((state) => ({
+  items: [...state.items, item],
+})),
 ```
 
-### 2. Создание хранилища внутри компонента
+В первом случае ссылка на `items` не меняется, поэтому подписчики не уведомляются. Во втором `set` получает новый массив и вызывает подписчиков.
 
-```jsx
-// ❌ Плохо: хранилище пересоздаётся при каждом рендере
-function Component() {
-  const useStore = create((set) => ({ count: 0 }));
-  const count = useStore((state) => state.count);
-}
-
-// ✅ Хорошо: хранилище создаётся вне компонента
-const useStore = create((set) => ({ count: 0 }));
-
-function Component() {
-  const count = useStore((state) => state.count);
-}
-```
-
-### 3. Использование Zustand для серверных данных
-
-```jsx
-// ❌ Плохо: ручная реализация кэширования, повторных запросов
-const useDataStore = create((set) => ({
-  data: null,
-  loading: false,
-  fetchData: async (id) => {
-    set({ loading: true });
-    const data = await api.get(`/data/${id}`);
-    set({ data, loading: false });
-  },
-}));
-
-// ✅ Хорошо: используйте TanStack Query для серверных данных
-function Component({ id }) {
-  const { data, isLoading } = useQuery({
-    queryKey: ["data", id],
-    queryFn: () => api.get(`/data/${id}`),
-  });
-}
-```
-
-### 4. Мутация состояния напрямую
-
-```jsx
-// ❌ Плохо: прямая мутация
-const useStore = create((set) => ({
-  items: [],
-  addItem: (item) => {
-    const state = useStore.getState();
-    state.items.push(item); // ❌ Мутация
-  },
-}));
-
-// ✅ Хорошо: создание нового объекта
-const useStore = create((set) => ({
-  items: [],
-  addItem: (item) => set((state) => ({
-    items: [...state.items, item],
-  })),
-}));
-```
-
-> ⚠️ **Ключевое отличие от Pinia:** Прямая мутация — антипаттерн в Zustand, но стандартный паттерн в Pinia! `this.items.push(item)` в Pinia-экшене — это нормально и правильно, потому что Vue отслеживает мутации через Proxy. Zustand требует иммутабельности (новые объекты), если не используется Immer-middleware.
-
-### 5. Избыточное использование middleware
-
-```jsx
-// ❌ Плохо: слишком много middleware
-const useStore = create(
-  devtools(
-    persist(
-      logger(
-        immer((set) => ({ count: 0 }))
-      )
-    )
-  )
-);
-
-// ✅ Хорошо: только необходимые middleware
-const useStore = create(
-  devtools(
-    persist((set) => ({ count: 0 }), { name: "counter" })
-  )
-);
-```
-
----
-
-## Ключевые тезисы для интервью
-
-- Zustand создаёт хранилище через `create(set, get)` — никаких провайдеров и обёрток. Доступ к состоянию вне компонентов: `useStore.getState()`.
-- Селекторы `useStore(state => state.field)` подписывают компонент только на нужную часть состояния и предотвращают лишние ре-рендеры.
-- `set()` требует иммутабельности — нужно возвращать новый объект, не мутировать старый (в отличие от Pinia/Vue). `persist` middleware сохраняет состояние в localStorage; `partialize` позволяет сохранять только выбранные поля.
-- Хранилища разделяют по доменам: `useAuthStore`, `useCartStore`, `useUIStore`. Immer middleware позволяет мутировать вложенные объекты через черновики, не нарушая иммутабельность.
-- `devtools` middleware интегрируется с Redux DevTools для отладки.
-- Zustand — для UI-состояния (модалки, корзина, аутентификация, настройки); серверные данные — зона TanStack Query.
-
-## Заключение
-
-Zustand — это **минималистичная и мощная библиотека** для управления клиентским состоянием в React. Она решает проблемы prop drilling и избыточного бойлерплейта Redux, предоставляя простой API без провайдеров и обёрток.
-
-**Ключевые преимущества:**
-- Минимальный бойлерплейт
-- Нет провайдеров
-- Селекторы для оптимизации рендеров
-- Работает вне React
-- Отличная поддержка TypeScript
-- Middleware для расширения функциональности
-
-**Когда использовать:**
-- Глобальное UI-состояние (модальные окна, боковые панели)
-- Состояние форм
-- Корзина, аутентификация, настройки
-- Любое состояние, не связанное с сервером
-
-**Когда использовать TanStack Query:**
-- Загрузка данных с API
-- Кэширование и инвалидация
-- Мутации с оптимистичными обновлениями
-- Пагинация и бесконечная прокрутка
-
-**Рекомендуемый паттерн:** Используйте Zustand для клиентского состояния и [TanStack Query](./tanstack-query.md) для серверного состояния. Вместе они заменяют Redux в большинстве современных приложений.
-
----
+4. Серверные данные в сторе. Ручные `loading`, `error` и повторные запросы проигрывают кэшу TanStack Query и расходятся с сервером после фонового обновления.
+5. Лишние middleware. Каждый middleware добавляет слой к `set` и усложняет отладку; `persist` или `devtools` подключают только там, где они нужны.
 
 ## Шпаргалка: Zustand ↔ Pinia
 
+Zustand и Pinia решают одну задачу в разных экосистемах: Zustand заменяет Redux в React, Pinia — Vuex во Vue. Обе библиотеки убирают провайдеры и бойлерплейт официальных стейт-менеджеров, но опираются на разные модели реактивности: React сравнивает ссылки вручную, Vue отслеживает мутации через Proxy. Таблица сопоставляет их API на случай перехода между React и Vue.
+
 | Концепт | Zustand | Pinia |
 |---|---|---|
-| **Создание стора** | `create((set, get) => ({...}))` | `defineStore('id', { state, getters, actions })` |
-| **Чтение состояния** | `useStore(s => s.field)` (селектор) | `store.field` (прямой доступ) |
-| **Изменение состояния** | `set({ field: newValue })` | `this.field = newValue` (мутация) |
-| **Иммутабельность** | Обязательна (Immer опционально) | Не нужна (нативная реактивность) |
-| **Асинхронные действия** | `async () => { set(...) }` | `async action() { this.x = ... }` |
-| **Доступ к текущему состоянию** | `get()` | `this` |
-| **Доступ вне компонентов** | `useStore.getState()` | `useStore().$state` |
-| **Плагины/расширения** | Middleware (на уровне стора) | Plugins (глобально) |
-| **Персистентность** | `persist(...)` middleware | `pinia-plugin-persistedstate` |
-| **DevTools** | Redux DevTools | Vue DevTools (вкладка Pinia) |
-| **Несколько сторов** | Несколько `create()` | Несколько `defineStore()` |
-| **Разделение логики** | Слайсы (функции-фабрики) | Setup-сторы / композаблы |
-| **Провайдер** | Не требуется | Требуется `createPinia()` + `app.use()` |
-| **Размер** | ~1 KB | ~2 KB |
+| Создание стора | `create((set, get) => ({...}))` | `defineStore('id', { state, getters, actions })` |
+| Чтение состояния | `useStore((s) => s.field)` | `store.field` |
+| Изменение состояния | `set({ field: newValue })` | `this.field = newValue` |
+| Иммутабельность | обязательна, Immer опционально | не нужна, нативная реактивность |
+| Асинхронные действия | `async () => { set(...) }` | `async action() { this.x = ... }` |
+| Текущее состояние | `get()` | `this` |
+| Доступ вне компонентов | `useStore.getState()` | `useStore().$state` |
+| Расширения | middleware на уровне стора | плагины глобально |
+| Персистентность | `persist` middleware | `pinia-plugin-persistedstate` |
+| Несколько сторов | несколько `create()` | несколько `defineStore()` |
+| Провайдер | не требуется | `createPinia()` + `app.use()` |
+| Размер | ~1 KB | ~2 KB |
 
-> 🎯 **Главный вывод:** Если вы знаете Pinia — вы уже знаете 80% философии Zustand. Разница в деталях: Zustand заточен под иммутабельную модель React, Pinia — под реактивную модель Vue. Иммутабельность и селекторы в Zustand — это плата за отсутствие встроенной реактивности в React.
+В React нет встроенной реактивности Vue, поэтому Zustand сравнивает результаты селекторов по ссылке и требует новых объектов при обновлении. В Pinia мутация через Proxy сама отслеживает изменение свойства, поэтому селекторы и Immer там не нужны.
+
+## Ключевые тезисы для интервью
+
+- `create((set, get) => state)` создаёт стор вне React и возвращает хук; `<Provider>` не нужен, состояние доступно через `useStore.getState()`, `setState()` и `subscribe()`.
+- Селектор подписывает компонент на выбранное значение и сравнивает результат через `Object.is`; для объектов и массивов используют `useShallow`, иначе новая ссылка вызывает лишние рендеры.
+- `set` поверхностно сливает патч с состоянием; обновление должно быть иммутабельным, иначе ссылка не меняется и подписчики не реагируют. Immer middleware позволяет писать мутации черновика.
+- `persist` сохраняет выбранные `partialize` поля в `localStorage` или другое хранилище и восстанавливает их при гидратации; `onRehydrateStorage` сообщает о завершении.
+- Сторы разделяют по доменам или собирают большой стор из слайсов; слайсы делят один объект состояния, независимые сторы не влияют друг на друга.
+- Zustand отвечает за клиентское UI-состояние, TanStack Query — за серверные данные; в Redux Toolkit Immer встроен в `createSlice`, но Zustand не требует Provider, экшенов и `configureStore`.
+
+## Заключение
+
+Zustand хранит клиентское состояние в сторах, создаваемых `create`, и подключает компоненты через селекторы без провайдеров. Для серверных данных остаётся TanStack Query, а для сложных обновлений вложенных объектов достаточно Immer middleware или явных иммутабельных патчей.
+
+## Полезные ссылки
+
+- [Zustand: документация](https://zustand.docs.pmnd.rs/)
+- [Zustand: GitHub](https://github.com/pmndrs/zustand)
+- [Immutable state and merging](https://zustand.docs.pmnd.rs/learn/guides/immutable-state-and-merging)
+- [Prevent rerenders with useShallow](https://zustand.docs.pmnd.rs/learn/guides/prevent-rerenders-with-use-shallow)
+- [Slices pattern](https://zustand.docs.pmnd.rs/learn/guides/slices-pattern)
+- [Persisting store data](https://zustand.docs.pmnd.rs/reference/integrations/persisting-store-data)
+- [Testing](https://zustand.docs.pmnd.rs/learn/guides/testing)
+- [Comparison with other libraries](https://zustand.docs.pmnd.rs/learn/getting-started/comparison)
