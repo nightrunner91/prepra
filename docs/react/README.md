@@ -18,6 +18,10 @@
 - **[Suspense](./suspense.md)** — lazy loading, потоковый рендеринг, Error Boundaries.
 - **[HOC](./hoc.md)** — композиция, проблемы, сравнение с хуками.
 - **[Конкурентные хуки](./concurrent-hooks.md)** — `useTransition`, `useDeferredValue`, приоритеты обновлений.
+- **[React Fiber](./fiber.md)** — внутреннее устройство reconciler для глубокого понимания.
+- **[use()](./use.md)** — новый хук для Promise и Context.
+- **[useImperativeHandle](./use-imperative-handle.md)** — управление императивным API дочерних компонентов.
+- **[defaultProps и propTypes](./defaultprops-proptypes.md)** — legacy-типизация и современная альтернатива.
 
 ### Состояние и данные
 
@@ -27,10 +31,6 @@
 
 ## Не будет лишним
 
-- **[React Fiber](./fiber.md)** — внутреннее устройство reconciler для глубокого понимания.
-- **[use()](./use.md)** — новый хук для Promise и Context.
-- **[useImperativeHandle](./use-imperative-handle.md)** — управление императивным API дочерних компонентов.
-- **[defaultProps и propTypes](./defaultprops-proptypes.md)** — legacy-типизация и современная альтернатива.
 - **[Preact](./preact.md)** — лёгкий React-совместимый рантайм, миграция через `preact/compat`, Preact Signals, trade-offs.
 - **[React Native](./native-intro.md)** — компоненты, стилизация, навигация, состояние, нативные модули, Expo vs Bare, публикация.
 - **[PWA на React](../html-css/pwa.md)** — `vite-plugin-pwa`, `useRegisterSW`, офлайн-кэш и обновление воркера; платформенная часть (манифест, стратегии, push) в разделе «Браузер и UI».
