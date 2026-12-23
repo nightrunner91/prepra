@@ -13,6 +13,7 @@ import {
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { isArticleRead, markArticleRead } from '../../lib/readState';
 import { queueQuizSync } from '../../lib/progress/queue';
+import { withQuestionMark } from '../../lib/question-text';
 
 type AnswerStatus = 'good' | 'unsure' | 'failed';
 
@@ -389,7 +390,7 @@ function ResultsView({ questions, attempt, articleId, nextArticle, sectionHref, 
                   >
                     <span className={`mt-0.5 flex-shrink-0 ${meta.color}`}>{meta.icon}</span>
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm leading-snug text-text">{renderInlineCode(q)}?</p>
+                      <p className="text-sm leading-snug text-text">{renderInlineCode(withQuestionMark(q))}</p>
                     </div>
                   </li>
                 );
@@ -510,7 +511,7 @@ function QuizView({
                 Вопрос
               </div>
               <p className="quiz-question break-words text-left text-lg font-bold leading-relaxed text-text md:text-xl">
-                {renderInlineCode(question)}?
+                {renderInlineCode(withQuestionMark(question))}
               </p>
               {!flipped && (
                 <div className="mt-6 flex items-center gap-2 eyebrow text-text-secondary md:mt-10">

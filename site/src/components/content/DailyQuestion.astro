@@ -6,6 +6,7 @@ import {
   QuestionMark,
 } from "@phosphor-icons/react";
 import { SECTION_MARK_CLASSES } from "../../lib/section-marks";
+import { withQuestionMark } from "../../lib/question-text";
 import { withBase } from "../../lib/urls";
 
 interface Props {
@@ -67,7 +68,7 @@ function renderInline(text: string): string {
         <p
           id="daily-question-text"
           class="mt-6 max-w-[48ch] font-mono text-xl font-bold leading-snug tracking-tight text-text sm:text-2xl lg:text-3xl"
-          set:html={renderInline(question.text)}
+          set:html={renderInline(withQuestionMark(question.text))}
         />
 
         {

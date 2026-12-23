@@ -1,6 +1,7 @@
 import { Clock, Eye } from "@phosphor-icons/react";
 import { useEffect } from "react";
 import { formatDuration } from "../../lib/mock-interview/storage";
+import { withQuestionMark } from "../../lib/question-text";
 import type { AnswerStatus, MockInterviewQuestion } from "../../lib/mock-interview/types";
 import { STATUSES, STATUS_META, renderInlineCode } from "./shared";
 
@@ -117,7 +118,7 @@ export function ActiveView({
 
             <div className="my-auto py-6">
               <p className="break-words text-left text-xl font-bold leading-relaxed text-text md:text-2xl">
-                {renderInlineCode(question.question)}?
+                {renderInlineCode(withQuestionMark(question.question))}
               </p>
               {!flipped && (
                 <div className="mt-6 flex items-center gap-2 eyebrow text-text-secondary md:mt-8">
